@@ -1,0 +1,770 @@
+# TrafficSim — plan implementacji edytora dróg
+
+Data opracowania: 2026-10-25. Status: plan do realizacji, bez rozpoczętej implementacji silnika i aplikacji.
+
+Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
+
+## 1. Wynik obecnego projektu
+
+Wersja 1.0 ma pozwalać zbudować, edytować, sprawdzić, zapisać i ponownie otworzyć sieć dróg w uruchomionej aplikacji, bez korzystania z Unity Editor.
+
+Zakres wersji 1.0:
+
+- Płaska, pusta mapa bez jezior, zabudowy i przeszkód; rozmiar edytowalny.
+- Świat 3D z domyślną ortograficzną kamerą z góry i pomocniczym widokiem skośnym do kontroli wysokości.
+- Swobodne drogi oparte na splajnach, opcjonalna drobna siatka i przyciąganie do istniejącej sieci.
+- Drogi jedno- i dwukierunkowe, osobna konfiguracja pasów i szerokości, także przekroje asymetryczne.
+- Dodawanie, usuwanie, łączenie i rozdzielanie pasów, pasy włączenia, wyłączenia i skrętu.
+- Automatyczne tworzenie skrzyżowań dla obsługiwanych konfiguracji oraz ręczne łączenie pasów dla pozostałych poprawnych układów.
+- Parametryczne skrzyżowania, ronda jedno- i wielopasowe, możliwość podłączenia istniejących dróg.
+- Edytowalne przejścia dla pieszych, linie zatrzymania, ograniczenia prędkości, pierwszeństwo, STOP i sygnalizacja.
+- Punkty lub odcinki źródeł i ujść ruchu, bez generowania pojazdów.
+- Mosty, wiadukty i płynne najazdy obsługiwane między innymi przez Page Up / Page Down.
+- Zielony/czerwony podgląd budowy i opis przyczyny błędu, ostrzeżenia dotyczące jakości sieci.
+- Wybieranie, przesuwanie, edycja, duplikowanie, usuwanie oraz wielokrokowe undo/redo.
+- Wyszukiwana biblioteka szablonów, panel właściwości, konfigurowalne skróty.
+- Zapis wersjonowanej mapy, automatyczny zapis, odzyskiwanie i diagnostyka.
+- Walidacja i kompilacja danych pasów do niezależnego od renderowania obrazu sieci.
+- Udokumentowane testy funkcjonalne i wyniki wydajności na podanej konfiguracji sprzętu.
+
+Poza obecną wersją: jadące samochody, piesi jako agenci, pomiary przepustowości, modele kierowców, pełny import OSM/OpenDRIVE, pobieranie map z internetu, realistyczna zabudowa, fizyka zderzeń, multiplayer i edytor terenu. Obecna wersja przygotowuje i sprawdza granice integracji tych funkcji.
+
+„Kompletny” nie oznacza automatycznego rozwiązania każdej możliwej geometrii. Aplikacja jasno pokazuje obsługiwane przypadki, umożliwia ręczne połączenia i bezpiecznie odrzuca układy geometrycznie niewykonalne. Wielopoziomowy węzeł można zbudować z ramp, dróg i skrzyżowań; specjalistyczne szablony każdego rodzaju węzła nie są warunkiem 1.0.
+
+## 2. Ustalenia technologiczne
+
+| Obszar | Decyzja |
+|---|---|
+| Silnik | Unity 6.7 beta, dokładny build `6000.7.0bN` wybrany po teście startowym |
+| Platforma pierwsza | Windows x64, klawiatura i mysz |
+| Rendering | Universal 3D / URP, proste materiały, bez zależności od nowych eksperymentalnych efektów |
+| Język | C# |
+| Interfejs aplikacji | UI Toolkit; najpierw test działania w buildzie, adapter prezentacji niezależny od domeny |
+| Sterowanie | Input System z mapami akcji i możliwością zmiany przypisań |
+| Krzywe | Własny model geometrii; Unity Splines jako adapter/narzędzie, bez zależności formatu mapy od pakietu |
+| Obliczenia równoległe | Jobs + Burst + Collections + Mathematics, po weryfikacji zgodności pakietów |
+| ECS | Granica integracji i eksperyment techniczny; brak wymogu przepisywania całego edytora na Entities |
+| Testy | Unity Test Framework oraz testy czystego rdzenia bez uruchamiania sceny |
+| Dane mapy | Własny wersjonowany format, stabilne identyfikatory, jawne jednostki |
+| Szablony | ScriptableObject jako wygodny format autorski, eksportowalne definicje niezależne od obiektów sceny |
+| Docelowa symulacja | Niezależny backend, własny lub adapter zewnętrzny, np. SUMO |
+
+Unity potwierdziło publiczną betę 6.7 [S1]. Dokładnego numeru beta i wersji zależności nie należy zgadywać. Etap 0 ma je dobrać, zapisać i zamrozić. Aktualizacja Unity lub pakietu jest osobnym zadaniem z porównaniem wyników testów i map referencyjnych. Przed wydaniem 1.0 ponownie ocenić przejście z bety na stabilne wydanie 6.7, jeśli jest dostępne.
+
+Pakiety firm trzecich do triangulacji lub geometrii wybierać po eksperymencie na trudnych przypadkach. Odizolować je adapterem i zapisać wersję oraz warunki użycia. Nie uzależniać grafu dróg od konkretnego generatora siatki.
+
+## 3. Architektura i kierunek zależności
+
+```text
+UI aplikacji / narzędzia myszy / skróty
+                |
+                v
+Komendy i transakcje -> Edytowalny dokument mapy -> Zapis/odczyt
+                              |
+                  Walidacja i analiza zmian
+                         /             \
+                        v               v
+             Geometria widoku     Kompilator sieci
+                        |               |
+                        v               v
+                  Unity / URP     NetworkSnapshot
+                                        |
+                          przyszły backend symulacji
+
+Przyszły importer -> model pośredni + raport -> komendy / dokument mapy
+```
+
+Trzy różne reprezentacje są konieczne:
+
+1. Dokument autorski: czytelny, elastyczny i wygodny do edycji, z identyfikatorami i pochodzeniem danych.
+2. Skompilowana sieć: zwarte tablice, indeksy, długości i relacje, zoptymalizowane do odczytu przez przyszłą symulację.
+3. Widok: siatki, materiały, obiekty znaków, zaznaczenia i poziomy szczegółowości. Możliwy do całkowitego odtworzenia z dokumentu.
+
+Ani Mesh, ani Transform, ani GameObject nie są źródłem prawdy o sieci. Zmiana kamery nie zmienia topologii. Widoczność fragmentu mapy nie decyduje o jego istnieniu w przyszłej symulacji.
+
+Proponowane moduły / assembly definitions:
+
+| Moduł | Odpowiedzialność | Dopuszczalne zależności |
+|---|---|---|
+| `TrafficSim.Core` | Identyfikatory, jednostki, wersje, podstawowe typy liczbowe | Biblioteka standardowa C# |
+| `TrafficSim.Geometry` | Krzywe, profile, przecięcia, odległości, obwiednie | Core |
+| `TrafficSim.Network` | Drogi, pasy, węzły, reguły, dokument | Core, Geometry |
+| `TrafficSim.Commands` | Transakcje, historia, zestawy zmian | Network |
+| `TrafficSim.Validation` | Diagnostyka geometrii i topologii | Network, Geometry |
+| `TrafficSim.Persistence` | Serializacja DTO, migracje, integralność | Network, Core |
+| `TrafficSim.Compilation` | Deterministyczna kompilacja obrazu sieci | Network, Validation |
+| `TrafficSim.RuntimeData` | Kontrakty skompilowanej sieci i przyszłej symulacji | Core |
+| `TrafficSim.UnityAdapters` | Splines, Jobs/Burst, natywne bufory, współrzędne renderera | Moduły rdzenia + Unity |
+| `TrafficSim.Rendering` | Generowanie nawierzchni, oznakowanie, LOD, picking | Network, UnityAdapters |
+| `TrafficSim.App` | Narzędzia budowania, UI, kamera, konfiguracja | Moduły usług + Unity |
+| `TrafficSim.ImportContracts` | Pośredni format importu, źródła i niepewność | Core, Network |
+
+Kompilator zależy od kontraktów RuntimeData; RuntimeData nie zależy od dokumentu autorskiego. Rdzeń nie korzysta z `UnityEngine` ani `UnityEditor`. Narzędzia developerskie Unity Editor są opcjonalnym dodatkiem, nie miejscem implementacji trybu budowania.
+
+Nie tworzyć dziesiątek pustych abstrakcji. Interfejsy wydzielać na rzeczywistych granicach: zapis, geometria, projekcja współrzędnych, kompilacja, importer i backend symulacji.
+
+Proponowany układ projektu Unity w katalogu repozytorium:
+
+```text
+Assets/TrafficSim/
+  Core/ Geometry/ Network/ Commands/ Validation/
+  Persistence/ Compilation/ RuntimeData/ ImportContracts/
+  UnityAdapters/ Rendering/ App/
+  Content/RoadProfiles/ Signs/ Materials/ Templates/
+  Scenes/Bootstrap.unity
+  Scenes/RoadEditor.unity
+  Tests/EditMode/ PlayMode/ Fixtures/ Performance/
+Packages/
+ProjectSettings/
+Docs/
+```
+
+Każdy moduł ma własny asmdef; testy osobne assemblies. Zależności tylko w ustalonym kierunku. Artefakty generowane, cache i buildy mają osobne katalogi. Nie traktować katalogów Library/Temp jako części kodu projektu.
+
+## 4. Model danych, który trzeba ustalić przed edytorem
+
+### 4.1. Współrzędne i precyzja
+
+- Jednostki wewnętrzne: metry, sekundy, radiany; prędkość w m/s, prezentacja km/h.
+- Autorska geometria w `double`, niezależna od `Vector3` i `Transform`.
+- Mapa syntetyczna od początku posiada lokalny metryczny układ współrzędnych. Nie musi posiadać fikcyjnej geolokalizacji.
+- Metadane umożliwiają późniejsze zapisanie CRS, położenia geograficznego początku, osi, jednostek, pionowego układu odniesienia i historii transformacji.
+- Renderowanie używa lokalnych współrzędnych `float` względem przesuwanego początku świata. Zmiana tego początku nie zmienia dokumentu ani zapisu.
+- Długie drogi dzielą się na fragmenty renderowania, ale podział widoku nie tworzy dodatkowych logicznych skrzyżowań.
+- Dla odległego obszaru lub rozległego importu wybiera się odpowiednią projekcję i kontroluje zniekształcenia; nie przelicza stopni geograficznych na metry jednym globalnym mnożnikiem.
+- Rozdzielić długość poziomą osi referencyjnej `s` od rzeczywistej długości przestrzennej toru pasa. Pozycje znaków, profile i przyszły ruch muszą używać jawnie określonej miary.
+- Wprowadzić `GeometryToleranceProfile`: osobne tolerancje przecięć, ciągłości połączeń, próbkowania widoku i kompilacji sieci. Roboczy cel dokładności łączenia punktów to centymetr w lokalnym układzie, do sprawdzenia na prototypie; promień przyciągania interfejsu jest odrębną, większą wielkością.
+- Tolerancja splajnu nie dowodzi dokładności danych źródłowych. Zachować rozdzielenie błędu aproksymacji i niepewności pomiaru/importu.
+
+### 4.2. Główne encje
+
+| Encja | Najważniejsze dane |
+|---|---|
+| `MapDocument` | ID, wersja schematu, wersja edycji, układ współrzędnych, katalog obiektów, metadane |
+| `Road` | Stabilne ID, oś referencyjna, profil wysokości, odcinki przekroju, relacje z końcami |
+| `ReferenceAlignment` | Łańcuch odcinków geometrycznych, parametry, tabele długości, tolerancja aproksymacji |
+| `RoadSection` | Przedział osi z określonym przekrojem i przejściami szerokości |
+| `Lane` | Stabilne ID, kierunek względem osi, funkcja szerokości, typ, dostęp pojazdów, oznakowanie |
+| `LaneTransition` | Początek/koniec pasa, taper, rozdzielenie lub scalenie, dozwolone powiązania |
+| `LanePort` | Koniec pasa, orientacja, wysokość, szerokość, identyfikator właściciela |
+| `LaneConnection` | Jawne połączenie portów lub ruch przez węzeł, geometria i ograniczenia |
+| `Junction` | Wloty, obszar, ruchy skrętne, reguły, linie zatrzymania, referencja generatora |
+| `ConflictZone` | Nakładające się obszary przejazdu, uczestniczące ruchy i relacje pierwszeństwa |
+| `Roundabout` | Parametry wyspy i jezdni, wloty; wynikowo zwykłe pasy, połączenia i węzły |
+| `Crosswalk` | Obszar przejścia, końce, powiązane pasy, konflikty i sterowanie |
+| `TrafficRule` | Rodzaj reguły, kierunek, zakres, warunki, wartość i źródło |
+| `SignalController` | Grupy ruchów, programy, fazy, czasy i przejścia międzyfazowe |
+| `TrafficBoundary` | Źródło/ujście, powiązane pasy, miejsce wejścia i wyjścia, dane do przyszłego scenariusza |
+| `MeasurementAnchor` | Typ lokalizacji pomiaru, obiekt, przedział/pozycja, ID; bez wyników symulacji |
+| `SourceReference` | Dostawca, zewnętrzne ID i wersja, data, dane pierwotne, status jakości |
+
+Road nie musi być skierowany: kierunki mają poszczególne pasy. Dwie osobne jezdnie rozdzielone fizycznie mogą być dwoma Road powiązanymi logicznie. Umożliwić nieparzyste i asymetryczne przekroje, zmiany szerokości i nieregularne wloty.
+
+Pierwszy backend geometrii: odcinki proste i sześcienne krzywe Béziera. Model powinien umożliwiać zachowanie przyszłych polilinii, łuków i klotoid albo ich aproksymację z zapisaną tolerancją. Nie deklarować bezstratnego importu geometrii, której obecny backend nie reprezentuje dokładnie.
+
+### 4.3. Stabilność identyfikatorów i edycja
+
+- Identyfikator pasa nie jest jego numerem w tablicy ani indeksem od lewej.
+- Zmiana szerokości i kolejności nie tworzy nowych ID istniejących pasów.
+- Rozcięcie drogi tworzy jednoznaczną mapę starych przedziałów na nowe; przenosi znaki, przejścia, źródła, połączenia i kotwice pomiarowe.
+- Scalenie posiada analogiczną mapę; niezgodne reguły trafiają do diagnostyki.
+- Usunięcie pasa wymaga policzenia skutków i pokazania ich w podglądzie. Pozostawienie wiszącego odwołania jest błędem implementacji.
+- Kopia fragmentu otrzymuje nowe ID i zachowuje relacje wewnątrz kopii. Połączenia z obiektami poza kopią nie powstają automatycznie.
+- Reguły są zakotwiczone w drodze/pasie i odległości wzdłuż niego, nie tylko w punkcie świata.
+- Ręczne poprawki połączeń skrzyżowania mają pierwszeństwo przed generatorem. Niemożliwa do zachowania poprawka jest raportowana; generator nie usuwa jej po cichu.
+
+### 4.4. Reguły i nieznane dane
+
+Znak graficzny i reguła ruchu są osobnymi elementami. Przestawienie modelu znaku przy poboczu nie musi zmieniać miejsca obowiązywania ograniczenia.
+
+Wartość może mieć status: określona ręcznie, zaimportowana, wywnioskowana, domyślna, nieznana. Tam, gdzie to potrzebne, przechowywać pochodzenie na poziomie właściwości, nie tylko całej drogi. Przykład: liczba pasów pochodzi z OSM, szerokość jest domyślna, sygnalizacja pochodzi z pomiaru terenowego.
+
+Nie zastępować brakującej wartości zerem. Dla przyszłego eksportu do symulacji powstaje raport przyjętych założeń. Niektóre braki blokują kompilację trybu badawczego, inne wymagają jawnego profilu wartości domyślnych. Zapis szkicu jest zawsze możliwy.
+
+## 5. Przepływ każdej operacji budowania
+
+```text
+Wskazanie -> wybór celu przyciągania -> kandydat geometrii
+ -> wstępna analiza przestrzenna -> propozycja zmian topologii
+ -> dokładna walidacja -> podgląd wyniku i skutków
+ -> zatwierdzenie jedną transakcją -> aktualizacja lokalnych zależności
+ -> regeneracja widoku i unieważnienie właściwych cache
+```
+
+- Podgląd nie modyfikuje trwałego dokumentu.
+- Kandydat obejmuje też podział istniejących dróg, połączenia pasów i przeniesienie oznakowania.
+- Ten sam kod waliduje podgląd i zatwierdzenie; nie mogą dawać sprzecznych wyników.
+- Zielony oznacza dozwoloną operację; czerwony błąd blokujący. Dopuszczalna operacja z ostrzeżeniem pozostaje zielona i ma osobny znacznik oraz opis.
+- Samo przecięcie nawierzchni nie oznacza błędu, jeśli kandydat prawidłowo zamienia je w skrzyżowanie.
+- Undo/redo odtwarza pełną transakcję, a nie listę efektów wizualnych.
+- Komenda zwraca `ChangeSet`: zmienione/usunięte ID, obszar, zależności, mapę przekształceń pozycji i diagnostykę.
+- Zadanie w tle pracuje na migawce i numerze rewizji. Wynik dla nieaktualnej rewizji jest odrzucany.
+- Transakcje mają semantyczny opis, np. „Dodaj drogę i utwórz dwa skrzyżowania”.
+
+Maszyna stanów narzędzia drogi: bezczynność, wybór początku, wybór końca, ustawianie krzywizny, podgląd wysokości, zatwierdzenie/anulowanie. Każdy stan ma jawne działanie Escape, kliknięcia i zmiany narzędzia. Przeciąganie uchwytu jest jedną operacją undo, a nie setkami wpisów.
+
+## 6. Etapy implementacji i kryteria odbioru
+
+Kolejność jest istotna. Nie przechodzić do rozbudowanej biblioteki skrzyżowań przed sprawdzeniem transakcji, ID i połączeń pasów.
+
+### E0 — utworzenie projektu i test zgodności
+
+Zadania:
+
+1. W Unity Hub wybrać konkretny build Unity 6.7 beta, z modułem Windows Build Support dla docelowego backendu.
+2. Utworzyć projekt Universal 3D w uzgodnionej strukturze repozytorium.
+3. Ustawić metry, osie projektu, widoczność plików meta i tekstową serializację assetów.
+4. Dodać i sprawdzić Input System, UI Toolkit, Splines, Mathematics, Collections, Burst, narzędzia testowe i profilujące. Sprawdzić dostępność Jobs w tym zestawie.
+5. Zachować `ProjectVersion.txt`, manifest i lock pakietów. Spisać macierz zgodności i znane ograniczenia bety.
+6. Utworzyć scenę startową oraz scenę edytora, uruchamianą przez composition root usług.
+7. Sprawdzić w samodzielnym buildzie: panel UI, wejście, prostą krzywą, generowany Mesh, zadanie Burst i zapis do katalogu danych użytkownika.
+8. Przygotować plik ignorowania artefaktów Unity; konfigurację kontroli wersji realizować w ramach osobno autoryzowanych operacji Git.
+9. Wybrać początkowy backend grafiki po krótkim teście stabilności. Nie uzależniać projektu od eksperymentalnych efektów bety.
+
+Odbiór: pusty build działa na Windows, wszystkie testy startowe przechodzą, dokładne wersje i sposób odtworzenia środowiska są opisane. Brak twardych numerów pakietów w planie jest celowy — ustala je rzeczywisty test zgodności.
+
+### E1 — rdzeń danych, jednostki, zapis i historia
+
+Zadania:
+
+- Utworzyć moduły Core, Network, Geometry, Commands, Persistence i pierwsze testy.
+- Zaimplementować stabilne ID, dokument, rewizje, jednostki i statusy danych.
+- Wprowadzić komendy Create/Delete/Update, grupowanie i atomowe transakcje.
+- Opracować pierwszy schemat mapy i round-trip zapisu, bez serializowania obiektów Unity.
+- Wprowadzić migrator schematu, nawet jeśli istnieje początkowo tylko jedna wersja.
+- Dodać minimalny syntetyczny dokument dwóch dróg, kilku pasów, połączenia i znaku.
+
+Odbiór: zapis/odczyt zachowuje dane, ID i referencje. Cofnięcie całej serii operacji odtwarza dokument początkowy, redo odtwarza końcowy. Błąd w środku transakcji nie pozostawia częściowych zmian.
+
+### E2 — współrzędne, mapa, kamera i wskazywanie
+
+Zadania:
+
+- Płaska powierzchnia, konfigurowalne granice i interfejs odpytywania wysokości terenu, początkowo zwracający zero.
+- Kamera ortograficzna: przesuwanie, zoom pod kursorem, obrót, wycentrowanie zaznaczenia, powrót do widoku z góry.
+- Pomocniczy widok skośny oraz filtr aktywnej wysokości przy wskazywaniu nakładających się dróg.
+- Transformacja współrzędnych dokumentu na lokalny układ renderowania i przesuwanie początku.
+- Siatka zależna od zoomu; jej widoczność jest niezależna od aktywnego przyciągania.
+- Wskazywanie punktu świata, obiektów, pasów i uchwytów; priorytety między UI i światem.
+- Indeks przestrzenny na obwiedniach dróg, węzłów i elementów, aktualizowany lokalnie.
+
+Odbiór: przejście do odległego fragmentu mapy i przesunięcie początku nie zmienia zapisanej geometrii; brak widocznego skoku. Kamera działa tak samo niezależnie od FPS. Kliknięcie UI nie buduje drogi pod panelem.
+
+### E3 — geometria osi i pierwsza droga
+
+Zadania:
+
+- Proste i sześcienne Béziery, uchwyty, edycja stycznych, wstawianie i usuwanie punktów.
+- Osobny profil wysokości; na początku stała wysokość i prosty najazd.
+- Adaptacyjne próbkowanie z tolerancją błędu, tablica długości, konwersja parametru krzywej na odległość i odwrotnie.
+- Odnajdywanie najbliższego punktu, dzielenie krzywej, ograniczanie odcinka i obliczanie obwiedni.
+- Profile przekroju i generowanie pierwszej nawierzchni, początkowo bez skrzyżowań.
+- Rama drogi stabilna na łukach i podjazdach; kontrola odwróconych normalnych i skoków orientacji.
+- Rozpoznawanie samoprzecięć i zbyt ciasnych łuków; offset pasa nie jest zwykłym przesunięciem pojedynczych wierzchołków.
+- Ciągłość materiału i oznakowania zależna od odległości, a nie liczby próbek.
+
+Odbiór: prosta, S-łuk, ciasny łuk, droga długa i profil wzniesienia renderują się poprawnie. Długość zbliża się do rozwiązania referencyjnego wraz z zaostrzaniem tolerancji. Niepoprawna krzywa daje diagnostykę, bez NaN i zawieszeń.
+
+### E4 — narzędzie budowy, snapping i podgląd
+
+Zadania:
+
+- Narzędzie odcinka prostego, krzywej i kontynuowania istniejącej drogi.
+- Przyciąganie pozycji, kąta, stycznej, wysokości, końca drogi i portów pasów.
+- Hierarchia kandydatów: jawnie wskazany port, koniec drogi, oś/odcinek, siatka; jawne przełączanie kandydatów.
+- Promień wyszukiwania oparty na pikselach ekranu i przeliczany na świat; histereza zapobiegająca przeskakiwaniu między celami.
+- Podgląd przyszłego połączenia i pokazanie elementu, do którego następuje przyciąganie.
+- Chwilowe wyłączenie snappingu, blokada kąta i długości, ręczne wartości liczbowe.
+- Walidacja wstępna w każdej aktualizacji; kosztowna analiza z debouncingiem, anulowaniem i kontrolą rewizji.
+- Kolory podglądu, zwięzły błąd przy kursorze i pełna diagnostyka w panelu.
+
+Odbiór: można zbudować ciąg dróg bez mikroszczelin i ręcznego wyrównywania. Escape nie zmienia dokumentu. Brakujące obliczenie walidacji jest oznaczone jako oczekujące, nie jako zielone pozwolenie.
+
+### E5 — przekroje, pasy i ich edycja
+
+Zadania:
+
+- Parametryczna biblioteka dróg, początkowo jedno- i dwukierunkowych, z wariantami liczby pasów.
+- Panel listy pasów: kierunek, szerokość, typ, dozwolone klasy pojazdów, oznakowanie granic.
+- Asymetryczne układy, pas rozdzielający i osobne jezdnie; brak założenia symetrii wokół osi.
+- Zmiana liczby pasów wzdłuż drogi przez sekcje i ciągłe funkcje szerokości.
+- Dodawanie i kończenie pasa, taper, połączenie i rozwidlenie; odcinki do zmiany pasa jako osobna relacja dostępności.
+- Oznakowanie linii ciągłych/przerywanych oraz strzałek zgodne z kierunkiem pasa.
+- Edycja kierunku z raportem wpływu na istniejące połączenia i reguły.
+- Widok debug: ID, kierunki, szerokości, sekcje, połączenia.
+
+Odbiór: da się utworzyć 1->2, 3->2, wydzielony pas skrętu i pas włączenia. Zwężający się pas kończy się poprawnym przejściem, a nie zerowej długości połączeniem. Zmiana kierunku nie pozostawia połączeń prowadzących pod prąd.
+
+### E6 — topologia, porty i kompilacja pierwszej sieci
+
+Zadania:
+
+- Połączenie dróg port-do-portu z kontrolą kierunku, szerokości, wysokości i stycznej.
+- Jawny graf pasów oraz dozwolone zmiany pasa odróżnione od następstwa pasów.
+- Podział i scalenie drogi z przenoszeniem zakotwiczonych obiektów.
+- Rozpoznawanie ślepych końców, odłączonych składowych i brakujących połączeń.
+- Pierwszy kompilator: mapowanie stabilnych ID na zwarte indeksy, tablice sąsiedztwa, geometria pasów i długości.
+- Wynik deterministyczny przy tej samej mapie, konfiguracji i wersji kompilatora.
+- Osobny tryb zapisu szkicu i sprawdzenia gotowości do przyszłej symulacji.
+
+Odbiór: testowy konsument bez sceny Unity potrafi odczytać skompilowaną sieć i znaleźć połączenia między wybranymi pasami. Zapis i ponowny odczyt nie zmieniają osiągalności.
+
+### E7 — skrzyżowania automatyczne i parametryczne
+
+Zadania realizować w podanej kolejności:
+
+1. Parametryczne skrzyżowanie T dla zgodnych dróg na wspólnej wysokości.
+2. Skrzyżowanie czterowlotowe, także pod kątem innym niż prosty.
+3. Utworzenie skrzyżowania przez przeciągnięcie drogi przez istniejącą drogę.
+4. Dołączenie końca do środka istniejącej drogi.
+5. Podłączenie do wolnego wlotu gotowego skrzyżowania.
+6. Dodawanie, usuwanie i przesuwanie wlotów; obsługa skrzyżowań z większą liczbą wlotów przez edytor ręczny.
+
+Wspólny algorytm:
+
+- Indeks przestrzenny wybiera kandydatów, dokładne przecięcia są liczone z kontrolowaną tolerancją i wysokością.
+- Kandydat obejmuje podział odcinków, przycięcie nawierzchni, obszar węzła i przemapowanie obiektów.
+- Obliczyć obrys skrzyżowania, narożniki i łuki połączeń. Polygon clipping i triangulacja muszą obsługiwać degeneracje albo zgłaszać czytelny błąd.
+- Generować propozycje ruchów między zgodnymi pasami; uwzględnić promienie, przebieg i klasę pojazdów.
+- Wprowadzić edytor łączenia pasów „przeciągnij z pasa wejściowego na wyjściowy”, usuwanie i blokowanie automatycznego połączenia.
+- Wyliczać strefy konfliktów z obszarów zajmowanych przez pojazdy, a nie tylko z przecięcia linii środkowych. Uwzględniać konflikty scalenia i przecięcia przejść.
+- Rozdzielić konflikt geometryczny i zasady jego rozstrzygania; pierwszeństwo nie wynika wyłącznie z kąta skrętu.
+- Regenerować lokalnie, zachowując ręczne ustawienia tam, gdzie pozostają poprawne.
+- Obsłużyć kilka przecięć w jednej operacji: całość atomowo albo jednoznaczne odrzucenie.
+- Odrzucać prawie nakładające się wloty, brak miejsca na łuki i nieobsługiwane degeneracje bez uszkodzenia mapy.
+
+Odbiór: skrzyżowania T, X, ukośne, asymetryczne i pięciowlotowe można zapisać i skompilować. Automatyka T/X działa bez ręcznych napraw w zestawie referencyjnym. Ręczne połączenia przetrwają poprawną zmianę geometrii. Skrzyżowanie pod mostem nie tworzy połączenia z mostem.
+
+### E8 — ronda i bardziej złożone połączenia
+
+Zadania:
+
+- Generator ronda z promieniem wyspy, szerokością jezdni, liczbą pasów i edytowalnymi wlotami.
+- Najpierw rondo jednopasowe, następnie wielopasowe z jawnymi połączeniami i zakazami zmian pasa.
+- Podłączenie istniejących dróg i przekształcenie wybranego skrzyżowania w rondo, jeśli analiza geometrii na to pozwala.
+- Wyspy i obszary wyłączone z ruchu jako geometria, nie niewidoczne reguły.
+- Wielopasowy wlot i wylot, pas omijający rondo i niezależna łącznica jako kompozycja podstawowych elementów.
+- Rondo jest generatorem standardowego modelu pasów i węzłów, nie osobnym światem logiki.
+- Ronda turbinowe można odwzorować ręcznie, jeżeli model połączeń i geometrii to obsługuje; dedykowany automatyczny generator nie jest obowiązkowy w 1.0.
+
+Odbiór: rondo jedno- i dwupasowe ma spójne kierunki, wszystkie dozwolone wyjazdy są jawne, brak automatycznego „teleportu” między pasami. Przesunięcie wlotu aktualizuje geometrię i konflikty.
+
+### E9 — wysokości, mosty i wiadukty
+
+Zadania:
+
+- Page Up / Down zmienia wysokość docelową końca lub aktywnego fragmentu; krok konfigurowalny, np. początkowo 5 m.
+- Poziom narzędzia jest ułatwieniem interfejsu, a geometria zapisuje ciągłą wysokość w metrach.
+- Parametry najazdu: długość, spadek, płynność zmiany spadku; sterowanie z panelu i uchwytów profilu.
+- Rozdzielić podniesienie całej drogi od tworzenia najazdu. Podgląd pokazuje dokładny zakres operacji.
+- Sprawdzanie wolnego prześwitu uwzględnia wysokość dolnej drogi, grubość pomostu i obrys wymaganej przestrzeni, nie tylko różnicę osi.
+- Konstrukcja mostu: nawierzchnia, krawędzie, bariery i proste podpory; podpory nie mogą wejść w skrajnię drogi poniżej.
+- Przyłączanie do istniejących dróg na tej samej wysokości z tolerancją; brak automatycznego skoku pionowego.
+- Tryb przekroju/profilu i przygaszanie innych poziomów; łatwy wybór drogi pod wiaduktem.
+- Interfejs terenu od początku pozostaje niezależny od płaskiej implementacji, aby przyszły teren mógł zmienić ocenę wysokości i kolizji.
+
+Odbiór: można zbudować drogę nad inną, łagodny najazd i zjazd. Niedostateczny prześwit daje czerwony podgląd. Ta sama wysokość i poprawna geometria mogą tworzyć skrzyżowanie; różna wysokość bez prześwitu nie staje się automatycznie poprawnym wiaduktem.
+
+### E10 — znaki, przejścia i sygnalizacja
+
+Zadania:
+
+- Katalog ograniczeń prędkości, końca ograniczenia, pierwszeństwa, ustąpienia i STOP.
+- Wskazywanie zakresu reguły: droga/pas, kierunek i przedział. Rozstrzyganie nakładających się reguł według jawnej polityki.
+- Automatyczne lub ręczne linie zatrzymania, poprawnie zakotwiczone po zmianie kształtu wlotu.
+- Przejścia przez jeden lub kilka pasów, opcjonalne azyle, połączenia do przyszłego grafu pieszego.
+- Sygnały przypisane do ruchów i grup, a nie tylko do wizualnego słupa.
+- Edytor faz: grupy, czasy, fazy przejściowe i okresy międzyzielone; obsługa ruchów kolizyjnych dopuszczonych warunkowo jako odrębnej semantyki.
+- Kontrola przypadkowego jednoczesnego zezwolenia na kolidujące ruchy; ostrzeżenia dla celowo dopuszczonych konfliktów warunkowych.
+- Podgląd programu świateł jako narzędzie edytora; nie symulacja ruchu.
+- Profile reguł drogowych, początkowo ruch prawostronny. Dane nie kodują na stałe jednej jurysdykcji.
+
+Odbiór: zmiana limitu wpływa na dane sieci; przestawienie grafiki znaku nie zrywa reguły. Da się skonfigurować skrzyżowanie ze światłami i przejściem oraz wyświetlić przypisania ruchów. Brak konfiguracji sterowania jest raportowany.
+
+### E11 — granice ruchu i kotwice przyszłych pomiarów
+
+Zadania:
+
+- Umieszczanie i edycja źródeł oraz ujść na końcach pasów albo kontrolowanych przedziałach.
+- Typy granic: brzeg obszaru, generator lokalny i przyszła strefa podróży; nie wymuszać jednego punktu dla całego miasta.
+- Definicja miejsc przyszłych detektorów: przekrój, odcinek i obszar kolejki.
+- Sprawdzenie zgodności kierunku, osiągalności wybranych ujść i brakujących wyjazdów.
+- W dokumencie mapy tylko infrastruktura i kotwice. Godzinowe natężenia, macierze OD i rozkłady kierowców należą do przyszłego scenariusza.
+- Widok diagnostyczny dostępności źródło-ujście bez generowania pojazdów.
+
+Odbiór: po podziale drogi źródło i kotwica pomiaru pozostają na właściwym pasie i pozycji. Można wskazać przypadek źródła bez osiągalnego ujścia.
+
+### E12 — pełny interfejs i wygoda edycji
+
+Zadania:
+
+- Pasek narzędzi, biblioteka szablonów z wyszukiwaniem i filtrowaniem, panel właściwości, diagnostyka i pomoc skrótów.
+- Jedno- i wielokrotny wybór, zaznaczenie obszarem, filtrowanie dróg/pasów/znaków/poziomów.
+- Przesuwanie, obracanie, duplikowanie fragmentu, kopiowanie parametrów i zapis własnego szablonu.
+- Podgląd skutków usunięcia węzła/pasa; jawne zachowanie: usunięcie fragmentu lub rozłączenie.
+- Obsługa wartości mieszanych w wielokrotnym zaznaczeniu.
+- Edycja wartości liczbowych z jednostkami, walidacja pól, przywrócenie wartości domyślnych.
+- Widoki: wizualny, pasy i kierunki, połączenia, pierwszeństwo, sygnalizacja, wysokości i błędy.
+- Wskaźnik zmodyfikowanego dokumentu, pasek trwających operacji, możliwość anulowania długiej operacji.
+- Czytelne komunikaty i instrukcja pierwszej drogi, skrzyżowania i mostu.
+
+Odbiór: kompletna sieć demonstracyjna powstaje w samodzielnym buildzie bez Unity Inspector. Zmiana narzędzia, utrata fokusu i anulowanie nigdy nie pozostawiają aktywnego przypadkowego przeciągania.
+
+### E13 — niezawodny zapis, odzyskiwanie i migracje
+
+Zadania:
+
+- Kontener projektu z manifestem, dokumentem, definicjami szablonów i metadanymi źródeł. Na początek format czytelny tekstowo; dzielenie na partycje bez zmiany logiki dokumentu.
+- Osobne dane użytkownika, mapa i odtwarzalne cache. Brak cache nie uniemożliwia odczytu mapy.
+- Zapis do pliku tymczasowego, weryfikacja, atomowa podmiana tam, gdzie wspiera ją system plików, i kopia ostatniego poprawnego zapisu.
+- Autozapis z ograniczeniem częstotliwości i rotacją; nie nadpisuje ręcznie nazwanej wersji bez kontroli.
+- Obliczanie sum integralności i obsługa przerwanego zapisu, braku miejsca, nowszej wersji formatu i brakującego szablonu.
+- Migracje z zachowaniem pliku źródłowego; nieznany nowszy format nie jest po cichu przepisywany.
+- Mapa może otworzyć się z błędami domenowymi jako szkic; uszkodzony plik i niepoprawna sieć to różne komunikaty.
+- Zachowanie pełnego dokumentu autorskiego niezależnie od tego, które fragmenty są obecnie widoczne.
+
+Odbiór: testy przerwania zapisu zachowują ostatnią poprawną mapę; plik można przenieść na inny komputer; migracja testowego starszego formatu zachowuje ID i relacje.
+
+### E14 — duże mapy i wydajność
+
+Zadania:
+
+- Podział przestrzenny widoku, aktywowanie fragmentów wokół kamery i uproszczenia geometrii zależne od zoomu.
+- Obiekty logiczne nie są usuwane przy wyłączeniu ich renderowania. Partycjonowanie dokumentu i strumieniowanie widoku to osobne mechanizmy.
+- Lokalne unieważnianie cache według ChangeSet i grafu zależności; brak pełnej regeneracji mapy po edycji jednego pasa.
+- Generowanie geometrii i analiza w tle; tworzenie/aktualizacja obiektów Unity na właściwym wątku.
+- Grupowanie siatek i materiałów; unikanie osobnego GameObject dla każdej linii przerywanej i każdej próbki pasa.
+- Rendering instancjonowany dla powtarzalnych obiektów i przyszłych pojazdów.
+- Limity czasu pracy głównego wątku, progresywne odświeżanie po dużej zmianie i anulowanie.
+- Pomiar alokacji, pamięci, kosztu picking/snapping, walidacji i kompilacji osobno od renderingu.
+- Optymalizacje Jobs/Burst dla potwierdzonych w profilerze wąskich gardeł. System Jobs może działać bez ECS [S3].
+- Wprowadzić spójną politykę własności i zwalniania buforów natywnych; testy wielokrotnego otwarcia mapy.
+
+Odbiór: opublikowana macierz benchmarków dla trzech rozmiarów map; edycja lokalna nie wykonuje globalnego przeszukiwania wszystkich par dróg. Brak narastającego zużycia pamięci po cyklach edycja/cofnięcie/otwarcie.
+
+### E15 — sprawdzenie rozszerzalności bez budowania symulacji
+
+Zadania:
+
+- Stabilny `NetworkSnapshot`: wersja, hash mapy, konfiguracja kompilacji, tablice pasów i połączeń, reguły, konflikty, sygnały i granice.
+- Próbkowanie toru pasa na żądanej odległości, dostęp do długości, sąsiadów, dozwolonych zmian pasa i ograniczeń.
+- Kontrakty `ISimulationBackend` i danych scenariusza jako minimalny projekt integracyjny, bez udawanej logiki kierowców.
+- Konsument testowy odczytuje snapshot bez renderera; sprawdza trasy i przypisania sygnałów.
+- Syntetyczne bufory 10 tys., 100 tys. i 1 mln rekordów agentów do oceny pamięci i przepływu danych. Raport wyraźnie zaznacza, że to nie benchmark rzeczywistego ruchu.
+- Minimalny format pośredni importu: polilinie, kierunki, pasy, węzły, wysokości, źródła i nieznane właściwości.
+- Mały ręcznie przygotowany fixture georeferencyjny przechodzi przez adapter modelu pośredniego do dokumentu, bez pełnego parsera OSM.
+- Fixture zawiera dwie drogi przecinające się w rzucie, ale rozłączne topologicznie oraz jeden punkt łączący drogi.
+- Sprawdzić zachowanie zewnętrznych ID, CRS, zakresów i statusów niepewności po zapisie i edycji.
+- Opisać mapowanie własnego modelu do pojęć OpenDRIVE i SUMO wraz z listą obecnych strat i braków.
+
+Odbiór: konsument symulacyjny i fixture importu działają bez zmian w schemacie podstawowych dróg/pasów. Nie jest wymagany pełny importer, backend SUMO ani jadące pojazdy. Wynik eksperymentu może wymusić korektę modelu przed zamrożeniem 1.0.
+
+### E16 — stabilizacja i wydanie 1.0
+
+Zadania:
+
+- Kompletny zestaw map referencyjnych, automatyczna walidacja i wizualne sprawdzenie builda.
+- Przegląd błędów krytycznych, ograniczeń generatorów, zachowania skrótów i odzyskiwania dokumentu.
+- Ostateczna weryfikacja wersji Unity i pakietów oraz odtwarzalności builda.
+- Instrukcja użytkownika, pomoc wewnątrz aplikacji, opis formatu mapy, przykłady i znane ograniczenia.
+- Raport wydajności z numerem wersji, sprzętem, rozdzielczością i ustawieniami jakości.
+- Test od zera: utworzenie mapy, droga, zmiana liczby pasów, skrzyżowanie, rondo, most, znaki, światła, źródła, zapis, restart i ponowna edycja.
+
+Odbiór: spełniona lista końcowa z rozdziału 15, dostępny samodzielny build i dane przykładowe. Sam plan nie obejmuje publikowania aplikacji w sklepie.
+
+## 7. Skróty klawiszowe — proponowany zestaw
+
+Wszystkie skróty mapowane przez Input System i pokazane w pomocy. Skróty świata są blokowane podczas pisania w polu tekstowym.
+
+| Akcja | Domyślne przypisanie |
+|---|---|
+| Ruch kamery | WASD / strzałki / przeciąganie środkowym przyciskiem |
+| Zoom pod kursorem | Kółko myszy |
+| Obrót kamery | Q / E |
+| Skupienie na zaznaczeniu | F |
+| Widok z góry / pomocniczy skośny | Home / End |
+| Wybieranie | V |
+| Droga | B |
+| Edycja pasów i połączeń | L |
+| Zatwierdzenie / anulowanie | Enter / Escape |
+| Wysokość docelowa | Page Up / Page Down |
+| Zmiana kroku wysokości lub siatki | Modyfikator + kółko, zależnie od aktywnego narzędzia |
+| Siatka widoczna | G |
+| Przyciąganie do siatki | Ctrl+G |
+| Chwilowe wyłączenie przyciągania | Alt podczas budowania |
+| Blokada kierunku/kąta | Shift podczas budowania |
+| Następny kandydat przyciągania | Tab w aktywnym narzędziu świata |
+| Cofnij / ponów | Ctrl+Z / Ctrl+Y |
+| Duplikuj | Ctrl+D |
+| Usuń zaznaczenie | Delete |
+| Zapis / otwarcie / zapis jako | Ctrl+S / Ctrl+O / Ctrl+Shift+S |
+| Pomoc skrótów | F1 |
+
+Tab nie przechwytuje nawigacji po UI, gdy panel ma fokus. Skróty zależne od narzędzia muszą mieć bieżący opis na ekranie.
+
+## 8. Plan wydajności pod przyszłą dużą liczbę pojazdów
+
+### 8.1. Co trzeba przygotować teraz
+
+- Dane logiczne bez MonoBehaviour na każdy pas, połączenie czy próbkę geometrii.
+- Zwarte indeksy i tablice, mapowanie ID dokumentu do indeksów tylko na granicy kompilacji.
+- Rozdzielenie statycznego NetworkSnapshot od dynamicznego stanu agentów.
+- Lokalny układ pasa: identyfikator, odległość wzdłuż pasa, ewentualne przesunięcie boczne i parametry ruchu.
+- Tabele długości i wyszukiwanie odcinka, zamiast kosztownego całkowania splajnu dla każdego auta w każdej klatce.
+- Oddzielenie zegara symulacji od renderowania; przyszłe interpolowanie obrazu między krokami.
+- Oddzielne kontrakty dla headless, renderowania i eksportu danych.
+- Numer wersji sieci i bezpieczna wymiana snapshotu; początkowo przyszła symulacja może wymagać pauzy przy zmianie topologii.
+- Modelowanie edycji działającej symulacji i przenoszenia pojazdów po zmianie pasów pozostawić jako osobny przyszły etap.
+
+### 8.2. Czego nie można uczciwie obiecać teraz
+
+„Bardzo dużo aut” nie jest specyfikacją wydajności. Docelowy limit zależy od CPU, modelu kierowcy, kroku czasu, złożoności skrzyżowań, zmian pasa, trasowania i liczby widocznych pojazdów.
+
+Po dodaniu rzeczywistego backendu testować co najmniej 10 tys. i 100 tys. aktywnych agentów; 1 mln traktować jako eksperyment skali, nie obietnicę czasu rzeczywistego. Osobno raportować:
+
+- Liczbę agentów w całej sieci i liczbę widocznych.
+- Czas kroku symulacji, routing, koszty synchronizacji i zużycie pamięci.
+- Czas GPU i głównego wątku renderowania.
+- Współczynnik czasu symulowanego do rzeczywistego i zachowanie bez renderera.
+
+Nie zmniejszać dokładności logiki poza kamerą w trybie badawczym bez jawnie zdefiniowanego, zweryfikowanego modelu wielorozdzielczego. LOD graficzny jest bezpiecznie odrębną sprawą. Samo ECS nie gwarantuje ani wydajności, ani poprawności modelu.
+
+## 9. Przygotowanie pod rzeczywiste mapy
+
+### 9.1. Decyzje w obecnej wersji
+
+- CRS i georeferencja jako metadane, geometria w metrach i double.
+- Źródła danych, wersje, zewnętrzne ID, surowe atrybuty i statusy niepewności.
+- Interfejs importu do modelu pośredniego, a następnie do tych samych komend i dokumentu co ręczna budowa.
+- Możliwość przedstawienia nieregularnych skrzyżowań i ręcznych połączeń bez korzystania ze sztywnej biblioteki prefabów.
+- Brak założenia, że każdy punkt przecięcia w rzucie łączy drogi.
+- Możliwość zachowania polilinii źródłowej i tolerancji dopasowania splajnu.
+- Rozdzielenie wysokości fizycznej od względnej warstwy/topologii.
+- Zewnętrzne źródło nie zastępuje identyfikatora wewnętrznego, ponieważ jeden obiekt źródłowy może stać się wieloma odcinkami.
+- Model dokumentu dopuszcza dane o klasach pojazdów i warunkowych regułach; nie trzeba implementować wszystkich ich edytorów w 1.0.
+
+### 9.2. Późniejszy potok importu
+
+```text
+Plik / pobrany wycinek / zestaw danych
+ -> rozpoznanie formatu i zachowanie surowych danych
+ -> projekcja geograficzna do lokalnych metrów
+ -> budowa topologii według danych źródłowych
+ -> odtworzenie kierunków, przekrojów i ograniczeń
+ -> wstępna geometria oraz wysokości
+ -> węzły, połączenia pasów, znaki i sygnały
+ -> raport braków, założeń i miejsc wymagających korekty
+ -> zatwierdzenie do dokumentu
+ -> ręczna korekta i walidacja
+```
+
+Potok musi obsługiwać anulowanie, postęp, import w obszarze roboczym oraz powtarzalność przy tej samej wersji danych i konfiguracji. Reimport wymaga porównania źródła z ręcznymi zmianami, a nie bezwarunkowego nadpisania mapy.
+
+OpenStreetMap jest dobrym kandydatem do pierwszego importera, ale jego model i kompletność nie gwarantują dokładnego przekroju każdego miejsca. `lanes` opisuje liczbę pasów, a `turn:lanes` dostępne kierunki [S5, S7]. Rzeczywistą obecność tych danych trzeba sprawdzić w wybranym wycinku. `layer` opisuje względny porządek obiektów, nie wysokość mostu w metrach [S6]. Brak danych o fazach świateł albo szerokościach musi pozostać widocznym brakiem lub oznaczonym założeniem.
+
+Import wycinka wymaga obszaru buforowego, ponieważ obcięcie mapy usuwa powiązania i ruch spoza granic. Na cięciach tworzyć jawne granice sieci i później dobrać potoki wejściowe/wyjściowe. „Dowolny wycinek” oznacza możliwość pracy z obszarem dostępnym w danym źródle, a nie automatyczną rekonstrukcję każdego szczegółu.
+
+OpenDRIVE warto uwzględnić jako przyszły format wymiany, ponieważ obejmuje drogi, pasy, profile wysokości i połączenia [S4]. Własny format pozostaje dokumentem autorskim, a adapter opisuje straty konwersji. Sama inspiracja OpenDRIVE nie oznacza zgodności ze standardem. Osobny importer danych GIS może pojawić się później po określeniu konkretnego dostawcy i schematu.
+
+## 10. Przygotowanie pod rzetelne pomiary
+
+Prawidłowo narysowana mapa i duża liczba aut nie wystarczą do wiarygodnego wyniku. Potrzebne są dane wejściowe, kalibracja i niezależna walidacja. W narzędziach takich jak SUMO dopasowanie potoków w punktach pomiarowych nie gwarantuje poprawności tras i ruchu pomiędzy nimi [S9].
+
+Docelowo rozdzielić trzy artefakty:
+
+1. `Map`: infrastruktura i reguły statyczne.
+2. `Scenario`: potoki w czasie, macierze źródło-cel, typy pojazdów, parametry kierowców, programy sterowania i zakłócenia.
+3. `Experiment`: wersje mapy/scenariusza/backendu, konfiguracja, krok czasu, ziarna losowości, rozgrzewka, czas obserwacji i wyniki.
+
+Teraz wdrożyć mapę, kotwice pomiarów i ich trwałe ID. Dla pozostałych opracować minimalny kontrakt; nie budować pustego panelu analiz.
+
+Przyszła kolejność badawcza:
+
+- Wybrać rodzaj pomiarów i odpowiedni do niego model ruchu.
+- Zebrać rzeczywiste natężenia, udziały skrętów i typów pojazdów, czasy przejazdu, programy sygnalizacji i dane o kolejkach.
+- Oddzielić zbiór kalibracyjny od walidacyjnego.
+- Ustalić metryki błędu i progi akceptacji przed dopasowaniem parametrów.
+- Skalibrować potoki i zachowania, sprawdzić przepełnienia, efekty granic mapy i okres rozgrzewki.
+- Przeprowadzić serię niezależnych powtórzeń z zapisanymi ziarnami, raportować rozrzut i niepewność.
+- Porównać model z obserwacjami, a nie tylko z inną symulacją.
+- Weryfikować wpływ kroku czasu i uproszczeń na wyniki.
+- Zapisać pełną konfigurację i identyfikatory wersji, aby odtworzyć eksperyment.
+
+Powtarzalność przy stałym buildzie i sprzęcie jest pierwszym celem. Identyczności bitowej między platformami, różnymi procesorami i różnymi wersjami Burst nie zakładać bez osobnego projektu deterministyczności. Dla analiz można oprzeć walidację na ustalonych tolerancjach i statystyce.
+
+Ze względu na cel pomiarowy SUMO należy potraktować jako realną opcję pierwszego backendu, a nie tylko inspirację [S8]. Decyzję własny silnik / SUMO podjąć po edytorze i eksperymencie integracyjnym. Utrzymać mapowanie ID i diagnostykę utraconych cech przy eksporcie. Modele prowadzenia, zewnętrzny interfejs i koszty integracji wymagają osobnego benchmarku.
+
+## 11. Zapis i format skompilowanej sieci
+
+Przykładowa struktura projektu użytkownika:
+
+```text
+ExampleMap.trafficsim/
+  manifest.json
+  map.json
+  catalog/
+  sources/
+  previews/
+```
+
+To propozycja logiczna; kontener może być katalogiem lub archiwum. Autozapisy i cache przechowywać osobno. Partycjonowane pliki geometrii można dodać przy dużych mapach, zachowując ten sam model ID.
+
+Manifest: wersja formatu, ID mapy, konfiguracja osi/jednostek, wersja aplikacji zapisującej, referencje katalogu i źródeł. Czasy zapisania są metadanymi i nie muszą wchodzić w hash treści sieci.
+
+Snapshot do przyszłej symulacji powinien zawierać:
+
+- Indeksy pasów, stałe parametry, tabele geometrii i długości.
+- Poprzedniki/następniki, dozwolone zmiany pasa i przedziały dostępności.
+- Ruchy w węzłach, strefy konfliktu i reguły.
+- Grupy sygnałowe, kontrolery i referencje programów.
+- Granice, kotwice pomiarowe i mapowanie do autorskich ID.
+- Wersję schematu, hash wejścia, wersję kompilatora i konfigurację aproksymacji.
+- Diagnostykę i wykaz przyjętych wartości domyślnych.
+
+Utrwalać dokument, nie surowe struktury pamięci pakietu Entities. Cache kompilacji jest wersjonowane i odtwarzalne. Parser plików kontroluje rozmiary, referencje i poprawność liczb przed utworzeniem dużych buforów.
+
+## 12. Testy, mapy referencyjne i mierniki odbioru
+
+### 12.1. Testy algorytmiczne
+
+- Długości krzywych, podział i scalenie, konwersja parametru na odległość.
+- Symetrie i transformacje geometrii, testy daleko od początku świata.
+- Przecięcia i brak przecięć przy różnej wysokości, przypadki styczne i prawie równoległe.
+- Niezerowa szerokość pasa, ciągłość przejść, brak ujemnych długości i niepoprawnych liczb.
+- Referencje po split/merge/delete, zachowanie ID, transakcje i historia.
+- Konflikty ruchów, przypisanie reguł i faz do rzeczywistych połączeń.
+- Serializacja, migracje, zapis przerwany, niekompletne dane źródłowe.
+- Deterministyczna kompilacja dla ustalonego środowiska i danych.
+
+Testy generatywne stosować tam, gdzie badają niezmienniki, np. seria losowych podziałów i undo. Każdy wykryty błąd generatora ma minimalny przypadek regresyjny.
+
+### 12.2. Mapy referencyjne
+
+1. Odcinki proste, S-łuki i ciasne łuki.
+2. Droga dwukierunkowa z przekrojem asymetrycznym.
+3. Sekwencja 1->2->3->2 pasy, włączenie i wydzielony skręt.
+4. Skrzyżowanie T i X z różną liczbą pasów.
+5. Skrzyżowanie ukośne i pięciowlotowe.
+6. Rondo jedno- i dwupasowe z różnymi wlotami.
+7. Most, najazd i droga pod nim oraz celowo za mały prześwit.
+8. Przejścia, STOP, pierwszeństwo i sygnalizacja z programem.
+9. Kilka przecięć podczas jednej operacji budowania.
+10. Usunięcie/zmiana wlotu po ręcznej konfiguracji połączeń.
+11. Odległy obszar mapy i przesunięcie początku renderowania.
+12. Syntetyczny fragment georeferencyjny z nieznanymi właściwościami.
+13. Duża sieć generowana deterministycznie do testu wydajności.
+
+### 12.3. Robocze cele wydajności, do zatwierdzenia po E0–E4
+
+Te liczby są celami projektowymi, nie wynikiem pomiaru ani obietnicą dla dowolnego PC.
+
+| Miernik | Cel początkowy |
+|---|---|
+| Sprzęt odniesienia | Jedna zapisana konfiguracja CPU/GPU/RAM, Windows, build i 1080p |
+| Zwykła praca kamery | 60 FPS; raport mediany i 95./99. percentyla czasu klatki |
+| Reakcja wizualna narzędzia | Najbliższa możliwa klatka, bez czekania na pełną regenerację mapy |
+| Typowa lokalna walidacja | Docelowo do 50 ms w 95. percentylu na średniej mapie |
+| Typowe zatwierdzenie lokalnej drogi | Docelowo do 200 ms; droższa operacja z postępem i anulowaniem |
+| Mapa mała | 10 tys. skierowanych odcinków pasów w skompilowanym grafie |
+| Mapa średnia | 50 tys. skierowanych odcinków pasów |
+| Mapa duża | 200 tys. skierowanych odcinków pasów jako test obciążenia |
+| Duży zapis / kompilacja | Pomiar rzeczywistego czasu i pamięci, bez arbitralnej obietnicy przed prototypem |
+
+Rozmiary mapy raportować również w km dróg, liczbie węzłów, próbek, wierzchołków i widocznych obiektów. Sam licznik pasów nie opisuje kosztu. Zmierzona edycja jednego miejsca powinna zależeć głównie od lokalnych sąsiadów, nie od całej mapy.
+
+## 13. Zależności i organizacja realizacji
+
+Łańcuch krytyczny:
+
+```text
+E0 -> E1 -> E2/E3 -> E4 -> E5 -> E6 -> E7 -> E8
+                                \          \
+                                 -> E9      -> E10 -> E11
+
+E12 rozwijane od E4; E13 od E1.
+E14 pomiary od E2, optymalizacja na podstawie wyników.
+E15 kontrakty od E1, eksperyment odbiorczy po E10/E11.
+Wszystkie -> E16.
+```
+
+Pierwszy użyteczny przekrój funkcjonalny: utworzenie drogi, zapis, otwarcie i cofnięcie edycji. Drugi: droga o zmiennej liczbie pasów z poprawnym grafem. Trzeci: automatyczne skrzyżowanie. Te przekroje powinny być pokazywane jako działające buildy, nie tylko sceny i makiety.
+
+Przed powiększaniem zakresu po E7 wykonać przegląd architektury na dwóch testach: nieregularnym skrzyżowaniu i małym georeferencyjnym fixture. Jeżeli model wymaga obejść już wtedy, poprawić go przed tworzeniem kolejnych szablonów.
+
+Orientacyjny nakład dla jednej doświadczonej osoby pracującej pełnoetatowo:
+
+| Pakiet prac | Rząd wielkości |
+|---|---|
+| E0–E2: fundament, dane, kamera | 3–5 tygodni |
+| E3–E6: drogi, pasy, topologia, narzędzia | 7–11 tygodni |
+| E7–E8: skrzyżowania i ronda | 7–12 tygodni |
+| E9–E11: wysokości i infrastruktura ruchu | 5–8 tygodni |
+| E12–E15: dopracowanie, wydajność, integracje próbne | 7–11 tygodni |
+| E16: stabilizacja i dokumentacja | 3–5 tygodni |
+
+Łącznie orientacyjnie 32–52 osobotygodnie dla opisanego zakresu. To wstępna estymacja, wymagająca ponownej oceny po E3 i E7; nie obejmuje symulacji pojazdów ani pełnego importera. Problemy bety, zaawansowane ronda i jakość oczekiwanego UX mogą istotnie zwiększyć nakład. Czas kalendarzowy zależy od dostępności i doświadczenia wykonawcy; automatyzacja kodowania nie usuwa pracy nad geometrią, testami i kalibracją.
+
+## 14. Najważniejsze ryzyka i sposób ograniczenia
+
+| Ryzyko | Działanie w planie |
+|---|---|
+| Niestabilność Unity beta | Zamrożony build, test kompatybilności, aktualizacja tylko po regresji |
+| Generator skrzyżowań staje się nieutrzymywalny | Oddzielny model węzła, mały zestaw automatów na początek, edytor połączeń i przypadki regresyjne |
+| Niejednoznaczne połączenia po zmianie pasów | Stabilne ID, mapowanie split/merge, transakcje i diagnostyka |
+| Biblioteka prefabów ogranicza import | Szablony generują model parametryczny, a nie zastępują go |
+| Niedokładność dużych współrzędnych | Double w dokumencie i lokalny renderer; test odległego obszaru |
+| Pozorna gotowość na dużą liczbę aut | Rzeczywisty benchmark backendu w przyszłości; obecnie tylko struktura i pomiar buforów |
+| Import „wygląda dobrze”, ale ma błędną topologię | Źródłowa topologia, walidacja, raport niepewności i ręczna korekta |
+| Dane OSM uznane za kompletny pomiar | Statusy właściwości, zachowanie braków i kalibracja rzeczywistymi danymi |
+| Kiepska responsywność edytora | Lokalne indeksy, asynchroniczne zadania z rewizjami, LOD i pomiary od początku |
+| Nadmiar architektury na zapas | Wdrożenie małych kontraktów i dwóch rzeczywistych eksperymentów zamiast pełnych przyszłych modułów |
+| Niewiarygodne wyniki badań | Osobne scenariusze i eksperymenty, walidacja, powtórzenia i dokumentacja założeń |
+| Utrata map przy zmianie schematu | Wersjonowanie, migracje, plik źródłowy i atomowy zapis |
+
+## 15. Końcowa lista odbioru wersji 1.0
+
+- [ ] Projekt otwiera się w przypiętym Unity 6.7, zależności są odtwarzalne.
+- [ ] Samodzielny build Windows działa bez Unity Editor.
+- [ ] Można stworzyć i edytować drogi po splajnach bez obowiązkowych kafelków.
+- [ ] Działa opcjonalna siatka, przyciąganie, podgląd i diagnoza niepoprawnej operacji.
+- [ ] Pas ma kierunek, szerokość, stabilne ID i jawne połączenia.
+- [ ] Działa zmiana liczby pasów, taper, włączenie, wyłączenie i pas skrętu.
+- [ ] Przecięcie obsługiwanych dróg tworzy poprawne skrzyżowanie, a gotowy węzeł przyjmuje nowy wlot.
+- [ ] Połączenia pasów można poprawić ręcznie; regeneracja nie usuwa ich bez raportu.
+- [ ] Da się zbudować ronda jedno- i wielopasowe.
+- [ ] Page Up / Down, najazdy, prześwit i wybieranie poziomu działają.
+- [ ] Znaki, przejścia i sygnały zapisują semantyczne reguły, nie tylko modele.
+- [ ] Można konfigurować fazy sygnalizacji i oglądać podgląd programu.
+- [ ] Źródła/ujścia i kotwice przyszłych pomiarów pozostają poprawne po edycji.
+- [ ] Undo/redo działa dla wszystkich operacji topologicznych i grupowych.
+- [ ] Zapis, otwarcie, autozapis, odzyskanie i migracja przechodzą testy.
+- [ ] Walidator rozróżnia błąd geometrii, ostrzeżenie jakości i brak gotowości do symulacji.
+- [ ] Skompilowaną sieć można odczytać bez renderera i sceny Unity.
+- [ ] Mały fixture georeferencyjny przechodzi przez kontrakt importu bez przebudowy rdzenia.
+- [ ] Dostępny jest raport wydajności i lista faktycznych ograniczeń.
+- [ ] Dokumentacja tłumaczy, że jadące pojazdy i pełny import należą do następnej wersji.
+
+## 16. Kolejność po zakończeniu edytora — poza bieżącym zakresem
+
+1. Eksperyment integracyjny SUMO oraz prototyp własnego backendu na małej sieci; decyzja według celu pomiarowego i kosztu utrzymania.
+2. Scenariusze, ruch wzdłuż pasa, odstępy i hamowanie, następnie węzły, zmiana pasa i trasowanie.
+3. Headless, eksport wyników, odtwarzanie, benchmark skalowania i walidacja modeli.
+4. Pełny importer wybranego źródła, najpierw lokalny plik i ręczna korekta, później wybór obszaru oraz pobieranie danych.
+5. Kalibracja na małym rzeczywistym obszarze i niezależna walidacja.
+6. Dopiero potem większe miasta, bardziej złożone mapy i rozbudowane eksperymenty.
+
+Nie ma architektury gwarantującej brak przyszłych zmian. Ten plan ogranicza ryzyko przez stabilny model pasów, niezależne reprezentacje, wersjonowanie i wczesne próby integracji. O powodzeniu przyszłych pomiarów zdecydują także jakość danych i walidacja modeli.
+
+## 17. Źródła techniczne
+
+Źródła sprawdzone podczas opracowania planu. Konkretne wersje pakietów wymagają weryfikacji w E0.
+
+- [S1: Unity 6.7 Beta — oficjalne ogłoszenie](https://discussions.unity.com/t/unity-6-7-beta-is-now-available/1736830)
+- [S2: Unity Splines — dokumentacja](https://docs.unity3d.com/6000.6/Documentation/Manual/com.unity.splines.html)
+- [S3: Unity Job System — dokumentacja](https://docs.unity3d.com/6000.6/Documentation/Manual/job-system-overview.html)
+- [S4: ASAM OpenDRIVE — opis standardu](https://www.asam.net/standards/detail/opendrive/)
+- [S5: OpenStreetMap — lanes](https://wiki.openstreetmap.org/wiki/Key:lanes)
+- [S6: OpenStreetMap — layer](https://wiki.openstreetmap.org/wiki/Key:layer)
+- [S7: OpenStreetMap — turn / turn:lanes](https://wiki.openstreetmap.org/wiki/Key:turn:lanes)
+- [S8: SUMO — dokumentacja projektu](https://eclipse.dev/sumo/docs/)
+- [S9: SUMO — kalibratory i ograniczenia dopasowania potoków](https://eclipse.dev/sumo/docs/Simulation/Calibrator.html)
