@@ -107,3 +107,13 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Agent scratch space: scripts, screenshots, reports and temporary imports.
+/.agent-work/
+/.codex/*.local.toml
+/.codex/cache/
+.DS_Store
+Thumbs.db
+Desktop.ini
+/TestResults/
+/Coverage/

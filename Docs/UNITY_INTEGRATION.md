@@ -1,0 +1,64 @@
+# Unity / Codex — konfiguracja i poprawka zgodności
+
+Sprawdzone 2026-10-26:
+
+- Unity Editor: `6000.7.0b5`.
+- Unity CLI: `1.0.0-beta.14`.
+- Oficjalny plugin Codex: `unity@unity-agent-plugin`, `0.1.8-beta`.
+- Unity Pipeline: `com.unity.pipeline@0.9.1-exp.1`.
+- URP i SRP Core: `17.7.0`.
+
+## Zasięg konfiguracji
+
+`.codex/config.toml` w tym projekcie włącza oficjalny serwer `unity` przez stdio, z argumentem `--project-path` wskazującym TrafficSim. Plugin jest włączony w konfiguracji projektu. W sprawdzonej konfiguracji użytkownika plugin i stary serwer `unityMCP` są wyłączone.
+
+Na wyraźne polecenie użytkownika serwer ma projektowe `default_tools_approval_mode = "approve"`: wszystkie jego narzędzia mają stałą zgodę w tym projekcie. Nie zmieniono globalnej polityki zgód ani ustawień innych serwerów. Nowa sesja Codex w zaufanym TrafficSim wczyta tę konfigurację.
+
+Plik projektu zawiera ścieżki właściwe dla tego komputera. Na innym komputerze trzeba dostosować ścieżkę do `unity.exe` oraz ścieżkę projektu. Sam zainstalowany plugin nie oznacza globalnego włączenia; ustawienia projektu wymagają zaufanego workspace w Codex.
+
+## Poprawka UUM-154795
+
+Zainstalowany w Unity 6.7 beta 5 SRP Core 17.7.0 odwołuje się do `Unity.Pipeline`, lecz jego adapter Render Graph używa atrybutów `CliCommand` i `CliArg`, przeniesionych w Pipeline 0.8 do osobnego assembly `Unity.Pipeline.Attributes`.
+
+Skutek: 94 błędy kompilacji CS0246 w `RenderGraphDebugCLI.cs` po dodaniu Pipeline 0.9.1. Działające połączenie Pipeline nie dowodzi poprawnej kompilacji całego projektu: jego wcześniej załadowane assembly mogło nadal odpowiadać.
+
+Trwała poprawka projektu:
+
+1. Pakiet Core RP 17.7.0 skopiowano bez zmiany jego źródeł do `Packages/com.unity.render-pipelines.core` jako pakiet embedded.
+2. Do tablicy `references` w `Editor/CLI/Unity.RenderPipelines.Core.Editor.CLI.asmdef` dodano `Unity.Pipeline.Attributes`.
+3. W teście `Tests/Runtime/ScriptableCullingVisibleLightsTests.cs` zastąpiono przestarzałe wywołanie `FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None)` aktualnym `FindObjectsByType<Light>(FindObjectsInactive.Include)`. Nadal uwzględnia nieaktywne obiekty i nie wymaga sortowania; nie wyłączono ostrzeżeń ani testu.
+4. Pozostałe pliki zachowują treść oryginalnego pakietu. Nie zmodyfikowano pakietu w `Library/PackageCache`.
+
+Embedded package ma pierwszeństwo przed wersją dostarczoną z edytorem. Jego pełną zawartość, wraz z plikami `.meta` i licencją, należy przechowywać w repozytorium; dodaje około 61 MB. Samo zachowanie zmienionego asmdef bez pozostałych plików nie wystarcza.
+
+Po aktualizacji Unity/URP sprawdzić, czy nowy pakiet Core ma już poprawną referencję. Wtedy można zaplanować usunięcie lokalnej kopii przez Package Manager, ponowne rozwiązanie zależności i pełną rekompilację. Nie aktualizować URP zakładając, że embedded Core zaktualizuje się automatycznie.
+
+Źródła:
+
+- [UUM-154795 — błąd zgodności URP i Pipeline](https://issuetracker.unity.com/issues/25453/the-type-or-namespace-name-clicommandattribute-could-not-be-found-errors-are-thrown-and-project-does-not-compile-when-comunitypipeline-is-installed-in-a-urp-project)
+- [Unity Pipeline 0.8: przeniesienie atrybutów i poprawka asmdef](https://discussions.unity.com/t/unity-pipeline-package-0-8-0-exp-1-is-available-now/1737832)
+- [Unity: embedded packages](https://docs.unity.com/en-us/engine/6000.0/manual/packages-list/dependencies-lp/upm-embed)
+
+## Kontrola po zmianach
+
+Uruchamiać w katalogu projektu:
+
+```powershell
+unity status --project-path '<PATH_TO_TRAFFICSIM>' --format json
+unity pipeline list --format json
+unity command console status --project-path '<PATH_TO_TRAFFICSIM>' --format json
+```
+
+Sprawdzać `compilationFailed`, stan zakończenia rekompilacji i rzeczywiste błędy konsoli, nie tylko stan `ready` serwera. Starych wpisów w buforze logów nie utożsamiać z nowym błędem kompilacji. Nie kasować logów zamiast naprawiać ich przyczynę.
+
+Wynik weryfikacji naprawy:
+
+- Świeża rekompilacja: `completed`, `failed=false`, `errors=[]`, `compilationFailed=false`.
+- Pierwsza weryfikacja: 0 błędów i 2 ostrzeżenia CS0618 w dostarczonym przez Unity teście `ScriptableCullingVisibleLightsTests.cs`. Następnie źródło ostrzeżeń poprawiono przez migrację do aktualnego API.
+- Weryfikacja po migracji API: świeża rekompilacja `completed`, `failed=false`, `compilationFailed=false`; rzeczywista konsola 0 błędów i 0 ostrzeżeń. Nie zastosowano `#pragma warning disable`, filtrów ani czyszczenia konsoli.
+- Uruchomiono istniejącą klasę `ScriptableCullingVisibleLightsTests` w PlayMode: 3 testy, wszystkie zaliczone, bez pominięć. Filtr EditMode nie zawiera tej klasy (0 testów); weryfikacja zachowania pochodzi z właściwego przebiegu PlayMode.
+- Zarejestrowane wszystkie 16 poleceń adaptera Render Graph.
+- Bezpośrednie wywołanie MCP `get_hierarchy` poprawnie odczytało `SampleScene`; scena nie została zmodyfikowana (`isDirty=false`).
+- Porównano zawartość pakietu z 3208 plikami oryginału dostarczonego z tym edytorem. Lokalne poprawki obejmują referencję w asmdef i migrację jednego wywołania w teście. Metadane `package.json` przywrócono do oryginału edytora, bez technicznego pola `_fingerprint` dodanego przez cache.
+
+Historyczny bufor Pipeline zawiera również przejściowe błędy importu shaderów powstałe podczas przenoszenia pakietu. Po uzupełnieniu wszystkich plików i odświeżeniu AssetDatabase zniknęły z rzeczywistej konsoli. Nie usuwano logów w celu uzyskania wyniku 0 błędów.
