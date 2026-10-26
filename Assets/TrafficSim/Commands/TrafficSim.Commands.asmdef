@@ -1,0 +1,9 @@
+{
+  "name": "TrafficSim.Commands",
+  "rootNamespace": "TrafficSim.Commands",
+  "references": [
+    "TrafficSim.Core",
+    "TrafficSim.Network"
+  ],
+  "noEngineReferences": true
+}

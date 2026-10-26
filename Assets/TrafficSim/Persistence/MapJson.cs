@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+using TrafficSim.Core;
+using TrafficSim.Geometry;
+using TrafficSim.Network;
+
+namespace TrafficSim.Persistence
+{
+    public static class MapJson
+    {
+        public const int CurrentSchemaVersion = 1;
+        public const string Format = "TrafficSim.Map";
+
+        private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
+            new DataContractJsonSerializerSettings { MaxItemsInObjectGraph = int.MaxValue });
+
+        public static string Serialize(MapDocument document)
+        {
+            if (document == null) throw new ArgumentNullException(nameof(document));
+            using (var stream = new MemoryStream())
+            {
+                Serializer().WriteObject(stream, ToDto(document));
+                return Encoding.UTF8.GetString(stream.ToArray());
+            }
+        }
+
+        public static MapDocument Deserialize(string json)
+        {
+            if (json == null) throw new ArgumentNullException(nameof(json));
+            try
+            {
+                using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                {
+                    var dto = (MapFileDto)Serializer().ReadObject(stream);
+                    return FromDto(MapSchema.Upgrade(dto));
+                }
+            }
+            catch (Exception exception) when (exception is SerializationException || exception is ArgumentException || exception is FormatException || exception is InvalidOperationException || exception is OverflowException)
+            {
+                throw new InvalidDataException("The map is malformed or contains invalid references or values.", exception);
+            }
+        }
+
+        /// <summary>Write beside the target, then replace it. A failed serialization never truncates the old map.</summary>
+        public static void Save(string path, MapDocument document)
+        {
+            string json = Serialize(document);
+            string fullPath = Path.GetFullPath(path);
+            string temporaryPath = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    byte[] bytes = Encoding.UTF8.GetBytes(json);
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+                if (File.Exists(fullPath)) File.Replace(temporaryPath, fullPath, null);
+                else File.Move(temporaryPath, fullPath);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+            }
+        }
+        public static MapDocument Load(string path) => Deserialize(File.ReadAllText(path, Encoding.UTF8));
+
+        private static MapFileDto ToDto(MapDocument map) => new MapFileDto
+        {
+            Format = Format, SchemaVersion = CurrentSchemaVersion, Id = map.Id.ToString(), Name = map.Name, Revision = map.Revision,
+            Coordinates = new CoordinatesDto
+            {
+                Units = "metres-seconds-radians", Axes = "X-right,Y-up,Z-forward",
+                ProjectedCrs = map.Coordinates.ProjectedCrs, ProjectedOriginMetres = ToDto(map.Coordinates.ProjectedOriginMetres),
+                VerticalDatum = map.Coordinates.VerticalDatum
+            },
+            Roads = map.Entities.Values.OfType<Road>().OrderBy(r => r.Id).Select(r => new RoadDto
+            {
+                Id = r.Id.ToString(), Name = r.Name,
+                Segments = r.Alignment.Segments.Select(s => new SegmentDto
+                {
+                    Kind = s.Kind.ToString(), Start = ToDto(s.Start), Control1 = ToDto(s.Control1), Control2 = ToDto(s.Control2), End = ToDto(s.End)
+                }).ToArray(),
+                Lanes = r.Lanes.Select(l => new LaneDto { Id = l.Id.ToString(), Direction = l.Direction.ToString(), WidthMetres = ToDto(l.WidthMetres) }).ToArray()
+            }).ToArray(),
+            Connections = map.Entities.Values.OfType<LaneConnection>().OrderBy(c => c.Id).Select(c => new ConnectionDto
+            { Id = c.Id.ToString(), From = ToDto(c.From), To = ToDto(c.To) }).ToArray(),
+            SpeedLimits = map.Entities.Values.OfType<SpeedLimit>().OrderBy(r => r.Id).Select(r => new SpeedLimitDto
+            {
+                Id = r.Id.ToString(), RoadId = r.RoadId.ToString(), LaneId = r.LaneId?.ToString(),
+                StationMetres = r.StationMetres, MetresPerSecond = ToDto(r.MetresPerSecond)
+            }).ToArray()
+        };
+
+        private static PointDto ToDto(WorldPoint p) => new PointDto { X = p.X, Y = p.Y, Z = p.Z };
+        private static ValueDto ToDto(MeasuredValue v) => new ValueDto { Value = v.Value, Status = v.Status.ToString(), Source = v.Source };
+        private static EndpointDto ToDto(LaneEndpoint e) => new EndpointDto { RoadId = e.RoadId.ToString(), LaneId = e.LaneId.ToString(), End = e.End.ToString() };
+        private static T Required<T>(T value) where T : class => value ?? throw new InvalidDataException("Missing map field: " + typeof(T).Name);
+        private static WorldPoint FromDto(PointDto p) { Required(p); return new WorldPoint(p.X, p.Y, p.Z); }
+        private static MeasuredValue FromDto(ValueDto v) { Required(v); return new MeasuredValue(v.Value, ParseEnum<DataStatus>(v.Status), v.Source); }
+        private static LaneEndpoint FromDto(EndpointDto e) { Required(e); return new LaneEndpoint(EntityId.Parse(e.RoadId), EntityId.Parse(e.LaneId), ParseEnum<RoadEnd>(e.End)); }
+        private static T ParseEnum<T>(string text) where T : struct, Enum
+        {
+            // Do not accept numeric enum spellings: the on-disk vocabulary is explicit.
+            if (text == null || !Enum.GetNames(typeof(T)).Contains(text)) throw new InvalidDataException("Unknown " + typeof(T).Name + ": " + text);
+            return (T)Enum.Parse(typeof(T), text);
+        }
+        private static MapDocument FromDto(MapFileDto dto)
+        {
+            var coordinates = Required(dto.Coordinates);
+            if (coordinates.Units != "metres-seconds-radians" || coordinates.Axes != "X-right,Y-up,Z-forward")
+                throw new InvalidDataException("Unsupported map units or axes. An explicit conversion is required.");
+            var entities = new List<MapEntity>();
+            foreach (var r in Required(dto.Roads))
+            {
+                Required(r);
+                var segments = Required(r.Segments).Select(s =>
+                {
+                    Required(s);
+                    var start = FromDto(s.Start); var end = FromDto(s.End);
+                    var control1 = FromDto(s.Control1); var control2 = FromDto(s.Control2);
+                    switch (ParseEnum<SegmentKind>(s.Kind))
+                    {
+                        case SegmentKind.Line:
+                            if (!control1.Equals(start) || !control2.Equals(end)) throw new InvalidDataException("A line has noncanonical controls.");
+                            return AlignmentSegment.Line(start, end);
+                        case SegmentKind.CubicBezier: return AlignmentSegment.Bezier(start, control1, control2, end);
+                        default: throw new InvalidDataException("Unsupported alignment.");
+                    }
+                });
+                var lanes = Required(r.Lanes).Select(l =>
+                { Required(l); return new Lane(EntityId.Parse(l.Id), ParseEnum<LaneDirection>(l.Direction), FromDto(l.WidthMetres)); });
+                entities.Add(new Road(EntityId.Parse(r.Id), r.Name, new ReferenceAlignment(segments), lanes));
+            }
+            foreach (var c in Required(dto.Connections))
+            { Required(c); entities.Add(new LaneConnection(EntityId.Parse(c.Id), FromDto(c.From), FromDto(c.To))); }
+            foreach (var r in Required(dto.SpeedLimits))
+            {
+                Required(r);
+                entities.Add(new SpeedLimit(EntityId.Parse(r.Id), EntityId.Parse(r.RoadId), r.LaneId == null ? (EntityId?)null : EntityId.Parse(r.LaneId),
+                    r.StationMetres, FromDto(r.MetresPerSecond)));
+            }
+            return new MapDocument(EntityId.Parse(dto.Id), dto.Name,
+                new MapCoordinates(coordinates.ProjectedCrs, FromDto(coordinates.ProjectedOriginMetres), coordinates.VerticalDatum), entities, dto.Revision);
+        }
+    }
+
+    internal static class MapSchema
+    {
+        // Add explicit vN -> vN+1 transforms here when the format actually changes.
+        // V1 is the first format: there is no fabricated v0 migration or silent downgrade.
+        public static MapFileDto Upgrade(MapFileDto dto)
+        {
+            if (dto == null || dto.Format != MapJson.Format) throw new InvalidDataException("This is not a TrafficSim map.");
+            switch (dto.SchemaVersion)
+            {
+                case MapJson.CurrentSchemaVersion: return dto;
+                default: throw new NotSupportedException("Unsupported TrafficSim map schema: " + dto.SchemaVersion);
+            }
+        }
+    }
+}

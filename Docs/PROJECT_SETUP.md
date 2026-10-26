@@ -1,6 +1,6 @@
 # Konfiguracja projektu i środowiska pracy
 
-Stan: 2026-10-26. Jest to przygotowanie środowiska, nie implementacja edytora dróg.
+Stan konfiguracji: 2026-10-26, zakończona. Ten dokument opisuje przygotowanie środowiska; aktualny postęp implementacji określa [plan](PLAN_IMPLEMENTACJI.md). Rdzeń E1 opisano w [CORE_DATA.md](CORE_DATA.md).
 
 ## Scena i jednostki
 
@@ -63,3 +63,12 @@ Po sklonowaniu użyć Git LFS, otworzyć właściwą wersję Unity, dostosować 
 - Audyt własnych assetów i ProjectSettings: brak nierozwiązanych GUID-ów; scena nie ma brakujących skryptów.
 - `unity vcs doctor`: brak błędów, ostrzeżeń i usterek.
 - Historyczne wyniki diagnostyki i robocze skrypty przechowywane lokalnie w `.agent-work/`, poza Git.
+
+## Zasady dalszej pracy
+
+- `Assets/TrafficSim/` jest przestrzenią własnych assetów. Zwykłe katalogi `Scenes`, `Materials` czy `Settings` mogą być również bezpośrednio pod `Assets`; dodatkowy katalog TrafficSim służy organizacji i nie wpływa na build ani wydajność.
+- Utrzymujemy obecną strukturę. Ułatwia oddzielenie własnych plików od przyszłych assetów zewnętrznych.
+- Własny kod aplikacji i potrzebne testy produktu mogą być śledzone. Jednorazowe skrypty konfiguracyjne, analizy i narzędzia używane tylko przez agenta pozostają w `.agent-work/`.
+- Nie dodajemy narzędzi developerskich, pustych szkieletów ani pakietów bez aktualnej potrzeby.
+- O zakresie weryfikacji decyduje rodzaj zmiany. Testy uruchomione podczas naprawy były istniejącymi testami Unity; nie utworzono dodatkowych komponentów testowych w `Assets`.
+- Hooki Git są standardowymi hookami Git LFS. Nie dodano hooka automatycznie uruchamiającego testy ani skrypty agenta.

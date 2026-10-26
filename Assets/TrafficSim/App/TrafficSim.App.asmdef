@@ -1,0 +1,10 @@
+{
+  "name": "TrafficSim.App",
+  "rootNamespace": "TrafficSim.App",
+  "references": [
+    "TrafficSim.Commands",
+    "TrafficSim.Network",
+    "TrafficSim.Persistence"
+  ],
+  "noEngineReferences": false
+}

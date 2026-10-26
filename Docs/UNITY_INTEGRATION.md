@@ -62,3 +62,9 @@ Wynik weryfikacji naprawy:
 - Porównano zawartość pakietu z 3208 plikami oryginału dostarczonego z tym edytorem. Lokalne poprawki obejmują referencję w asmdef i migrację jednego wywołania w teście. Metadane `package.json` przywrócono do oryginału edytora, bez technicznego pola `_fingerprint` dodanego przez cache.
 
 Historyczny bufor Pipeline zawiera również przejściowe błędy importu shaderów powstałe podczas przenoszenia pakietu. Po uzupełnieniu wszystkich plików i odświeżeniu AssetDatabase zniknęły z rzeczywistej konsoli. Nie usuwano logów w celu uzyskania wyniku 0 błędów.
+
+## Play Mode i zmiany skryptów — UUM-154172
+
+Podczas weryfikacji E1 zmieniono plik testu C# w trakcie Play Mode. Przy wyjściu, z odroczoną rekompilacją, Unity `6000.7.0b5` zgłosiło `Mismatched state in DefaultScenario, was Stopping but expected Idle`. Kompilacja projektu zakończyła się poprawnie, a testy i operacje sesji przeszły. Stos asercji wskazuje `Unity.PlayMode.Editor.DefaultScenario`, bez kodu aplikacji.
+
+To odpowiada [UUM-154172](https://issuetracker.unity.com/issues/25291/mismatch-state-in-defaultscenario-error-is-thrown-when-exiting-play-mode-with-a-modified-script-and-recompile-after-finished-playing-enabled) i [UUM-148454](https://issuetracker.unity.com/issues/23762/mismatched-state-in-defaultscenario-tried-to-enter-editmodescope-and-lifecycle-error-occur-when-exiting-play-mode-with-a-modified-script-and-recompile-after-finished-playing-enabled). Nie zmieniano źródeł edytora ani globalnych preferencji, nie kasowano komunikatu. Przed zmianą C# należy zakończyć Play Mode; ponowny cykl bez zmieniania skryptów podczas gry zakończył się bez nowych błędów, a końcowa konsola miała 0 błędów i 0 ostrzeżeń. Historyczny wpis pozostał w buforze Pipeline. Unity opisuje również obejście przez preferencję „Recompile And Continue Playing”, ale nie włączamy jej globalnie w ramach tego projektu.

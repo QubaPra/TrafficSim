@@ -1,0 +1,6 @@
+{
+  "name": "TrafficSim.Core",
+  "rootNamespace": "TrafficSim.Core",
+  "references": [],
+  "noEngineReferences": true
+}

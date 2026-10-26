@@ -9,11 +9,12 @@ Desktop road-network editor, prepared for a future large-scale traffic simulator
 3. Open `Assets/TrafficSim/Scenes/RoadEditor.unity`.
 4. For scene/prefab merging on another computer, run `unity vcs merge-setup .` with Unity CLI installed.
 
-There are no road-building tools or vehicles yet. This commit prepares the project, Editor workspace and version control for implementation.
+E1 implements the independent map document, versioned JSON persistence and transactional undo/redo. Play mode starts an empty document through `RoadEditorApplication`. Road-building tools, runtime UI and vehicles are not implemented yet; the next stage is camera and world interaction.
 
 ## Documentation
 
 - [Implementation plan](Docs/PLAN_IMPLEMENTACJI.md)
+- [E1 data, editing and persistence contracts](Docs/CORE_DATA.md)
 - [Project settings and development workflow](Docs/PROJECT_SETUP.md)
 - [Unity / Codex integration and compatibility fixes](Docs/UNITY_INTEGRATION.md)
 - [Instructions for coding agents](AGENTS.md)

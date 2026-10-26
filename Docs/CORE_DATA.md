@@ -1,0 +1,46 @@
+# E1 — rdzeń dokumentu i edycji
+
+E1 dostarcza model i usługi używane przez następne etapy. Scena `RoadEditor` ma jeden komponent `RoadEditorApplication`, który w `Awake` tworzy pustą sesję. Nie ładuje automatycznie mapy testowej. Geometria dróg nie jest jeszcze renderowana i nie ma panelu zapisu ani skrótów; interakcja pojawi się w kolejnych etapach planu.
+
+## Granice i dane
+
+`Core`, `Geometry`, `Network`, `Commands` i `Persistence` mają osobne asmdef z `noEngineReferences`. Nie korzystają z UnityEngine ani UnityEditor. `App` łączy dokument z cyklem życia sceny. Referencje do GameObjectów nie są zapisywane.
+
+- `EntityId`: niepusty GUID, wspólna przestrzeń unikalności dokumentu, obiektów i pasów. ID nie zależy od kolejności pasów.
+- `WorldPoint`: `double`, metry, X/Z poziomo, Y w górę. Konwersje prędkości między km/h i m/s są jawne.
+- `MeasuredValue`: wartość i jej status (`Manual`, `Imported`, `Inferred`, `Default`, `Unknown`) oraz opcjonalne źródło. Nieznana wartość ma `null`, nigdy zastępcze zero.
+- `MapCoordinates`: lokalny układ metryczny bez fikcyjnej geolokalizacji; opcjonalny identyfikator projekcji, początek w jej współrzędnych metrycznych i pionowy układ odniesienia. Sam wpis CRS nie wykonuje transformacji.
+- `ReferenceAlignment`: dane łańcucha prostych i sześciennych Bézierów. Wspólne końce segmentów są identyczne; tolerancja przyciągania UI będzie osobnym mechanizmem. Obliczenia krzywych i rozdzielony profil wysokości powstaną w E3.
+- `Road`: oś i stały przekrój z uporządkowaną listą pasów o własnych ID, kierunkach i szerokościach. Sekcje i przejścia przekroju powstaną w E5.
+- `LaneConnection`: jawne referencje wyjścia jednego pasa i wejścia drugiego. To nie jest jeszcze skompilowany graf ruchu ani generator skrzyżowań.
+- `SpeedLimit`: pierwsza reguła, zakotwiczona w drodze, opcjonalnym pasie i odległości poziomej `s` w metrach. Model graficznego znaku zostanie dodany osobno w E10.
+
+Dokument i wszystkie należące do niego dane są niezmienne. Kolekcje są kopiowane na wejściu i udostępniane do odczytu. Walidacja strukturalna odrzuca duplikaty ID, brakujące lub błędnego typu referencje, niewłaściwy kierunek połączenia, niefinitywne liczby i niepoprawne wartości wymiarów. Nie sprawdza jeszcze długości `s`, przecięć, zgodności przestrzennej połączeń ani fizycznej wykonalności drogi — wymaga to E3/E6.
+
+## Transakcje i historia
+
+`EditHistory.Execute(opis, operacje, expectedRevision)` przyjmuje listę `EntityEdit.Create/Update/Delete`. Najpierw wykonuje ją na kandydacie, następnie waliduje wynik i dopiero publikuje nowy dokument. Można w jednej grupie tworzyć wzajemnie zależne obiekty albo usunąć drogę wraz z jej zależnościami, niezależnie od kolejności referencji w grupie. Usunięcie samej używanej drogi lub pasa jest odrzucane.
+
+Błąd operacji, enumeracji, referencji lub przepełnienie rewizji pozostawia aktywny dokument i historię bez zmian. Aktualizacja zachowuje ID i typ obiektu. Wersja E1 nie wykonuje automatycznego kaskadowego usuwania: narzędzie musi jawnie zaproponować pełny zakres operacji.
+
+Undo/redo odtwarza całą grupę. Rewizja rośnie również przy cofaniu i ponawianiu; nie jest numerem pozycji na stosie. Wynik pracy na starej rewizji jest odrzucany. Nowa udana edycja po undo usuwa gałąź redo. Historia domyślnie obejmuje ostatnie 128 grup. `ChangeSet` podaje opis, nową rewizję i ID utworzonych, zmienionych i usuniętych obiektów. Zależności przestrzenne i mapy przekształceń dojdą wraz z operacjami geometrii i topologii.
+
+E1 kopiuje katalog obiektów i waliduje cały dokument przy transakcji. Niezmienne obiekty są współdzielone między migawkami. To poprawnościowa implementacja startowa, nie deklaracja wydajności dużych map. E14 obejmuje pomiary, lokalną walidację i ograniczenie kosztu historii; przyszła symulacja korzysta z osobnej zwartej reprezentacji, nie z tego katalogu ani GameObjectów.
+
+## Format mapy
+
+`MapJson.Serialize/Deserialize` obsługuje UTF-8 JSON z nagłówkiem `format: TrafficSim.Map` i `schemaVersion: 1`. Zalecane rozszerzenie: `.trafficsim.json`. DTO są jawne, niezależne od klas domeny i Unity. Metadane określają jednostki i osie, a encje są sortowane po ID, dzięki czemu wynik nie zależy od kolejności słownika. Kolejność segmentów i pasów jest zachowana.
+
+Serializator pochodzi z biblioteki standardowej .NET: [DataContractJsonSerializer](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.serialization.json.datacontractjsonserializer). Nie dodano zależności pakietowej. Konstrukcja domeny po odczycie ponownie weryfikuje wszystkie dane i referencje.
+
+`MapSchema.Upgrade` stanowi jawny punkt migracji. V1 przechodzi bez zmian; inna wersja jest odrzucana zamiast pozornego wczytania z utratą danych. Pierwsza rzeczywista zmiana schematu wymaga transformacji starego DTO, podniesienia wersji i zachowania fixture v1 jako regresji. Nie istnieje historyczny format v0, więc nie dodano fikcyjnej migracji.
+
+`MapJson.Save` zapisuje plik tymczasowy obok docelowego, opróżnia bufor i zastępuje docelowy plik przez `File.Replace` (lub `File.Move` przy pierwszym zapisie). Nie obcina poprzedniej mapy przed ukończeniem serializacji. Błąd otwarcia mapy w `RoadEditorApplication.OpenMap` zachowuje dotychczasową sesję i historię. Zapis nie zapisuje stosów undo/redo. Autosave, kopie odzyskiwania, raporty błędów UI, limity wejścia oraz polityka nieznanych pól należą do E13. Build Windows jest sprawdzany w E3; IL2CPP i stripping wymagają odrębnej weryfikacji przy wyborze backendu wydania.
+
+## Weryfikacja
+
+`TrafficSim.Tests.DocumentTests` obejmuje 28 przypadków EditMode: fixture pierwszego schematu, zapis i odczyt, precyzję `double`, źródła i statusy danych, referencje, kolejność pasów, transakcje, historię, stare rewizje, limity historii, przepełnienie i błędne pliki. Fixture `Assets/TrafficSim/Tests/Fixtures/map-v1.json` zawiera dwie drogi, cztery pasy, dwa połączenia i regułę 50 km/h. To stała regresja produktu, nie mapa startowa gracza.
+
+Raporty i pliki tymczasowe trafiają do `.agent-work/`. Testy nie uruchamiają się przez Git hooks. Do ponownego sprawdzenia po zmianach tego rdzenia można użyć Unity Test Runner → EditMode → `TrafficSim.Tests.DocumentTests`.
+
+Sesję sprawdzono również w Play Mode: start pustej mapy, otwarcie fixture, transakcja i undo/redo, zapis, ponowne otwarcie oraz zachowanie sesji przy błędzie odczytu. Weryfikacja nie wymaga dodatkowego komponentu diagnostycznego w scenie.

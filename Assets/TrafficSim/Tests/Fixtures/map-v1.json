@@ -1,0 +1,71 @@
+{
+  "format": "TrafficSim.Map",
+  "schemaVersion": 1,
+  "id": "00000000-0000-0000-0000-000000000001",
+  "name": "Dwie drogi — próba zapisu",
+  "revision": 7,
+  "coordinates": {
+    "units": "metres-seconds-radians",
+    "axes": "X-right,Y-up,Z-forward",
+    "projectedCrs": null,
+    "projectedOriginMetres": { "x": 0, "y": 0, "z": 0 },
+    "verticalDatum": null
+  },
+  "roads": [
+    {
+      "id": "00000000-0000-0000-0000-000000000010",
+      "name": "Zachodnia",
+      "segments": [
+        {
+          "kind": "Line",
+          "start": { "x": -50.125, "y": 0, "z": 0 },
+          "control1": { "x": -50.125, "y": 0, "z": 0 },
+          "control2": { "x": 0, "y": 0, "z": 0 },
+          "end": { "x": 0, "y": 0, "z": 0 }
+        }
+      ],
+      "lanes": [
+        { "id": "00000000-0000-0000-0000-000000000011", "direction": "AlongAlignment", "widthMetres": { "value": 3.5, "status": "Manual", "source": null } },
+        { "id": "00000000-0000-0000-0000-000000000012", "direction": "AgainstAlignment", "widthMetres": { "value": 3.25, "status": "Default", "source": "profil testowy" } }
+      ]
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000020",
+      "name": "Wschodnia",
+      "segments": [
+        {
+          "kind": "CubicBezier",
+          "start": { "x": 0, "y": 0, "z": 0 },
+          "control1": { "x": 30, "y": 0, "z": 0 },
+          "control2": { "x": 70, "y": 0, "z": 20 },
+          "end": { "x": 100, "y": 0, "z": 20 }
+        }
+      ],
+      "lanes": [
+        { "id": "00000000-0000-0000-0000-000000000021", "direction": "AlongAlignment", "widthMetres": { "value": 3.5, "status": "Imported", "source": "synthetic:survey-1" } },
+        { "id": "00000000-0000-0000-0000-000000000022", "direction": "AgainstAlignment", "widthMetres": { "value": null, "status": "Unknown", "source": null } }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "00000000-0000-0000-0000-000000000030",
+      "from": { "roadId": "00000000-0000-0000-0000-000000000010", "laneId": "00000000-0000-0000-0000-000000000011", "end": "End" },
+      "to": { "roadId": "00000000-0000-0000-0000-000000000020", "laneId": "00000000-0000-0000-0000-000000000021", "end": "Start" }
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000031",
+      "from": { "roadId": "00000000-0000-0000-0000-000000000020", "laneId": "00000000-0000-0000-0000-000000000022", "end": "Start" },
+      "to": { "roadId": "00000000-0000-0000-0000-000000000010", "laneId": "00000000-0000-0000-0000-000000000012", "end": "End" }
+    }
+  ],
+  "speedLimits": [
+    {
+      "id": "00000000-0000-0000-0000-000000000040",
+      "roadId": "00000000-0000-0000-0000-000000000010",
+      "laneId": "00000000-0000-0000-0000-000000000011",
+      "stationMetres": 10.25,
+      "metresPerSecond": { "value": 13.88888888888889, "status": "Manual", "source": "synthetic:sign-1" }
+    }
+  ]
+}

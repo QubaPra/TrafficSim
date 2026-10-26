@@ -16,6 +16,9 @@ Read `Docs/PLAN_IMPLEMENTACJI.md` for the roadmap, `Docs/PROJECT_SETUP.md` for t
 - Temporary scripts: `.agent-work/scripts/`; reports: `.agent-work/reports/`; screenshots: `.agent-work/screenshots/`; scratch data: `.agent-work/tmp/`.
 - `.agent-work/` is ignored. Do not scatter diagnostic scripts or screenshots through the root or `Assets`.
 - Product code, reusable tools and permanent documentation must stay in tracked folders.
+- Prefer existing Unity CLI/Pipeline commands and one-off scripts in `.agent-work/`. Do not add diagnostic MonoBehaviours, setup wizards, menu items, generic bootstrappers or tool packages to `Assets` for agent convenience.
+- Add a permanent editor tool only when the requested product workflow requires it and existing tools do not cover that need. Do not scaffold empty modules, classes or folders for distant roadmap stages.
+- Project configuration and E1 implementation are complete and accepted. The next stage is E2. Reuse the existing RoadEditor scene and setup instead of repeating configuration. Read `Docs/CORE_DATA.md` before extending the document or persistence.
 
 ## Git and verification
 
@@ -23,5 +26,11 @@ Read `Docs/PLAN_IMPLEMENTACJI.md` for the roadmap, `Docs/PROJECT_SETUP.md` for t
 - Never track `Library`, `Temp`, `Logs`, `UserSettings`, generated solutions or `.csproj` files.
 - Scenes, prefabs, materials, `.asset` and `.meta` stay text. Binary art/media patterns use Git LFS. On a new clone run `git lfs install --local`.
 - Commit only when requested. Do not push or rewrite history without authorization.
+- Each implementation step requires user review before committing. Approval such as “dobrze, przejdź dalej” authorizes committing the completed step and proceeding; a request for corrections does not.
 - Check actual compilation and current console counts after changes; a reachable Pipeline server is insufficient.
-- Use focused existing tests for behavior changes. Do not clear or suppress diagnostics to claim a clean result.
+- Stop agent-started Play Mode before editing C# files. This Unity beta has UUM-154172: deferred compilation after a code change during Play Mode can assert in `DefaultScenario` on exit. Do not change global preferences or clear the assertion to conceal it.
+- Choose verification to match the actual change. Settings/docs/simple asset moves normally need inspection, compilation/console checks or reference validation, not a new test suite.
+- Prefer compilation, console checks and cheap targeted checks. Leave complex interaction scenarios to the user and provide concise manual verification steps; do not spend agent time constructing elaborate road layouts just for verification.
+- Add permanent tests for meaningful product invariants and regressions (geometry, graph connectivity, serialization, undo/redo). Avoid tests that merely repeat implementation, disposable smoke-test components and repeated vendor suites without a relevant change.
+- Keep test outputs, benchmarks and one-off fixtures in `.agent-work/`. Reusable tests of product behavior may live beside the product's test code when needed.
+- Do not clear or suppress diagnostics to claim a clean result. There is no requirement to run tests on every task.

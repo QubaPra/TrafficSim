@@ -1,0 +1,18 @@
+{
+  "name": "TrafficSim.Tests.EditMode",
+  "rootNamespace": "TrafficSim.Tests",
+  "references": [
+    "TrafficSim.Core",
+    "TrafficSim.Geometry",
+    "TrafficSim.Network",
+    "TrafficSim.Commands",
+    "TrafficSim.Persistence",
+    "TrafficSim.App"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

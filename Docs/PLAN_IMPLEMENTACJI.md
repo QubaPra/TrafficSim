@@ -1,8 +1,31 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Status: plan do realizacji, bez rozpoczętej implementacji silnika i aplikacji.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-26. Status: E1 zakończony i zaakceptowany; następny etap E2.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
+
+Konfiguracja Unity, URP, Codex/MCP, Git, LFS i Smart Merge jest zamknięta i usunięta z aktywnego TODO. Stan wyjściowy opisują [PROJECT_SETUP.md](PROJECT_SETUP.md) i [UNITY_INTEGRATION.md](UNITY_INTEGRATION.md). Nie odtwarzać projektu, sceny startowej ani konfiguracji przy rozpoczynaniu następnego zadania.
+
+Aktywna lista etapów:
+
+- [x] E1 — rdzeń danych, jednostki, zapis i historia (zaakceptowany).
+- [ ] E2 — współrzędne, interaktywna kamera, mapa i wskazywanie.
+- [ ] E3 — geometria osi i pierwsza droga.
+- [ ] E4 — narzędzie budowy, przyciąganie i podgląd poprawności.
+- [ ] E5 — przekroje, pasy i ich edycja.
+- [ ] E6 — topologia i kompilacja sieci.
+- [ ] E7 — skrzyżowania.
+- [ ] E8 — ronda i złożone połączenia.
+- [ ] E9 — wysokości, mosty i wiadukty.
+- [ ] E10 — znaki, przejścia i sygnalizacja.
+- [ ] E11 — źródła, ujścia i kotwice pomiarów.
+- [ ] E12 — pełny interfejs i wygoda edycji.
+- [ ] E13 — niezawodny zapis i odzyskiwanie.
+- [ ] E14 — duże mapy i wydajność.
+- [ ] E15 — sprawdzenie granic przyszłych integracji.
+- [ ] E16 — stabilizacja i wydanie.
+
+Pierwszy build funkcji aplikacji, panel UI, działająca krzywa i zadania Burst nie były częścią zakończonej konfiguracji. Weryfikować je przy implementacji odpowiednich funkcji, bez tworzenia jednorazowej aplikacji demonstracyjnej ani dodatkowego bootstrappera.
 
 ## 1. Wynik obecnego projektu
 
@@ -35,7 +58,7 @@ Poza obecną wersją: jadące samochody, piesi jako agenci, pomiary przepustowo�
 
 | Obszar | Decyzja |
 |---|---|
-| Silnik | Unity 6.7 beta, dokładny build `6000.7.0bN` wybrany po teście startowym |
+| Silnik | Unity `6000.7.0b5`, wersja przypięta w ProjectVersion.txt |
 | Platforma pierwsza | Windows x64, klawiatura i mysz |
 | Rendering | Universal 3D / URP, proste materiały, bez zależności od nowych eksperymentalnych efektów |
 | Język | C# |
@@ -49,7 +72,7 @@ Poza obecną wersją: jadące samochody, piesi jako agenci, pomiary przepustowo�
 | Szablony | ScriptableObject jako wygodny format autorski, eksportowalne definicje niezależne od obiektów sceny |
 | Docelowa symulacja | Niezależny backend, własny lub adapter zewnętrzny, np. SUMO |
 
-Unity potwierdziło publiczną betę 6.7 [S1]. Dokładnego numeru beta i wersji zależności nie należy zgadywać. Etap 0 ma je dobrać, zapisać i zamrozić. Aktualizacja Unity lub pakietu jest osobnym zadaniem z porównaniem wyników testów i map referencyjnych. Przed wydaniem 1.0 ponownie ocenić przejście z bety na stabilne wydanie 6.7, jeśli jest dostępne.
+Unity 6.7 jest w fazie beta [S1]. Obecny zestaw to edytor `6000.7.0b5`, URP/Core RP `17.7.0` i Pipeline `0.9.1-exp.1`, z opisaną lokalną poprawką Core RP. Wersje są zapisane w projekcie. Aktualizacja Unity lub pakietu jest osobnym zadaniem z weryfikacją dotkniętych funkcji. Przed wydaniem 1.0 ponownie ocenić przejście na stabilne wydanie 6.7, jeśli jest dostępne. Nowe zależności dodawać dopiero wtedy, gdy implementowana funkcja rzeczywiście z nich korzysta.
 
 Pakiety firm trzecich do triangulacji lub geometrii wybierać po eksperymencie na trudnych przypadkach. Odizolować je adapterem i zapisać wersję oraz warunki użycia. Nie uzależniać grafu dróg od konkretnego generatora siatki.
 
@@ -207,32 +230,20 @@ Maszyna stanów narzędzia drogi: bezczynność, wybór początku, wybór końca
 
 Kolejność jest istotna. Nie przechodzić do rozbudowanej biblioteki skrzyżowań przed sprawdzeniem transakcji, ID i połączeń pasów.
 
-### E0 — utworzenie projektu i test zgodności
-
-Zadania:
-
-1. W Unity Hub wybrać konkretny build Unity 6.7 beta, z modułem Windows Build Support dla docelowego backendu.
-2. Utworzyć projekt Universal 3D w uzgodnionej strukturze repozytorium.
-3. Ustawić metry, osie projektu, widoczność plików meta i tekstową serializację assetów.
-4. Dodać i sprawdzić Input System, UI Toolkit, Splines, Mathematics, Collections, Burst, narzędzia testowe i profilujące. Sprawdzić dostępność Jobs w tym zestawie.
-5. Zachować `ProjectVersion.txt`, manifest i lock pakietów. Spisać macierz zgodności i znane ograniczenia bety.
-6. Utworzyć scenę startową oraz scenę edytora, uruchamianą przez composition root usług.
-7. Sprawdzić w samodzielnym buildzie: panel UI, wejście, prostą krzywą, generowany Mesh, zadanie Burst i zapis do katalogu danych użytkownika.
-8. Przygotować plik ignorowania artefaktów Unity; konfigurację kontroli wersji realizować w ramach osobno autoryzowanych operacji Git.
-9. Wybrać początkowy backend grafiki po krótkim teście stabilności. Nie uzależniać projektu od eksperymentalnych efektów bety.
-
-Odbiór: pusty build działa na Windows, wszystkie testy startowe przechodzą, dokładne wersje i sposób odtworzenia środowiska są opisane. Brak twardych numerów pakietów w planie jest celowy — ustala je rzeczywisty test zgodności.
-
 ### E1 — rdzeń danych, jednostki, zapis i historia
 
+Wykonano i zaakceptowano: niezależne assemblies, niezmienny dokument, ID i jednostki, statusy i źródła wartości, podstawowe dane osi/pasów/połączeń/reguły, atomowe komendy i undo/redo, format v1 i jawny punkt migracji, trwały fixture oraz 28 testów EditMode. Istniejąca scena ma właściwy punkt uruchomienia `RoadEditorApplication`. Kontrakty i ograniczenia: [CORE_DATA.md](CORE_DATA.md). Renderowanie dróg i UI pozostają w kolejnych etapach.
+
 Zadania:
 
-- Utworzyć moduły Core, Network, Geometry, Commands, Persistence i pierwsze testy.
+- Wprowadzać moduły Core, Network, Geometry, Commands i Persistence wraz z rzeczywistym kodem danego kroku; nie tworzyć pustych klas i katalogów na zapas.
 - Zaimplementować stabilne ID, dokument, rewizje, jednostki i statusy danych.
 - Wprowadzić komendy Create/Delete/Update, grupowanie i atomowe transakcje.
 - Opracować pierwszy schemat mapy i round-trip zapisu, bez serializowania obiektów Unity.
 - Wprowadzić migrator schematu, nawet jeśli istnieje początkowo tylko jedna wersja.
 - Dodać minimalny syntetyczny dokument dwóch dróg, kilku pasów, połączenia i znaku.
+- Dodać celowane testy niezmienników zapisu, referencji i transakcji, gdy te mechanizmy powstaną. Jednorazowe dane robocze i raporty trzymać w `.agent-work/`; stałe fixture potrzebne do regresji są częścią testów produktu.
+- Podłączyć pierwszy potrzebny punkt uruchamiania aplikacji w istniejącej scenie `RoadEditor`; kolejne usługi dodawać wraz z funkcjami, które ich używają.
 
 Odbiór: zapis/odczyt zachowuje dane, ID i referencje. Cofnięcie całej serii operacji odtwarza dokument początkowy, redo odtwarza końcowy. Błąd w środku transakcji nie pozostawia częściowych zmian.
 
@@ -240,7 +251,7 @@ Odbiór: zapis/odczyt zachowuje dane, ID i referencje. Cofnięcie całej serii o
 
 Zadania:
 
-- Płaska powierzchnia, konfigurowalne granice i interfejs odpytywania wysokości terenu, początkowo zwracający zero.
+- Wykorzystać istniejące płaskie podłoże i kamerę sceny `RoadEditor`. Dodać konfigurowalne granice oraz interfejs odpytywania wysokości terenu, początkowo zwracający zero.
 - Kamera ortograficzna: przesuwanie, zoom pod kursorem, obrót, wycentrowanie zaznaczenia, powrót do widoku z góry.
 - Pomocniczy widok skośny oraz filtr aktywnej wysokości przy wskazywaniu nakładających się dróg.
 - Transformacja współrzędnych dokumentu na lokalny układ renderowania i przesuwanie początku.
@@ -262,6 +273,7 @@ Zadania:
 - Rama drogi stabilna na łukach i podjazdach; kontrola odwróconych normalnych i skoków orientacji.
 - Rozpoznawanie samoprzecięć i zbyt ciasnych łuków; offset pasa nie jest zwykłym przesunięciem pojedynczych wierzchołków.
 - Ciągłość materiału i oznakowania zależna od odległości, a nie liczby próbek.
+- Jeśli implementacja korzysta z Unity Splines, dodać i sprawdzić pakiet na tym etapie. Pierwszy działający przekrój aplikacji sprawdzić także w buildzie Windows; wyjście builda i raport umieścić w `.agent-work/`.
 
 Odbiór: prosta, S-łuk, ciasny łuk, droga długa i profil wzniesienia renderują się poprawnie. Długość zbliża się do rozwiązania referencyjnego wraz z zaostrzaniem tolerancji. Niepoprawna krzywa daje diagnostykę, bez NaN i zawieszeń.
 
@@ -654,7 +666,7 @@ Testy generatywne stosować tam, gdzie badają niezmienniki, np. seria losowych 
 12. Syntetyczny fragment georeferencyjny z nieznanymi właściwościami.
 13. Duża sieć generowana deterministycznie do testu wydajności.
 
-### 12.3. Robocze cele wydajności, do zatwierdzenia po E0–E4
+### 12.3. Robocze cele wydajności, do zatwierdzenia po E2–E4
 
 Te liczby są celami projektowymi, nie wynikiem pomiaru ani obietnicą dla dowolnego PC.
 
@@ -677,9 +689,9 @@ Rozmiary mapy raportować również w km dróg, liczbie węzłów, próbek, wier
 Łańcuch krytyczny:
 
 ```text
-E0 -> E1 -> E2/E3 -> E4 -> E5 -> E6 -> E7 -> E8
-                                \          \
-                                 -> E9      -> E10 -> E11
+E1 -> E2/E3 -> E4 -> E5 -> E6 -> E7 -> E8
+                          \     \
+                           E9    E10 -> E11
 
 E12 rozwijane od E4; E13 od E1.
 E14 pomiary od E2, optymalizacja na podstawie wyników.
@@ -695,7 +707,7 @@ Orientacyjny nakład dla jednej doświadczonej osoby pracującej pełnoetatowo:
 
 | Pakiet prac | Rząd wielkości |
 |---|---|
-| E0–E2: fundament, dane, kamera | 3–5 tygodni |
+| E1–E2: fundament, dane, kamera | 3–5 tygodni |
 | E3–E6: drogi, pasy, topologia, narzędzia | 7–11 tygodni |
 | E7–E8: skrzyżowania i ronda | 7–12 tygodni |
 | E9–E11: wysokości i infrastruktura ruchu | 5–8 tygodni |
@@ -723,7 +735,6 @@ Orientacyjny nakład dla jednej doświadczonej osoby pracującej pełnoetatowo:
 
 ## 15. Końcowa lista odbioru wersji 1.0
 
-- [ ] Projekt otwiera się w przypiętym Unity 6.7, zależności są odtwarzalne.
 - [ ] Samodzielny build Windows działa bez Unity Editor.
 - [ ] Można stworzyć i edytować drogi po splajnach bez obowiązkowych kafelków.
 - [ ] Działa opcjonalna siatka, przyciąganie, podgląd i diagnoza niepoprawnej operacji.
@@ -757,7 +768,7 @@ Nie ma architektury gwarantującej brak przyszłych zmian. Ten plan ogranicza ry
 
 ## 17. Źródła techniczne
 
-Źródła sprawdzone podczas opracowania planu. Konkretne wersje pakietów wymagają weryfikacji w E0.
+Źródła sprawdzone podczas opracowania planu. Zainstalowane wersje i zakończoną konfigurację opisują PROJECT_SETUP.md i UNITY_INTEGRATION.md. Zależności nowych funkcji weryfikować przy ich wprowadzaniu.
 
 - [S1: Unity 6.7 Beta — oficjalne ogłoszenie](https://discussions.unity.com/t/unity-6-7-beta-is-now-available/1736830)
 - [S2: Unity Splines — dokumentacja](https://docs.unity3d.com/6000.6/Documentation/Manual/com.unity.splines.html)

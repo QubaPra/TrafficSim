@@ -1,0 +1,8 @@
+{
+  "name": "TrafficSim.Geometry",
+  "rootNamespace": "TrafficSim.Geometry",
+  "references": [
+    "TrafficSim.Core"
+  ],
+  "noEngineReferences": true
+}

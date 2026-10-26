@@ -1,0 +1,10 @@
+{
+  "name": "TrafficSim.Persistence",
+  "rootNamespace": "TrafficSim.Persistence",
+  "references": [
+    "TrafficSim.Core",
+    "TrafficSim.Geometry",
+    "TrafficSim.Network"
+  ],
+  "noEngineReferences": true
+}
