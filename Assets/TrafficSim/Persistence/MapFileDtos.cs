@@ -15,6 +15,15 @@ namespace TrafficSim.Persistence
         [DataMember(Name = "roads", IsRequired = true, Order = 6)] public RoadDto[] Roads;
         [DataMember(Name = "connections", IsRequired = true, Order = 7)] public ConnectionDto[] Connections;
         [DataMember(Name = "speedLimits", IsRequired = true, Order = 8)] public SpeedLimitDto[] SpeedLimits;
+        [DataMember(Name = "area", Order = 9)] public AreaDto Area;
+    }
+    [DataContract]
+    internal sealed class AreaDto
+    {
+        [DataMember(Name = "minX", IsRequired = true)] public double MinX;
+        [DataMember(Name = "minZ", IsRequired = true)] public double MinZ;
+        [DataMember(Name = "maxX", IsRequired = true)] public double MaxX;
+        [DataMember(Name = "maxZ", IsRequired = true)] public double MaxZ;
     }
     [DataContract]
     internal sealed class CoordinatesDto

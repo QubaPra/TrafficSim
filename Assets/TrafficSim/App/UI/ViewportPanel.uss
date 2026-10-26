@@ -1,0 +1,29 @@
+.viewport-root { flex-grow: 1; color: #e9f0f2; font-size: 14px; }
+.panel { width: 310px; max-width: 80%; height: 82%; max-height: 760px; margin: 12px; padding: 14px; background-color: rgba(20, 30, 36, 0.96); border-radius: 8px; border-width: 1px; border-color: #40525d; }
+.unity-scroll-view__content-and-vertical-scroll-container { flex-direction: row; flex-grow: 1; min-height: 0; }
+.unity-scroll-view__content-viewport { flex-grow: 1; min-height: 0; overflow: hidden; }
+.unity-scroll-view__content-container { flex-shrink: 0; padding-right: 4px; }
+.unity-scroll-view__vertical-scroller { width: 10px; }
+.unity-scroller--vertical { flex-direction: column; }
+.unity-scroller__low-button, .unity-scroller__high-button { display: none; }
+.unity-scroller__slider { flex-grow: 1; min-height: 0; }
+.unity-scroller__slider > .unity-base-field__input { flex-grow: 1; }
+.unity-base-slider__drag-container { flex-grow: 1; min-width: 8px; }
+.unity-base-slider__tracker { position: absolute; top: 0; bottom: 0; background-color: #243943; width: 8px; }
+.unity-base-slider__dragger { position: absolute; background-color: #678b9d; width: 8px; min-height: 18px; border-radius: 4px; }
+.title { font-size: 22px; -unity-font-style: bold; color: #77d3f3; margin-bottom: 4px; }
+.subtitle { color: #b7c7cd; margin-bottom: 14px; }
+.section { margin-top: 12px; margin-bottom: 5px; -unity-font-style: bold; }
+.row { flex-direction: row; }
+.row > Button { flex-grow: 1; }
+Button { background-color: #324752; color: #edf5f8; border-width: 1px; border-color: #526c78; border-radius: 4px; padding: 7px; margin: 3px 2px; min-height: 30px; -unity-text-align: middle-center; }
+Button:hover { background-color: #436575; }
+Button:active { background-color: #1f809f; }
+Button:disabled { color: #78858b; background-color: #26353d; }
+.number { flex-direction: row; align-items: center; height: 30px; margin: 4px 0; flex-shrink: 0; }
+.number > Label { width: 135px; flex-shrink: 0; color: #d4e2e7; }
+.number > .unity-base-field__input { flex-grow: 1; min-width: 0; }
+.number .unity-base-text-field__input { background-color: #101d24; color: #f3f7fa; border-width: 1px; border-color: #587381; padding: 5px; }
+.help { color: #bdcbd0; font-size: 12px; white-space: normal; margin-top: 8px; }
+.message { color: #ffcc84; white-space: normal; font-size: 12px; }
+.status { position: absolute; left: 12px; right: 12px; bottom: 12px; background-color: rgba(20, 30, 36, 0.94); border-radius: 5px; padding: 9px; white-space: normal; }

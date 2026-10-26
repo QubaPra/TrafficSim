@@ -4,7 +4,11 @@
   "references": [
     "TrafficSim.Commands",
     "TrafficSim.Network",
-    "TrafficSim.Persistence"
+    "TrafficSim.Persistence",
+    "TrafficSim.Core",
+    "TrafficSim.Geometry",
+    "TrafficSim.UnityAdapters",
+    "Unity.InputSystem"
   ],
   "noEngineReferences": false
 }

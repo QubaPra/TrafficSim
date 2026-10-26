@@ -369,6 +369,9 @@ GameObject:
   m_Component:
   - component: {fileID: 1360068563}
   - component: {fileID: 1360068562}
+  - component: {fileID: 1360068566}
+  - component: {fileID: 1360068565}
+  - component: {fileID: 1360068564}
   m_Layer: 0
   m_Name: Road Editor
   m_TagString: Untagged
@@ -403,6 +406,61 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1360068564
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360068561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90ebe5a4fbe368a40b0098fa1e95b9b2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TrafficSim.App::TrafficSim.App.ViewportPanel
+--- !u!114 &1360068565
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360068561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: 18b3824c47d76cc4ca44e0cff736c75e, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 9197481963319205126, guid: 2af9b50f5b1782e4393584a49399dc3b, type: 3}
+  m_SortingOrder: 0
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 1920
+  m_WorldSpaceHeight: 1080
+  m_PivotReferenceSize: 0
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
+--- !u!114 &1360068566
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360068561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed892170bbd7a294c9e31d505904dae5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TrafficSim.App::TrafficSim.App.RoadEditorViewport
+  worldCamera: {fileID: 1671813208}
+  ground: {fileID: 533131960}
+  worldRoot: {fileID: 1859814518}
+  inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  gridMaterial: {fileID: 2100000, guid: 28bc0905c125861478a0dfff239b021b, type: 2}
+  snapMetres: 0.5
+  heightTolerance: 1.5
 --- !u!1 &1671813205
 GameObject:
   m_ObjectHideFlags: 0

@@ -27,9 +27,11 @@ namespace TrafficSim.Commands
         public IReadOnlyList<EntityId> Created { get; }
         public IReadOnlyList<EntityId> Updated { get; }
         public IReadOnlyList<EntityId> Deleted { get; }
+        public bool AreaChanged { get; }
         internal ChangeSet(string description, MapDocument before, MapDocument after)
         {
             Description = description; Revision = after.Revision;
+            AreaChanged = before.Area.MinX != after.Area.MinX || before.Area.MinZ != after.Area.MinZ || before.Area.MaxX != after.Area.MaxX || before.Area.MaxZ != after.Area.MaxZ;
             Created = Array.AsReadOnly(after.Entities.Keys.Except(before.Entities.Keys).OrderBy(id => id).ToArray());
             Deleted = Array.AsReadOnly(before.Entities.Keys.Except(after.Entities.Keys).OrderBy(id => id).ToArray());
             Updated = Array.AsReadOnly(after.Entities.Keys.Where(id => before.Entities.TryGetValue(id, out var old) && !ReferenceEquals(old, after.Entities[id])).OrderBy(id => id).ToArray());
@@ -86,6 +88,17 @@ namespace TrafficSim.Commands
             if (count == 0) throw new ArgumentException("An empty transaction has no effect.");
             var before = Document;
             var after = before.WithEntities(candidate.Values, checked(before.Revision + 1));
+            return Publish(description, before, after);
+        }
+
+        public ChangeSet ResizeMap(MapArea area, long expectedRevision)
+        {
+            if (expectedRevision != Document.Revision) throw new InvalidOperationException("The edit targets a stale document revision.");
+            return Publish("Resize map", Document, Document.WithArea(area, checked(Document.Revision + 1)));
+        }
+
+        private ChangeSet Publish(string description, MapDocument before, MapDocument after)
+        {
             var changes = new ChangeSet(description, before, after);
             undo.Add(new Entry(description, before, after));
             if (undo.Count > capacity) undo.RemoveAt(0);

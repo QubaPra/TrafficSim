@@ -18,7 +18,8 @@ Read `Docs/PLAN_IMPLEMENTACJI.md` for the roadmap, `Docs/PROJECT_SETUP.md` for t
 - Product code, reusable tools and permanent documentation must stay in tracked folders.
 - Prefer existing Unity CLI/Pipeline commands and one-off scripts in `.agent-work/`. Do not add diagnostic MonoBehaviours, setup wizards, menu items, generic bootstrappers or tool packages to `Assets` for agent convenience.
 - Add a permanent editor tool only when the requested product workflow requires it and existing tools do not cover that need. Do not scaffold empty modules, classes or folders for distant roadmap stages.
-- Project configuration and E1 implementation are complete and accepted. The next stage is E2. Reuse the existing RoadEditor scene and setup instead of repeating configuration. Read `Docs/CORE_DATA.md` before extending the document or persistence.
+- Project configuration, E1 and E2 are accepted; next is E3. Reuse RoadEditor and the existing setup. Read `Docs/CORE_DATA.md` and `Docs/WORLD_VIEW.md` before extending the document, persistence or view.
+- The E2 panel is provisional. Target a compact game UI with icons, categories/tabs, contextual properties and hover tooltips (E12); do not grow a permanent wall of explanatory text or duplicate every keyboard shortcut as a button.
 
 ## Git and verification
 

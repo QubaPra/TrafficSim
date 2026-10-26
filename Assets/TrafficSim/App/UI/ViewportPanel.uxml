@@ -1,0 +1,30 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="ViewportPanel.uss" />
+    <ui:VisualElement name="viewportRoot" class="viewport-root" picking-mode="Ignore">
+        <ui:ScrollView name="sidebar" class="panel" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto">
+            <ui:Label text="TrafficSim" class="title" />
+            <ui:Label text="Nawigacja mapy" class="subtitle" />
+            <ui:VisualElement class="row">
+                <ui:Button name="topView" text="Z góry [T]" focusable="false" />
+                <ui:Button name="obliqueView" text="Widok skośny [V]" focusable="false" />
+            </ui:VisualElement>
+            <ui:Button name="resetView" text="Przywróć widok [R]" focusable="false" />
+            <ui:Label text="Siatka i wskazywanie" class="section" />
+            <ui:Button name="toggleGrid" text="Siatka [G]" focusable="false" />
+            <ui:Button name="toggleSnap" text="Przyciąganie [H]" focusable="false" />
+            <ui:DoubleField name="pickHeight" label="Wysokość [m]" value="0" class="number" />
+            <ui:Button name="toggleHeightFilter" text="Filtr wysokości" focusable="false" />
+            <ui:Label text="Granice mapy" class="section" />
+            <ui:DoubleField name="mapWidth" label="Szerokość X [m]" value="2048" class="number" />
+            <ui:DoubleField name="mapLength" label="Długość Z [m]" value="2048" class="number" />
+            <ui:Button name="applyArea" text="Zastosuj rozmiar" focusable="false" />
+            <ui:VisualElement class="row">
+                <ui:Button name="undo" text="Cofnij" focusable="false" />
+                <ui:Button name="redo" text="Ponów" focusable="false" />
+            </ui:VisualElement>
+            <ui:Label name="message" class="message" />
+            <ui:Label text="WASD / strzałki · przesuwanie&#10;ŚPM · przeciąganie mapy&#10;Kółko · zoom pod kursorem&#10;Q / E · obrót · Shift · szybciej&#10;LPM · zaznacz punkt · F · wycentruj&#10;Home · środek mapy · Esc · odznacz" class="help" />
+        </ui:ScrollView>
+        <ui:Label name="coordinates" class="status" text="Wskaż punkt na mapie. Drogi będzie można budować w kolejnych etapach." />
+    </ui:VisualElement>
+</ui:UXML>

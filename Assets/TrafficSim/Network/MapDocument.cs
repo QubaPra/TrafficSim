@@ -27,14 +27,16 @@ namespace TrafficSim.Network
         public string Name { get; }
         public long Revision { get; }
         public MapCoordinates Coordinates { get; }
+        public MapArea Area { get; }
         public IReadOnlyDictionary<EntityId, MapEntity> Entities { get; }
 
-        public MapDocument(EntityId id, string name, MapCoordinates coordinates, IEnumerable<MapEntity> entities, long revision = 0)
+        public MapDocument(EntityId id, string name, MapCoordinates coordinates, IEnumerable<MapEntity> entities, long revision = 0, MapArea area = null)
         {
             if (id.IsEmpty) throw new ArgumentException("A map needs an identity.");
             if (revision < 0) throw new ArgumentOutOfRangeException(nameof(revision));
             Id = id; Name = name ?? throw new ArgumentNullException(nameof(name));
             Coordinates = coordinates ?? throw new ArgumentNullException(nameof(coordinates));
+            Area = area ?? MapArea.Default;
             Revision = revision;
             var copy = new Dictionary<EntityId, MapEntity>();
             foreach (var entity in entities ?? throw new ArgumentNullException(nameof(entities)))
@@ -47,7 +49,8 @@ namespace TrafficSim.Network
         }
 
         public static MapDocument Create(string name) => new MapDocument(EntityId.New(), name, new MapCoordinates(), Array.Empty<MapEntity>());
-        public MapDocument WithEntities(IEnumerable<MapEntity> entities, long revision) => new MapDocument(Id, Name, Coordinates, entities, revision);
+        public MapDocument WithEntities(IEnumerable<MapEntity> entities, long revision) => new MapDocument(Id, Name, Coordinates, entities, revision, Area);
+        public MapDocument WithArea(MapArea area, long revision) => new MapDocument(Id, Name, Coordinates, Entities.Values, revision, area ?? throw new ArgumentNullException(nameof(area)));
 
         private static void Validate(Dictionary<EntityId, MapEntity> entities, EntityId mapId)
         {

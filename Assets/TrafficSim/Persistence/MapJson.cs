@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -73,6 +73,7 @@ namespace TrafficSim.Persistence
         private static MapFileDto ToDto(MapDocument map) => new MapFileDto
         {
             Format = Format, SchemaVersion = CurrentSchemaVersion, Id = map.Id.ToString(), Name = map.Name, Revision = map.Revision,
+            Area = new AreaDto { MinX = map.Area.MinX, MinZ = map.Area.MinZ, MaxX = map.Area.MaxX, MaxZ = map.Area.MaxZ },
             Coordinates = new CoordinatesDto
             {
                 Units = "metres-seconds-radians", Axes = "X-right,Y-up,Z-forward",
@@ -146,17 +147,25 @@ namespace TrafficSim.Persistence
                     r.StationMetres, FromDto(r.MetresPerSecond)));
             }
             return new MapDocument(EntityId.Parse(dto.Id), dto.Name,
-                new MapCoordinates(coordinates.ProjectedCrs, FromDto(coordinates.ProjectedOriginMetres), coordinates.VerticalDatum), entities, dto.Revision);
+                new MapCoordinates(coordinates.ProjectedCrs, FromDto(coordinates.ProjectedOriginMetres), coordinates.VerticalDatum), entities, dto.Revision,
+                new MapArea(Required(dto.Area).MinX, dto.Area.MinZ, dto.Area.MaxX, dto.Area.MaxZ));
         }
     }
 
     internal static class MapSchema
     {
         // Add explicit vN -> vN+1 transforms here when the format actually changes.
-        // V1 is the first format: there is no fabricated v0 migration or silent downgrade.
+        // V1 had an implicit 2048 x 2048 metre area. V2 persists it explicitly.
         public static MapFileDto Upgrade(MapFileDto dto)
         {
             if (dto == null || dto.Format != MapJson.Format) throw new InvalidDataException("This is not a TrafficSim map.");
+            if (dto.SchemaVersion == 1)
+            {
+                if (dto.Area != null) throw new InvalidDataException("V1 cannot declare V2 area metadata.");
+                var area = MapArea.Default;
+                dto.Area = new AreaDto { MinX = area.MinX, MinZ = area.MinZ, MaxX = area.MaxX, MaxZ = area.MaxZ };
+                dto.SchemaVersion = 2;
+            }
             switch (dto.SchemaVersion)
             {
                 case MapJson.CurrentSchemaVersion: return dto;

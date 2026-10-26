@@ -1,0 +1,60 @@
+# E2 — mapa, kamera i wskazywanie
+
+Otwórz `Assets/TrafficSim/Scenes/RoadEditor.unity`, uruchom Play Mode i kliknij wolny obszar zakładki Game. W małym oknie panel boczny jest przewijany kółkiem. Etap daje działającą nawigację po pustej mapie; drogi nie są jeszcze renderowane ani budowane.
+
+Panel E2 to wstępny interfejs funkcji produktu, nie docelowy projekt UI. Użytkownik zaakceptował działanie, ale wymaga w E12 uproszczenia: ikony, zakładki, kontekstowe właściwości i opisy po najechaniu zamiast stałej ściany tekstu. Kolejne etapy nie powinny dokładać kolejnych długich instrukcji do tego panelu.
+
+## Sterowanie
+
+| Wejście | Działanie |
+|---|---|
+| WASD / strzałki | Przesuwanie względem widoku |
+| Shift | Czterokrotnie szybsze przesuwanie |
+| Środkowy przycisk myszy | Przeciąganie mapy |
+| Kółko nad mapą | Zoom utrzymujący punkt pod kursorem |
+| Q / E | Obrót w poziomie |
+| V | Przełączenie widoku skośnego i z góry |
+| T | Widok z góry |
+| R | Domyślna skala i orientacja, wysokość 0, środek mapy |
+| Home | Środek mapy bez zmiany skali i orientacji |
+| LPM | Zaznaczenie punktu |
+| F | Wycentrowanie zaznaczenia |
+| Escape | Odznaczenie |
+| G | Widoczność siatki |
+| H | Przyciąganie wskazywanego punktu do siatki 0,5 m |
+
+Wprowadzanie liczb w panelu blokuje skróty kamery; kliknięcie mapy zwalnia fokus pola. Najpierw sprawdzane jest UI, dopiero potem świat. Przeciąganie rozpoczęte na panelu nie przesuwa kamery. Gęstość siatki widoku dobierana jest z szeregu 1/2/5 × potęga 10; nie zmienia kroku przyciągania. Można przyciągać przy ukrytej siatce. Na granicy mapy punkt jest ograniczany do jej obszaru.
+
+Pole wysokości ustawia poziom płaszczyzny wskazywania w metrach Y. Filtr wysokości ogranicza trafienia zarejestrowanych obiektów do ±1,5 m od tego poziomu. Wyłączenie filtra umożliwia wybór różnych poziomów; nie tworzy drogi ani wiaduktu. Page Up/Down pozostają do narzędzia wysokości w E9.
+
+Rozmiar X/Z zmienia się przy zachowaniu środka obszaru. Operacja ma undo/redo przez przyciski „Cofnij” i „Ponów”. Zmniejszenie mapy nie usuwa zawartości dokumentu. Bieżący panel przyjmuje wymiary od 8 do 100 000 000 m — górny limit nie oznacza przetestowanej wydajności takich map. Sesja Play Mode jest tymczasowa; nie ma jeszcze interfejsu zapisu mapy na dysk.
+
+## Implementacja i granice
+
+- `MapArea` przechowuje granice w dokumencie. Format v2 zapisuje je jawnie. Odczyt v1 migruje obszar do domyślnego kwadratu 2048 × 2048 m; ID, rewizja, geometria i referencje pozostają zachowane. Brak granic w v2 jest błędem. Fixture v1 pozostaje regresją.
+- `EditHistory.ResizeMap` jest transakcją zmiany obszaru. Cofanie i ponawianie zachowuje granice także w innych transakcjach. `ChangeSet.AreaChanged` pozwala odróżnić tę zmianę od zmian obiektów.
+- `WorldFrame` przelicza metryczne `double` dokumentu na lokalne `float` widoku. Po przekroczeniu 4096 m względem początku przesuwa go w krokach 512 m i emituje `OriginChanged`. Kamera, podłoże i siatka przeliczają lokalne pozycje. Przyszłe widoki muszą korzystać z tego samego adaptera; samodzielne przypisanie dalekiego `Transform.position` nie zapewnia precyzji.
+- `IHeightField` / `FlatHeightField` stanowi punkt odpytywania podłoża. Obecne podłoże ma wszędzie wysokość 0. Wskazywanie aktywnego poziomu jest przecięciem promienia z płaszczyzną; trafianie w przyszły nierówny teren wymaga adaptera powierzchni.
+- `SpatialIndex<TKey>` jest rzadkim indeksem komórek X/Z, z dokładnym filtrem obwiedni 3D. Wstawienie i usunięcie aktualizuje tylko komórki danego obiektu. Bardzo długie obiekty i duże zapytania mają ścieżkę bez tworzenia milionów komórek.
+- `RoadSpatialIndex` synchronizuje obwiednie danych osi i szerokości pasów po zmianie migawki dokumentu. Aktualizuje zmienione drogi i usuwa stare wpisy. To konserwatywna faza wyszukiwania kandydatów, nie dokładna geometria nawierzchni. Przegląd katalogu przy zmianie dokumentu pozostaje kosztem startowej implementacji; optymalizacja dużych map jest w E14.
+- `WorldPicker` daje widokom rejestrację obwiedni i dokładnego testu promienia, z referencją właściciela, opcjonalnego pasa oraz rodzajem celu. Priorytet: uchwyt → pas → droga → pozostały obiekt; w ramach rodzaju najbliższe trafienie, następnie ID. Sama obwiednia nie staje się trafieniem. Odcinki drogi, pasy, uchwyty i węzły zarejestrują rzeczywiste widoki w E3–E7. Na pustej mapie wybierany jest punkt, nie niewidoczna droga z dokumentu.
+- `MapGridView` generuje jeden przycięty do mapy czworokąt i materiał siatki z antyaliasingiem. Faza linii liczona jest względem początku dokumentu, więc przesunięcie początku świata nie przesuwa siatki. Obiekty Mesh i Material istnieją tylko podczas pracy aplikacji i są zwalniane po jej zakończeniu.
+- Akcje kamery znajdują się w mapie `Editor` istniejącego `InputSystem_Actions.inputactions`; zachowano mapę `UI` i GUID assetu. Usunięto nieużywaną szablonową mapę `Player`. Aplikacja korzysta z własnej instancji akcji, którą wyłącza wraz z komponentem. Przyjęto domyślny, znormalizowany scroll Input System 6.7.
+
+Nie dodano pakietów, edytorowych narzędzi diagnostycznych ani scen demonstracyjnych. Kod roboczy i raporty są w `.agent-work/`. `Core`, `Geometry`, `Network`, `Commands` i `Persistence` pozostają niezależne od Unity; jedynie adaptery i aplikacja odwołują się do silnika.
+
+## Weryfikacja wykonana
+
+- Testy E1: 28 przypadków, zaliczone po zmianie formatu. `WorldSpaceTests`: 6 przypadków dotyczących migracji, granic i historii, precyzji początku, indeksu, aktualizacji obwiedni i priorytetów wskazań; zaliczone. Nie uruchamiano ponownie testów vendorów.
+- Play Mode: inicjalizacja sceny, działająca siatka i UI, blokowanie mapy pod panelem i dostępność wolnego obszaru, zoom w obu widokach oraz przeniesienie początku przy współrzędnych ±10 000 000 m bez zmiany dokumentu.
+- Zmierzony błąd utrzymania kotwicy zoomu: 0 m w widoku z góry i około 0,00037 m w widoku skośnym. Błąd wskazania środka po przejściu do odległego punktu: około 0,00174 m. To kontrola konkretnego przypadku, nie dowód precyzji wszystkich przyszłych map i geometrii.
+- Panel sprawdzony w małym oknie Game; pełna ocena wygody pozostaje do użytkownika. Nie tworzono dróg ani złożonych węzłów w ramach testów E2. Build Windows pozostaje zaplanowany w E3.
+
+## Ręczny odbiór użytkownika
+
+1. Sprawdź WASD, Shift, przeciąganie ŚPM i zoom pod kursorem. Oceń szybkość i kierunki sterowania.
+2. Obróć Q/E, przełącz V/T, zaznacz punkt LPM i użyj F. R powinno odtworzyć widok domyślny.
+3. Wyłącz siatkę G, włącz przyciąganie H i obserwuj współrzędne przy przesuwaniu myszy. Powinny zmieniać się co 0,5 m również bez widocznych linii.
+4. Przewiń panel, zmień wymiary np. na 400 × 300 m i zastosuj. Sprawdź granicę mapy oraz „Cofnij”/„Ponów”.
+5. Wpisz liczbę w polu i sprawdź, że klawisze nie przesuwają kamery podczas edycji. Kółko nad panelem powinno przewijać panel, a nie przybliżać mapę.
+6. Jeśli coś jest niewygodne lub nie działa, podaj skrót i widok oraz ewentualny komunikat konsoli. Klikanie rzeczywistych dróg/pasów i zachowanie na mostach będzie sprawdzane po dodaniu tych obiektów.

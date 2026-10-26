@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-26. Status: E1 zakończony i zaakceptowany; następny etap E2.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-26. Status: E1 i E2 zaakceptowane; następny etap E3.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -9,7 +9,7 @@ Konfiguracja Unity, URP, Codex/MCP, Git, LFS i Smart Merge jest zamknięta i usu
 Aktywna lista etapów:
 
 - [x] E1 — rdzeń danych, jednostki, zapis i historia (zaakceptowany).
-- [ ] E2 — współrzędne, interaktywna kamera, mapa i wskazywanie.
+- [x] E2 — współrzędne, interaktywna kamera, mapa i wskazywanie (zaakceptowany).
 - [ ] E3 — geometria osi i pierwsza droga.
 - [ ] E4 — narzędzie budowy, przyciąganie i podgląd poprawności.
 - [ ] E5 — przekroje, pasy i ich edycja.
@@ -249,6 +249,8 @@ Odbiór: zapis/odczyt zachowuje dane, ID i referencje. Cofnięcie całej serii o
 
 ### E2 — współrzędne, mapa, kamera i wskazywanie
 
+Wykonano i zaakceptowano: nawigację z mapą akcji Input System, zoom pod kursorem, obrót i widok skośny, wybór punktu/fokus, niezależne przełączniki siatki i snappingu, wysokość wskazywania, bramkę UI, przesuwany początek świata, obszar mapy z undo/redo i zapisem v2 oraz migracją v1, indeks obwiedni dróg i rejestr dokładnych wskazań widoków. Testy podstawowe zaliczone. Rzeczywiste widoki dróg/pasów/uchwytów i węzłów korzystają z tego rejestru po ich dodaniu w E3–E7; w E2 nie ma niewidocznych atrap do zaznaczania. Sterowanie, ograniczenia i lista ręcznego odbioru: [WORLD_VIEW.md](WORLD_VIEW.md).
+
 Zadania:
 
 - Wykorzystać istniejące płaskie podłoże i kamerę sceny `RoadEditor`. Dodać konfigurowalne granice oraz interfejs odpytywania wysokości terenu, początkowo zwracający zero.
@@ -411,6 +413,7 @@ Odbiór: po podziale drogi źródło i kotwica pomiaru pozostają na właściwym
 Zadania:
 
 - Pasek narzędzi, biblioteka szablonów z wyszukiwaniem i filtrowaniem, panel właściwości, diagnostyka i pomoc skrótów.
+- Zastąpić roboczy panel E2 przejrzystym UI gry: niewielki pasek z rozpoznawalnymi ikonami, zakładki/kategorie i kontekstowy panel właściwości. Opisy i skróty pokazywać w podpowiedziach po najechaniu, zamiast stale wyświetlać instrukcje i dublować każdy skrót przyciskiem. Biblioteka dróg ma miniatury. Rozbudowane ustawienia ujawniać stopniowo, zachowując czytelność i dostępność.
 - Jedno- i wielokrotny wybór, zaznaczenie obszarem, filtrowanie dróg/pasów/znaków/poziomów.
 - Przesuwanie, obracanie, duplikowanie fragmentu, kopiowanie parametrów i zapis własnego szablonu.
 - Podgląd skutków usunięcia węzła/pasa; jawne zachowanie: usunięcie fragmentu lub rozłączenie.
