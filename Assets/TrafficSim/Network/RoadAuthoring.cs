@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using TrafficSim.Core;
 using TrafficSim.Geometry;
 
@@ -23,10 +24,10 @@ namespace TrafficSim.Network
             if (Measurements.Finite(width, nameof(width)) < 2 || width > 10) throw new ArgumentException("Szerokość pasa: 2–10 m.");
             if (Math.Abs(Measurements.Finite(endHeight, nameof(endHeight))) > 10000) throw new ArgumentException("Wysokość końca: ±10 000 m.");
         }
-        public static Road Segment(EntityId id, string name, AlignmentSegment segment, IEnumerable<Lane> lanes, double startHeight, double endHeight)
+        public static Road Segment(EntityId id, string name, AlignmentSegment segment, IEnumerable<Lane> lanes, double startHeight, double endHeight, CancellationToken cancellation = default)
         {
             var alignment = new ReferenceAlignment(new[] { segment });
-            double length = AlignmentTable.Build(alignment).Length;
+            double length = AlignmentTable.Build(alignment, cancellation: cancellation).Length;
             return new Road(id, name, alignment, lanes, new ElevationProfile(new[] { new ElevationKey(0, startHeight), new ElevationKey(length, endHeight) }));
         }
         public static Road WithParameters(Road road, double laneWidth, double endHeight)
@@ -40,19 +41,22 @@ namespace TrafficSim.Network
                 new ElevationProfile(new[] { new ElevationKey(0, startHeight - axisStart), new ElevationKey(axis.Length, endHeight - axisEnd) }));
         }
         /// <summary>Interpolating cubic pieces. Joint tangent direction is shared; endpoint order does not prescribe a turn side.</summary>
-        public static Road[] CurveThrough(IReadOnlyList<WorldPoint> points, IReadOnlyList<Road> previous, EntityId newId, IReadOnlyList<Lane> newLanes)
+        public static Road[] CurveThrough(IReadOnlyList<WorldPoint> points, IReadOnlyList<Road> previous, EntityId newId, IReadOnlyList<Lane> newLanes, Vector3d? startTangent = null, Vector3d? endTangent = null, CancellationToken cancellation = default)
         {
             if (points.Count < 2 || previous.Count != points.Count - 2) throw new ArgumentException("Nieprawidłowa liczba punktów osi.");
             bool closed = points.Count > 3 && Vector3d.Between(points[0], points[points.Count - 1]).Length < 0.01;
             var directions = new Vector3d[points.Count];
             for (int i = 0; i < points.Count; i++)
             {
+                cancellation.ThrowIfCancellationRequested();
                 var p = points[i];
                 Vector3d incoming = i > 0 ? Horizontal(points[i - 1], p).Normalized : closed ? Horizontal(points[points.Count - 2], p).Normalized : default;
                 Vector3d outgoing = i < points.Count - 1 ? Horizontal(p, points[i + 1]).Normalized : closed ? Horizontal(p, points[1]).Normalized : default;
                 directions[i] = (incoming + outgoing).Normalized;
                 if (directions[i].Length < 0.5) throw new ArgumentException("Nie można zawrócić w tym samym punkcie. Dodaj szerszy łuk.");
             }
+            if (!closed && startTangent.HasValue) directions[0] = startTangent.Value.Normalized;
+            if (!closed && endTangent.HasValue) directions[directions.Length - 1] = endTangent.Value.Normalized;
             var roads = new Road[points.Count - 1];
             for (int i = 0; i < roads.Length; i++)
             {
@@ -60,7 +64,7 @@ namespace TrafficSim.Network
                 double arm = Horizontal(a, b).Length / 3;
                 var segment = AlignmentSegment.Bezier(a, (directions[i] * arm).AddTo(a), (directions[i + 1] * -arm).AddTo(b), b);
                 Road old = i < previous.Count ? previous[i] : null;
-                roads[i] = Segment(old?.Id ?? newId, old?.Name ?? "Droga", segment, old?.Lanes ?? newLanes, points[i].Y, points[i + 1].Y);
+                roads[i] = Segment(old?.Id ?? newId, old?.Name ?? "Droga", segment, old?.Lanes ?? newLanes, points[i].Y, points[i + 1].Y, cancellation);
             }
             return roads;
         }
@@ -70,17 +74,18 @@ namespace TrafficSim.Network
             return new Road(road.Id, road.Name, AlignmentEditing.Insert(road.Alignment, parameter), road.Lanes, road.Elevation);
         }
         /// <summary>Move all coincident geometric anchors, including inserted interior knots, in one candidate group.</summary>
-        public static Road[] MoveSharedAnchor(MapDocument document, Road source, int segment, ControlKind kind, WorldPoint destination, double tolerance = 0.01)
+        public static Road[] MoveSharedAnchor(MapDocument document, Road source, int segment, ControlKind kind, WorldPoint destination, double tolerance = 0.01, CancellationToken cancellation = default)
         {
             if (kind != ControlKind.Start && kind != ControlKind.End) throw new ArgumentException("Wspólne przesuwanie dotyczy kotwic osi.");
-            var sourceAxis = AlignmentTable.Build(source.Alignment, source.Elevation);
+            var sourceAxis = AlignmentTable.Build(source.Alignment, source.Elevation, cancellation: cancellation);
             var from = sourceAxis.PointAt(segment + (kind == ControlKind.End ? 1 : 0));
             WorldPoint sourceControl = kind == ControlKind.Start ? source.Alignment.Segments[segment].Start : source.Alignment.Segments[segment].End;
             var delta = Vector3d.Between(sourceControl, destination);
             var result = new List<Road>();
             foreach (var road in document.Entities.Values.OfType<Road>())
             {
-                var axis = AlignmentTable.Build(road.Alignment, road.Elevation); var alignment = road.Alignment; bool changed = false;
+                cancellation.ThrowIfCancellationRequested();
+                var axis = AlignmentTable.Build(road.Alignment, road.Elevation, cancellation: cancellation); var alignment = road.Alignment; bool changed = false;
                 for (int i = 0; i <= road.Alignment.Segments.Count; i++)
                 {
                     var point = axis.PointAt(i);

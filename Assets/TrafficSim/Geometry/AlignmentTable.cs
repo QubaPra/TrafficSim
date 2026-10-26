@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using TrafficSim.Core;
 
 namespace TrafficSim.Geometry
@@ -34,19 +35,21 @@ namespace TrafficSim.Geometry
         public IReadOnlyList<AlignmentSample> Samples { get; }
         public double Length => Samples[Samples.Count - 1].Station;
         public double SpatialLength => Samples[Samples.Count - 1].SpatialDistance;
-        private AlignmentTable(ReferenceAlignment alignment, ElevationProfile elevation, List<double> parameters)
+        private AlignmentTable(ReferenceAlignment alignment, ElevationProfile elevation, List<double> parameters, CancellationToken cancellation)
         {
             Alignment = alignment; Elevation = elevation;
             var stations = new List<double> { 0 };
             var previous = AxisPoint(parameters[0]);
             for (int i = 1; i < parameters.Count; i++)
             {
+                cancellation.ThrowIfCancellationRequested();
                 var next = AxisPoint(parameters[i]); stations.Add(stations[i - 1] + Vector3d.Between(previous, next).HorizontalLength); previous = next;
             }
             if (stations[stations.Count - 1] < 0.01) throw new ArgumentException("Droga jest zbyt krótka lub pionowa.");
             // Insert exact profile breakpoints in the approximate horizontal arc-length table.
             foreach (var key in elevation.Keys)
             {
+                cancellation.ThrowIfCancellationRequested();
                 if (key.Station <= 0 || key.Station >= stations[stations.Count - 1]) continue;
                 int index = Lower(stations, key.Station);
                 if (Math.Abs(stations[index] - key.Station) < 1e-9) continue;
@@ -56,6 +59,7 @@ namespace TrafficSim.Geometry
             var samples = new List<AlignmentSample>(); double spatial = 0;
             for (int i = 0; i < parameters.Count; i++)
             {
+                cancellation.ThrowIfCancellationRequested();
                 double parameter = parameters[i], station = stations[i]; var axis = AxisPoint(parameter);
                 var point = new WorldPoint(axis.X, axis.Y + elevation.HeightAt(station), axis.Z);
                 var derivative = AxisDerivative(parameter);
@@ -66,15 +70,16 @@ namespace TrafficSim.Geometry
             }
             Samples = samples.AsReadOnly();
         }
-        public static AlignmentTable Build(ReferenceAlignment alignment, ElevationProfile elevation = null, GeometryToleranceProfile tolerance = null)
+        public static AlignmentTable Build(ReferenceAlignment alignment, ElevationProfile elevation = null, GeometryToleranceProfile tolerance = null, CancellationToken cancellation = default)
         {
             if (alignment == null) throw new ArgumentNullException(nameof(alignment));
             tolerance ??= new GeometryToleranceProfile();
             var parameters = new List<double> { 0 };
             for (int i = 0; i < alignment.Segments.Count; i++) Subdivide(alignment.Segments[i], i, i + 1, 0);
-            return new AlignmentTable(alignment, elevation ?? ElevationProfile.Constant(0), parameters);
+            return new AlignmentTable(alignment, elevation ?? ElevationProfile.Constant(0), parameters, cancellation);
             void Subdivide(AlignmentSegment s, double a, double b, int depth)
             {
+                cancellation.ThrowIfCancellationRequested();
                 if (parameters.Count >= tolerance.MaxSamples) throw new ArgumentException("Przekroczono limit próbek geometrii. Podziel długą drogę.");
                 var chord = Vector3d.Between(s.Start, s.End); double length = chord.Length;
                 double error = Math.Max(DistanceToChord(s.Control1), DistanceToChord(s.Control2));

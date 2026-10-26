@@ -5,32 +5,77 @@ Shader "TrafficSim/Road"
         _BaseColor ("Color", Color) = (0.16,0.18,0.19,1)
         _Marking ("Markings", Float) = 0
         _Tint ("Tint", Color) = (1,1,1,1)
+        _Unlit ("Unlit controls", Float) = 0
     }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+        float4 _BaseColor, _Tint;
+        float _Marking, _Unlit;
+        CBUFFER_END
+        ENDHLSL
         Pass
         {
+            Name "ForwardLit"
+            Tags { "LightMode"="UniversalForward" }
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            CBUFFER_START(UnityPerMaterial)
-            float4 _BaseColor, _Tint;
-            float _Marking;
-            CBUFFER_END
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 normal : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 normal : TEXCOORD1; float3 positionWS : TEXCOORD2; };
             Varyings Vert(Attributes input)
             {
                 Varyings output; output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
-                output.normal = TransformObjectToWorldNormal(input.normalOS); output.uv = input.uv; output.color = input.color; return output;
+                output.normal = TransformObjectToWorldNormal(input.normalOS); output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.uv = input.uv; output.color = input.color; return output;
             }
             half4 Frag(Varyings input) : SV_Target
             {
                 if (_Marking > 0.5 && input.uv.x < 0.5 && frac(input.uv.y / 6) > 0.5) discard;
-                float light = _Marking > 0.5 ? 1 : 0.7 + 0.3 * abs(normalize(input.normal).y);
-                return half4(_BaseColor.rgb * input.color.rgb * _Tint.rgb * light, 1);
+                float3 surfaceColor = _BaseColor.rgb * input.color.rgb * _Tint.rgb;
+                if (_Unlit > 0.5) return half4(surfaceColor, 1);
+                Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
+                float3 illumination = 0.38 + light.color * (0.62 * saturate(dot(normalize(input.normal), light.direction)) * light.shadowAttenuation);
+                return half4(surfaceColor * illumination, 1);
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex ShadowVert
+            #pragma fragment ShadowFrag
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            float3 _LightDirection, _LightPosition;
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            Varyings ShadowVert(Attributes input)
+            {
+                Varyings output;
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+                float3 direction = _LightDirection;
+                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+                direction = normalize(_LightPosition - positionWS);
+                #endif
+                output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, direction)));
+                output.uv = input.uv; return output;
+            }
+            half4 ShadowFrag(Varyings input) : SV_Target
+            {
+                if (_Marking > 0.5 && input.uv.x < 0.5 && frac(input.uv.y / 6) > 0.5) discard;
+                return 0;
             }
             ENDHLSL
         }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using TrafficSim.Commands;
 using TrafficSim.Core;
 using TrafficSim.Geometry;
@@ -16,7 +17,7 @@ namespace TrafficSim.App
     [DefaultExecutionOrder(20), RequireComponent(typeof(RoadEditorViewport))]
     public sealed class RoadEditingTool : MonoBehaviour
     {
-        [SerializeField] private Material asphaltMaterial, markingMaterial, handleMaterial;
+        [SerializeField] private Material asphaltMaterial, markingMaterial, handleMaterial, structureMaterial;
         private RoadEditorApplication app;
         private RoadEditorViewport viewport;
         private RoadRenderWorld rendering;
@@ -29,11 +30,27 @@ namespace TrafficSim.App
         private EntityId nextRoadId;
         private Lane[] nextLanes;
         private MapDocument baseDocument;
-        private Attachment? firstAttachment, pendingAttachment;
+        private BuildAttachment? firstBuildAttachment, pendingBuildAttachment;
         private WorldPoint? pendingPoint, previousPoint;
         private double previousWidth, previousHeight;
         private bool previousShared;
         private TangentMode previousConstraint;
+        private readonly RoadPreviewValidator validator = new RoadPreviewValidator();
+        private enum CommitKind { None, Build, Drag }
+        private CommitKind queuedCommit;
+        private long commitGeneration, shownGeneration = -1;
+        private WorldPoint[] guide = Array.Empty<WorldPoint>();
+        private SnapKey? previousSnap;
+        private int previousConfiguration;
+        private int queuedConfiguration;
+        private Vector3d? continuationTangent;
+        public RoadPlacement Placement { get; private set; }
+        public bool Continuing { get; private set; }
+        public WorldPoint? HeightLabelPoint => rendering?.HeightLabelPoint;
+        public double SelectedHeightMetres => rendering?.SelectedHeightMetres ?? 0;
+        public RoadPreviewState PreviewState => validator.State;
+        public bool HasPreviewWarning => validator.State == RoadPreviewState.Valid && !string.IsNullOrEmpty(validator.Result?.Warning);
+        public string PreviewDiagnostic { get; private set; } = "";
         public RoadToolMode Mode { get; private set; }
         public double EndHeight { get; set; }
         public double LaneWidth { get; set; } = 3.5;
@@ -41,28 +58,21 @@ namespace TrafficSim.App
         public Road SelectedRoad => app != null && viewport.SelectionHit.HasValue &&
             app.Document.Entities.TryGetValue(viewport.SelectionHit.Value.OwnerId, out var entity) ? entity as Road : null;
 
-        private readonly struct Attachment
-        {
-            public readonly WorldPoint Point;
-            public readonly EntityId? RoadId;
-            public readonly double Parameter;
-            public Attachment(WorldPoint point, EntityId? roadId, double parameter)
-            { Point = point; RoadId = roadId; Parameter = parameter; }
-        }
-
         private void Start()
         {
             app = GetComponent<RoadEditorApplication>(); viewport = GetComponent<RoadEditorViewport>();
             if (!asphaltMaterial || !markingMaterial || !handleMaterial)
             { Debug.LogError("Road tool materials are missing.", this); enabled = false; return; }
-            rendering = new RoadRenderWorld(viewport.WorldRoot, viewport.Frame, viewport.Picker, viewport.Camera, asphaltMaterial, markingMaterial, handleMaterial);
+            rendering = new RoadRenderWorld(viewport.WorldRoot, viewport.Frame, viewport.Picker, viewport.Camera, asphaltMaterial, markingMaterial, handleMaterial, structureMaterial);
+            Placement = new RoadPlacement(viewport, rendering);
         }
         private void OnDisable() => Cancel();
-        private void OnDestroy() => rendering?.Dispose();
+        private void OnDestroy() { validator.Dispose(); rendering?.Dispose(); }
         public void ToggleMode(RoadToolMode requested) => SetMode(Mode == requested ? RoadToolMode.Select : requested);
         public void SetMode(RoadToolMode mode)
         {
             Cancel(); Mode = mode;
+            if (mode == RoadToolMode.Select) Placement?.ClearLocks();
             Status = mode == RoadToolMode.Select ? "Wybierz · zaznacz drogę lub uchwyt. Shift: wspólna kotwica." :
                 mode == RoadToolMode.Curve ? "Krzywa · klikaj kolejne punkty; kliknięcie istniejącego punktu lub drogi kończy ciąg." : "Prosta · wskaż początek i koniec.";
         }
@@ -70,8 +80,10 @@ namespace TrafficSim.App
         {
             knots.Clear(); strokeIds.Clear(); candidates.Clear(); previewGeometry.Clear();
             dragHandle = null; original = null; baseDocument = null; previousPoint = null;
-            pendingPoint = null; firstAttachment = null; pendingAttachment = null;
+            pendingPoint = null; firstBuildAttachment = null; pendingBuildAttachment = null;
             if (viewport) viewport.IsSceneDragActive = false;
+            validator.Cancel(); queuedCommit = CommitKind.None; shownGeneration = -1;
+            Placement?.Reset(); continuationTangent = null; Continuing = false; PreviewDiagnostic = "";
             rendering?.ClearPreview();
         }
         private bool Pressed(string action) => viewport.Input.FindAction(action, true).WasPressedThisFrame();
@@ -82,12 +94,26 @@ namespace TrafficSim.App
             if (!Application.isFocused) { Cancel(); return; }
             if (baseDocument != null && !ReferenceEquals(baseDocument, app.Document))
             { Cancel(); Status = "Dokument zmienił się. Ponów operację."; }
-            if (viewport.Panel && viewport.Panel.TextEntryFocused) { if (dragHandle != null) Cancel(); return; }
+            if (viewport.Panel && viewport.Panel.TextEntryFocused)
+            {
+                if (dragHandle != null) Cancel();
+                else if (queuedCommit != CommitKind.None) { validator.Cancel(); queuedCommit = CommitKind.None; previousPoint = null; rendering.ClearPreview(); }
+                return;
+            }
             if (Pressed("StraightRoad")) ToggleMode(RoadToolMode.Straight);
             if (Pressed("CurvedRoad")) ToggleMode(RoadToolMode.Curve);
             if (Pressed("Cancel")) { SetMode(RoadToolMode.Select); return; }
             if (Pressed("Undo")) { Cancel(); if (app.History.CanUndo) app.History.Undo(); return; }
             if (Pressed("Redo")) { Cancel(); if (app.History.CanRedo) app.History.Redo(); return; }
+            if (Pressed("ContinueRoad")) ContinueFromSelection();
+            if (knots.Count > 0)
+            {
+                var delta = Vector3d.Between(knots[knots.Count - 1], previousPoint ?? viewport.PointerPoint);
+                if (Pressed("LockAngle")) { if (!Placement.AngleLocked) Placement.AngleDegrees = Math.Atan2(delta.Z, delta.X) * 180 / Math.PI; Placement.AngleLocked = !Placement.AngleLocked; previousPoint = null; }
+                if (Pressed("LockLength")) { if (!Placement.LengthLocked) Placement.LengthMetres = Math.Max(0.1, delta.HorizontalLength); Placement.LengthLocked = !Placement.LengthLocked; previousPoint = null; }
+            }
+            if (TickPreview()) return;
+            if (queuedCommit != CommitKind.None) return;
             bool overUi = viewport.Panel && viewport.Panel.IsPointerOverUI(viewport.ScreenPointer);
             if (dragHandle != null) { Drag(overUi); return; }
             if (Mode == RoadToolMode.Select)
@@ -103,158 +129,166 @@ namespace TrafficSim.App
                 return;
             }
             if (!viewport.HasPointer || overUi) return;
-            Attachment? target = FindAttachment();
-            WorldPoint point = target?.Point ?? new WorldPoint(viewport.PointerPoint.X, EndHeight, viewport.PointerPoint.Z);
+            BuildAttachment? target = Placement.Resolve(app.Document, knots, EndHeight, LaneWidth, continuationTangent ?? firstBuildAttachment?.Tangent, out WorldPoint point);
             if (knots.Count == 0)
             {
                 if (!viewport.PointerPressed) return;
                 try { RoadAuthoring.ValidateParameters(LaneWidth, EndHeight); }
                 catch (ArgumentException e) { Status = e.Message; return; }
                 knots.Add(target?.Point ?? new WorldPoint(point.X, viewport.ActiveHeight, point.Z));
-                firstAttachment = target; baseDocument = app.Document; PrepareNext();
+                firstBuildAttachment = target; baseDocument = app.Document; PrepareNext();
                 Status = "Wskaż następny punkt. N / Esc kończy prowadzenie krzywej.";
                 return;
             }
             if (target.HasValue && Vector3d.Between(point, knots[knots.Count - 1]).Length < 0.01)
             {
                 if (viewport.PointerPressed) SetMode(RoadToolMode.Select);
-                else { candidates.Clear(); previewGeometry.Clear(); rendering.ClearPreview(); previousPoint = null; Status = "Kliknij kolejny punkt albo kliknij tu ponownie, aby zakończyć."; }
+                else { candidates.Clear(); previewGeometry.Clear(); rendering.ClearPreview(); if (validator.State != RoadPreviewState.None) validator.Cancel(); previousPoint = null; Status = "Kliknij kolejny punkt albo kliknij tu ponownie, aby zakończyć."; }
                 return;
             }
-            if (!previousPoint.HasValue || !previousPoint.Value.Equals(point) || previousWidth != LaneWidth || previousHeight != EndHeight)
+            if (!previousPoint.HasValue || !previousPoint.Value.Equals(point) || previousWidth != LaneWidth || previousHeight != EndHeight ||
+                !Nullable.Equals(previousSnap, Placement.Current?.Key) || previousConfiguration != Placement.Configuration)
                 PreviewNew(point, target);
             if (viewport.PointerPressed)
             {
-                if (candidates.Count > 0) CommitBuild();
-                else if (target.HasValue)
-                { string reason = Status; SetMode(RoadToolMode.Select); Status = "Zakończono ciąg bez niepoprawnego ostatniego odcinka: " + reason; }
+                QueueCommit(CommitKind.Build);
             }
         }
         private void PrepareNext()
         {
             nextRoadId = EntityId.New(); nextLanes = RoadAuthoring.TwoWayLanes(LaneWidth);
-            previousPoint = null; candidates.Clear(); previewGeometry.Clear(); rendering.ClearPreview();
+            previousPoint = null; previousSnap = null; candidates.Clear(); previewGeometry.Clear(); rendering.ClearPreview();
+            validator.Cancel(); queuedCommit = CommitKind.None; shownGeneration = -1; Placement.Reset();
         }
-        private void PreviewNew(WorldPoint point, Attachment? target)
+        private void PreviewNew(WorldPoint point, BuildAttachment? target)
         {
             previousPoint = point; previousWidth = LaneWidth; previousHeight = EndHeight;
-            pendingPoint = point; pendingAttachment = target;
-            TryCandidate(() =>
-            {
-                RoadAuthoring.ValidateParameters(LaneWidth, EndHeight);
-                nextLanes = nextLanes.Select(l => new Lane(l.Id, l.Direction, new MeasuredValue(LaneWidth, DataStatus.Manual))).ToArray();
-                var a = knots[knots.Count - 1];
-                var start = new WorldPoint(a.X, 0, a.Z); var end = new WorldPoint(point.X, 0, point.Z);
-                if (Mode == RoadToolMode.Straight)
-                {
-                    var road = RoadAuthoring.Segment(nextRoadId, "Droga", AlignmentSegment.Line(start, end), nextLanes, a.Y, point.Y);
-                    candidates.Add(road.Id, road);
-                }
-                else
-                {
-                    var previous = strokeIds.Select(id => (Road)baseDocument.Entities[id]).ToArray();
-                    bool ownInterior = target?.RoadId != null && strokeIds.Contains(target.Value.RoadId.Value) &&
-                        Math.Abs(target.Value.Parameter - Math.Round(target.Value.Parameter)) > 0.001;
-                    if (ownInterior)
-                    {
-                        // Preserve the curve being joined. Only the final branch is new.
-                        var last = previous[previous.Length - 1];
-                        var tangent = CurveMath.Derivative(last.Alignment.Segments[last.Alignment.Segments.Count - 1], 1).Normalized;
-                        double arm = Vector3d.Between(start, end).Length / 3;
-                        var segment = AlignmentSegment.Bezier(start, (tangent * arm).AddTo(start), CurveMath.Lerp(start, end, 2.0 / 3), end);
-                        var road = RoadAuthoring.Segment(nextRoadId, "Droga", segment, nextLanes, a.Y, point.Y);
-                        candidates.Add(road.Id, road);
-                    }
-                    else
-                        foreach (var road in RoadAuthoring.CurveThrough(knots.Concat(new[] { point }).ToArray(), previous, nextRoadId, nextLanes))
-                            candidates.Add(road.Id, road);
-                }
-                Attach(firstAttachment); Attach(target);
-            }, knots.Concat(new[] { point }).ToArray());
+            previousSnap = Placement.Current?.Key; previousConfiguration = Placement.Configuration;
+            pendingPoint = point; pendingBuildAttachment = target;
+            var document = baseDocument; var points = knots.ToArray(); var ids = strokeIds.ToArray();
+            var id = nextRoadId; var lanes = nextLanes.Select(l => new Lane(l.Id, l.Direction, new MeasuredValue(LaneWidth, DataStatus.Manual))).ToArray();
+            bool curve = Mode == RoadToolMode.Curve;
+            var first = CopyTangent(firstBuildAttachment); var end = CopyTangent(target);
+            var tangent = Placement.TangentSnapping ? continuationTangent : null;
+            RequestPreview(ct => RoadBuildProposal.Stroke(document, points, ids, id, lanes, point, curve, first, end, tangent, ct),
+                points.Concat(new[] { point }).ToArray(), Placement.Warning);
         }
-        private void Attach(Attachment? target)
+        private BuildAttachment? CopyTangent(BuildAttachment? value) => !value.HasValue ? null :
+            new BuildAttachment(value.Value.Point, value.Value.RoadId, value.Value.Parameter, Placement.TangentSnapping ? value.Value.Tangent : null, value.Value.LaneId, value.Value.AnchorPoint);
+        public void ContinueFromSelection()
         {
-            if (!target.HasValue || !target.Value.RoadId.HasValue) return;
-            var id = target.Value.RoadId.Value;
-            var road = candidates.TryGetValue(id, out var changed) ? changed : (Road)baseDocument.Entities[id];
-            var axis = AlignmentTable.Build(road.Alignment, road.Elevation);
-            double parameter = axis.NearestParameter(target.Value.Point);
-            var updated = RoadAuthoring.InsertAnchor(road, parameter);
-            if (!ReferenceEquals(road, updated)) candidates[id] = updated;
-        }
-        private Attachment? FindAttachment()
-        {
-            Attachment? best = null; float distance = 9 * 9;
-            foreach (var point in knots) Consider(point, null, 0);
-            foreach (var road in app.Document.Entities.Values.OfType<Road>())
-            {
-                var axis = rendering.GeometryFor(road.Id)?.Axis;
-                if (axis == null) continue;
-                for (int i = 0; i <= road.Alignment.Segments.Count; i++) Consider(axis.PointAt(i), road.Id, i);
-            }
-            if (best.HasValue) return best;
-            var hovered = viewport.HoveredHit;
-            if (hovered.HasValue && app.Document.Entities.TryGetValue(hovered.Value.OwnerId, out var entity) && entity is Road r)
-            {
-                var axis = rendering.GeometryFor(r.Id)?.Axis;
-                if (axis == null) return null;
-                double parameter = axis.NearestParameter(viewport.PointerPoint);
-                if (Math.Abs(parameter - Math.Round(parameter)) < 0.001) parameter = Math.Round(parameter);
-                return new Attachment(axis.PointAt(parameter), r.Id, parameter);
-            }
-            return null;
-            void Consider(WorldPoint point, EntityId? id, double parameter)
-            {
-                if (viewport.FilterHeight && Math.Abs(point.Y - viewport.ActiveHeight) > viewport.PickHeightTolerance) return;
-                var screen = viewport.Camera.WorldToScreenPoint(viewport.Frame.ToLocal(point));
-                if (screen.z <= 0) return;
-                float d = ((Vector2)screen - viewport.ScreenPointer).sqrMagnitude;
-                if (d > distance) return;
-                distance = d; best = new Attachment(point, id, parameter);
-            }
+            var road = SelectedRoad;
+            if (road == null) { Status = "Zaznacz drogę blisko końca, od którego chcesz kontynuować."; return; }
+            var axis = rendering.GeometryFor(road.Id)?.Axis;
+            if (axis == null) { Status = "Droga nie ma poprawnej geometrii."; return; }
+            var selected = viewport.SelectionPoint ?? axis.PointAt(road.Alignment.Segments.Count);
+            bool atStart = Vector3d.Between(selected, axis.PointAt(0)).Length < Vector3d.Between(selected, axis.PointAt(road.Alignment.Segments.Count)).Length;
+            double parameter = atStart ? 0 : road.Alignment.Segments.Count; var point = axis.PointAt(parameter);
+            var direction = LanePortPlacement.Direction(axis.AxisDerivative(parameter), atStart, true);
+            SetMode(RoadToolMode.Curve); Continuing = true; continuationTangent = direction;
+            LaneWidth = road.Lanes[0].WidthMetres.Value ?? 3.5; EndHeight = point.Y; viewport.SetActiveHeight(point.Y); knots.Add(point);
+            firstBuildAttachment = new BuildAttachment(point, road.Id, parameter, direction);
+            baseDocument = app.Document; PrepareNext(); Status = "Kontynuacja · wskaż następny punkt.";
         }
         private void Drag(bool overUi)
         {
-            if (viewport.PointerReleased)
-            { if (candidates.Count > 0 && !overUi) CommitDrag(); else Cancel(); return; }
-            if (!viewport.PointerHeld || overUi) return;
+            if (overUi) { if (viewport.PointerReleased) Cancel(); return; }
+            if (!viewport.PointerHeld && !viewport.PointerReleased) return;
             if (!viewport.TryPointOnPlane(viewport.ScreenPointer, dragHandle.DisplayPoint.Y, out var point)) return;
-            if (viewport.SnapEnabled)
+            if (viewport.SnapEnabled && !viewport.SnapSuppressed)
                 point = new WorldPoint(Math.Round(point.X / viewport.SnapSpacing) * viewport.SnapSpacing, point.Y, Math.Round(point.Z / viewport.SnapSpacing) * viewport.SnapSpacing);
             var move = new WorldPoint(point.X, dragHandle.AxisPoint.Y, point.Z);
             bool anchor = dragHandle.Kind == ControlKind.Start || dragHandle.Kind == ControlKind.End;
             bool shared = anchor && viewport.Input.FindAction("Boost").IsPressed();
             var constraint = viewport.Input.FindAction("FreeTangent").IsPressed() ? TangentMode.Free : !anchor && viewport.Input.FindAction("Boost").IsPressed() ? TangentMode.Mirrored : TangentMode.Aligned;
-            if (previousPoint.HasValue && previousPoint.Value.Equals(move) && shared == previousShared && constraint == previousConstraint) return;
-            previousPoint = move; previousShared = shared; previousConstraint = constraint;
-            TryCandidate(() =>
+            if (!previousPoint.HasValue || !previousPoint.Value.Equals(move) || shared != previousShared || constraint != previousConstraint)
             {
-                var roads = shared ? RoadAuthoring.MoveSharedAnchor(baseDocument, original, dragHandle.Segment, dragHandle.Kind, move) :
-                    new[] { new Road(original.Id, original.Name, AlignmentEditing.Move(original.Alignment, dragHandle.Segment, dragHandle.Kind, move, constraint), original.Lanes, original.Elevation) };
-                foreach (var road in roads) candidates.Add(road.Id, road);
-            }, new[] { dragHandle.DisplayPoint, point });
-        }
-        private void TryCandidate(Action create, IEnumerable<WorldPoint> fallback)
-        {
-            candidates.Clear(); previewGeometry.Clear();
-            try
-            {
-                create();
-                foreach (var road in candidates.Values)
-                {
-                    var geometry = RoadGeometry.Build(road);
-                    if (!app.Document.Area.Contains(geometry.Bounds.Min) || !app.Document.Area.Contains(geometry.Bounds.Max))
-                        throw new ArgumentException("Nawierzchnia wychodzi poza granice mapy.");
-                    previewGeometry.Add((road, geometry));
-                }
-                rendering.ShowPreviews(previewGeometry);
-                Status = dragHandle != null ? $"Puść LPM, aby przesunąć {candidates.Count} odc. Shift: wspólna kotwica; Esc: anuluj." :
-                    $"Krzywa/prosta · następny punkt Y={pendingPoint.Value.Y:0.0} m · LPM: dodaj{(pendingAttachment.HasValue ? " i zakończ" : "")}.";
+                previousPoint = move; previousShared = shared; previousConstraint = constraint;
+                var doc = baseDocument; var source = original; int index = dragHandle.Segment; var kind = dragHandle.Kind;
+                RequestPreview(ct => shared ? RoadAuthoring.MoveSharedAnchor(doc, source, index, kind, move, cancellation: ct) :
+                    new[] { new Road(source.Id, source.Name, AlignmentEditing.Move(source.Alignment, index, kind, move, constraint), source.Lanes, source.Elevation) },
+                    new[] { dragHandle.DisplayPoint, point });
             }
-            catch (ArgumentException e) { candidates.Clear(); previewGeometry.Clear(); Status = e.Message; rendering.ShowInvalid(fallback); }
+            if (viewport.PointerReleased) QueueCommit(CommitKind.Drag);
+        }
+        private void RequestPreview(Func<CancellationToken, IEnumerable<Road>> create, WorldPoint[] fallback, string warning = null)
+        {
+            candidates.Clear(); previewGeometry.Clear(); guide = fallback; shownGeneration = -1;
+            var doc = baseDocument;
+            validator.Request(doc, ct => RoadBuildProposal.Evaluate(doc, create, ct, warning), Time.unscaledTimeAsDouble, CanValidateImmediately(fallback));
+            rendering.ShowPending(guide); PreviewDiagnostic = "Sprawdzanie geometrii…";
+            Status = "Oczekiwanie na walidację — podgląd nie jest jeszcze zatwierdzony.";
+            TickPreview();
+        }
+        private bool CanValidateImmediately(WorldPoint[] fallback)
+        {
+            // Bound synchronous work by affected geometry, not by the size of the whole map.
+            double metres = 0; int segments = 0;
+            for (int i = 1; i < fallback.Length; i++) metres += Vector3d.Between(fallback[i - 1], fallback[i]).Length;
+            var ids = new HashSet<EntityId>(strokeIds);
+            if (firstBuildAttachment?.RoadId != null) ids.Add(firstBuildAttachment.Value.RoadId.Value);
+            if (pendingBuildAttachment?.RoadId != null) ids.Add(pendingBuildAttachment.Value.RoadId.Value);
+            if (original != null)
+            {
+                if (previousShared)
+                {
+                    if (baseDocument.Entities.Count > 32) return false;
+                    foreach (var road in baseDocument.Entities.Values.OfType<Road>()) ids.Add(road.Id);
+                }
+                else ids.Add(original.Id);
+            }
+            foreach (var id in ids)
+            {
+                var road = (Road)baseDocument.Entities[id];
+                if (road.Lanes.Count > 8 || road.Elevation.Keys.Count > 64) return false;
+                foreach (var segment in road.Alignment.Segments)
+                {
+                    metres += Vector3d.Between(segment.Start, segment.Control1).Length + Vector3d.Between(segment.Control1, segment.Control2).Length + Vector3d.Between(segment.Control2, segment.End).Length;
+                    if (++segments > 32 || metres > 600) return false;
+                }
+            }
+            return fallback.Length <= 12 && metres <= 600;
+        }
+        private bool TickPreview()
+        {
+            if (queuedCommit != CommitKind.None && queuedConfiguration != HashCode.Combine(Placement.Configuration, LaneWidth, EndHeight))
+            {
+                validator.Cancel(); queuedCommit = CommitKind.None; candidates.Clear(); previewGeometry.Clear(); previousPoint = null;
+                rendering.ClearPreview(); Status = "Parametry zmienione — ponów wskazanie punktu."; return true;
+            }
+            validator.Tick(Time.unscaledTimeAsDouble, app.Document);
+            if (validator.ResultGeneration != shownGeneration && (validator.State == RoadPreviewState.Valid || validator.State == RoadPreviewState.Invalid))
+            {
+                shownGeneration = validator.ResultGeneration; candidates.Clear(); previewGeometry.Clear();
+                if (validator.Failure != null)
+                { Debug.LogException(validator.Failure, this); PreviewDiagnostic = "Błąd obliczania podglądu. Szczegóły w konsoli."; rendering.ShowInvalid(guide); }
+                else if (validator.State == RoadPreviewState.Valid)
+                {
+                    foreach (var item in validator.Result.Roads) { candidates.Add(item.road.Id, item.road); previewGeometry.Add(item); }
+                    rendering.ShowPreviews(previewGeometry); PreviewDiagnostic = validator.Result.Warning ?? "Geometria poprawna.";
+                    Status = dragHandle != null ? "Puść LPM, aby zatwierdzić przesunięcie; Esc anuluje." :
+                        $"Długość {previewGeometry.Sum(r => r.geometry.Axis.Length):0.0} m · LPM: dodaj{(pendingBuildAttachment.HasValue ? " i zakończ" : "")}.";
+                }
+                else { PreviewDiagnostic = validator.Result.Error; Status = PreviewDiagnostic; rendering.ShowInvalid(guide); }
+            }
+            if (queuedCommit == CommitKind.None) return false;
+            if (commitGeneration != validator.Generation) { queuedCommit = CommitKind.None; return true; }
+            if (validator.State == RoadPreviewState.Valid && validator.CanCommit(app.Document))
+            { var kind = queuedCommit; queuedCommit = CommitKind.None; if (kind == CommitKind.Build) CommitBuild(); else CommitDrag(); return true; }
+            if (validator.State == RoadPreviewState.Invalid)
+            { bool drag = queuedCommit == CommitKind.Drag; queuedCommit = CommitKind.None; if (drag) { var error = PreviewDiagnostic; Cancel(); Status = error; } return true; }
+            return false;
+        }
+        private void QueueCommit(CommitKind kind)
+        {
+            if (validator.State == RoadPreviewState.None || validator.State == RoadPreviewState.Invalid) return;
+            queuedCommit = kind; commitGeneration = validator.Generation;
+            queuedConfiguration = HashCode.Combine(Placement.Configuration, LaneWidth, EndHeight); validator.Expedite(Time.unscaledTimeAsDouble);
+            Status = "Sprawdzanie wybranego punktu… Esc anuluje zatwierdzenie."; TickPreview();
         }
         private void Publish(string description)
         {
+            if (!validator.CanCommit(app.Document)) throw new InvalidOperationException("Podgląd nie jest aktualny lub nie zakończył walidacji.");
             var edits = candidates.Values.Select(r => baseDocument.Entities.ContainsKey(r.Id) ? EntityEdit.Update(r) : EntityEdit.Create(r)).ToArray();
             app.History.Execute(description, edits, baseDocument.Revision);
         }
@@ -265,7 +299,7 @@ namespace TrafficSim.App
                 Publish(Mode == RoadToolMode.Curve ? "Dodaj punkt krzywej" : "Dodaj drogę");
                 var last = candidates[nextRoadId]; var geometry = previewGeometry.First(p => p.road.Id == nextRoadId).geometry;
                 viewport.SelectRoad(last.Id, geometry.Axis.PointAt(0.5));
-                bool finish = Mode == RoadToolMode.Curve && pendingAttachment.HasValue;
+                bool finish = Mode == RoadToolMode.Curve && pendingBuildAttachment.HasValue;
                 var point = pendingPoint.Value;
                 if (Mode == RoadToolMode.Straight || finish)
                 {
@@ -274,7 +308,7 @@ namespace TrafficSim.App
                 }
                 else
                 {
-                    knots.Add(point); strokeIds.Add(last.Id); firstAttachment = null;
+                    knots.Add(point); strokeIds.Add(last.Id); firstBuildAttachment = null;
                     baseDocument = app.Document; PrepareNext();
                     Status = "Krzywa · dodaj kolejny punkt lub kliknij istniejący punkt/drogę, aby zakończyć.";
                 }
@@ -291,19 +325,31 @@ namespace TrafficSim.App
             }
             catch (Exception e) when (e is ArgumentException || e is InvalidOperationException) { Cancel(); Status = e.Message; }
         }
-        public bool ApplySelectedParameters()
+        public bool ApplySelectedParameters(bool changeHeight = true, bool changeWidth = true)
         {
             var road = SelectedRoad;
             if (road == null) { Status = "Najpierw zaznacz drogę."; return false; }
             Cancel();
             try
             {
-                var updated = RoadAuthoring.WithParameters(road, LaneWidth, EndHeight);
-                var geometry = RoadGeometry.Build(updated);
-                if (!app.Document.Area.Contains(geometry.Bounds.Min) || !app.Document.Area.Contains(geometry.Bounds.Max))
-                    throw new ArgumentException("Szersza droga wychodzi poza mapę.");
-                app.History.Execute("Zmień szerokość i wysokość drogi", new[] { EntityEdit.Update(updated) }, app.Document.Revision);
-                Status = $"Zastosowano: {road.Lanes.Count * LaneWidth:0.0} m szerokości, koniec {EndHeight:0.0} m nad poziomem mapy.";
+                Road[] updates;
+                if (changeHeight) updates = RoadElevationEditing.SetLevel(app.Document, road, EndHeight, changeWidth ? LaneWidth : (double?)null);
+                else
+                {
+                    RoadAuthoring.ValidateParameters(LaneWidth, EndHeight);
+                    updates = new[] { new Road(road.Id, road.Name, road.Alignment, road.Lanes.Select(l => new Lane(l.Id, l.Direction, new MeasuredValue(LaneWidth, DataStatus.Manual))), road.Elevation) };
+                }
+                RoadGeometry selectedGeometry = null;
+                foreach (var updated in updates)
+                {
+                    var geometry = RoadGeometry.Build(updated);
+                    if (!app.Document.Area.Contains(geometry.Bounds.Min) || !app.Document.Area.Contains(geometry.Bounds.Max)) throw new ArgumentException("Nawierzchnia wychodzi poza mapę.");
+                    if (updated.Id == road.Id) selectedGeometry = geometry;
+                }
+                app.History.Execute(changeHeight ? "Ustaw wysokość odcinka i połączonych kotwic" : "Zmień szerokość drogi", updates.Select(EntityEdit.Update), app.Document.Revision);
+                viewport.SelectRoad(road.Id, selectedGeometry.Axis.PointAt(road.Alignment.Segments.Count * 0.5));
+                if (changeHeight) viewport.SetActiveHeight(EndHeight);
+                Status = changeHeight ? $"Odcinek na {EndHeight:0.0} m; dostosowano {updates.Length - 1} sąsiednich odc. Ctrl+Z: cofnij." : $"Zastosowano szerokość {road.Lanes.Count * LaneWidth:0.0} m; profil wysokości zachowany.";
                 return true;
             }
             catch (Exception e) when (e is ArgumentException || e is InvalidOperationException) { Status = e.Message; return false; }

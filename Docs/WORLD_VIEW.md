@@ -27,6 +27,8 @@ Wprowadzanie liczb w panelu blokuje skróty kamery; kliknięcie mapy zwalnia fok
 
 Pole wysokości ustawia poziom płaszczyzny wskazywania w metrach Y. Filtr wysokości ogranicza trafienia zarejestrowanych obiektów do ±1,5 m od tego poziomu. Wyłączenie filtra umożliwia wybór różnych poziomów; nie tworzy drogi ani wiaduktu. Page Up/Down pozostają do narzędzia wysokości w E9.
 
+Po poprawce wizualnej E4 poziom edycji nie przestawia kamery. Siatka odniesienia pozostaje na gruncie Y=0; podniesienie wybranej drogi nie unosi jej razem z siatką. Jawne F centruje widok na wysokości zaznaczonego obiektu, a Home/R na mapie. Widok V pokazuje poglądowe podpory i cienie oraz miarkę wysokości zaznaczenia. Szczegóły ograniczeń podpór: [ROAD_BUILDING.md](ROAD_BUILDING.md).
+
 Rozmiar X/Z zmienia się przy zachowaniu środka obszaru. Operacja ma undo/redo przez przyciski „Cofnij” i „Ponów”. Zmniejszenie mapy nie usuwa zawartości dokumentu. Bieżący panel przyjmuje wymiary od 8 do 100 000 000 m — górny limit nie oznacza przetestowanej wydajności takich map. Sesja Play Mode jest tymczasowa; nie ma jeszcze interfejsu zapisu mapy na dysk.
 
 ## Implementacja i granice

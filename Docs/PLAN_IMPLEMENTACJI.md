@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-26. Status: E1–E3 zaakceptowane; następny etap E4 — narzędzie budowy i przyciąganie.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-26. Status: E1–E4 zaakceptowane; następny etap E5 — przekroje i pasy.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -13,7 +13,7 @@ Aktywna lista etapów:
 - [x] E1 — rdzeń danych, jednostki, zapis i historia (zaakceptowany).
 - [x] E2 — współrzędne, interaktywna kamera, mapa i wskazywanie (zaakceptowany).
 - [x] E3 — geometria osi i pierwsza droga (zaakceptowany po poprawkach).
-- [ ] E4 — narzędzie budowy, przyciąganie i podgląd poprawności.
+- [x] E4 — narzędzie budowy, przyciąganie i podgląd poprawności (zaakceptowany po poprawkach wizualnych).
 - [ ] E5 — przekroje, pasy i ich edycja.
 - [ ] E6 — topologia i kompilacja sieci.
 - [ ] E7 — skrzyżowania.
@@ -288,6 +288,14 @@ Zadania:
 Odbiór: prosta, S-łuk, ciasny łuk, droga długa i profil wzniesienia renderują się poprawnie. Długość zbliża się do rozwiązania referencyjnego wraz z zaostrzaniem tolerancji. Niepoprawna krzywa daje diagnostykę, bez NaN i zawieszeń.
 
 ### E4 — narzędzie budowy, snapping i podgląd
+
+Wykonano: kontynuację od zaznaczonego końca, cele końców/węzłów/osi i świadomie wybieranych portów pasów, histerezę i Tab, wyłączenie Alt, pomoc kąta Shift, blokady K/L i liczby, marker celu/stycznej oraz podgląd z natychmiastową ścieżką dla krótkich propozycji i pracą w tle dla większych, anulowaniem i kontrolą migawki/generacji. 60 testów zaliczonych; celowana kontrola w Play Mode bez błędów i ostrzeżeń. Kontynuacja i porty są geometryczne — topologia ruchu pozostaje w E6/E7. Szczegóły, granice i ręczny odbiór: [ROAD_BUILDING.md](ROAD_BUILDING.md). Bez buildu i bez commita do akceptacji. Następny etap: E5.
+
+Poprawki z odbioru E4: usunięto oczekiwanie na bezruch kursora — typowe krótkie propozycje walidują się od razu, większe pozostają w tle. Dla edycji wysokości przyjęto wariant A: cały zaznaczony odcinek na wskazanym poziomie i dopasowanie wspólnych kotwic sąsiadów z zachowaniem dalszych przyłączy. Oddzielono zmianę szerokości od wysokości. Łącznie 60 zaliczonych testów i kontrola renderowanego A–B–C z zerowymi szczelinami. E4 nadal oczekuje akceptacji; bez commita i bez buildu.
+
+Na prośbę użytkownika pozostano w E4 i poprawiono czytelność wysokości: kamera i siatka nie podążają za poziomem edycji, shader dróg ma cienie, uniesione odcinki mają poglądowy pomost/podpory i miarkę względem gruntu. Zmiana dotyczy widoku, nie dodatkowych reguł mostów E9. Sprawdzono wizualnie i dwoma celowanymi testami renderowania; nadal bez buildu i bez commita.
+
+E4 wraz z poprawkami wizualnymi został następnie zaakceptowany przez użytkownika. Dalsza implementacja przechodzi do E5.
 
 Zadania:
 

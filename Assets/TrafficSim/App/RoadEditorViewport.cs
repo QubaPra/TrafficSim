@@ -55,6 +55,7 @@ namespace TrafficSim.App
         public Vector2 ScreenPointer => pointer.ReadValue<Vector2>();
         public PickHit? HoveredHit => CurrentHit;
         public bool IsSceneDragActive { get; set; }
+        public bool SnapSuppressed => navigation?.FindAction("DisableSnap")?.IsPressed() ?? false;
         public ViewportPanel Panel { get; set; }
         public MapArea Area => application.Document.Area;
 
@@ -149,7 +150,7 @@ namespace TrafficSim.App
         }
         public void Focus(WorldPoint point)
         {
-            FocusPoint = Area.Clamp(new WorldPoint(point.X, ActiveHeight, point.Z));
+            FocusPoint = Area.Clamp(point);
             ApplyCamera();
         }
         public void SelectRoad(TrafficSim.Core.EntityId id, WorldPoint point)
@@ -164,10 +165,9 @@ namespace TrafficSim.App
             Measurements.Finite(metres, nameof(metres));
             if (Math.Abs(metres) > 10000) throw new ArgumentOutOfRangeException(nameof(metres), "Pick height must be between -10000 and 10000 m.");
             ActiveHeight = metres;
-            FocusPoint = new WorldPoint(FocusPoint.X, metres, FocusPoint.Z);
             ApplyCamera();
         }
-        private void OffsetFocus(double x, double z) => FocusPoint = Area.Clamp(new WorldPoint(FocusPoint.X + x, ActiveHeight, FocusPoint.Z + z));
+        private void OffsetFocus(double x, double z) => FocusPoint = Area.Clamp(new WorldPoint(FocusPoint.X + x, FocusPoint.Y, FocusPoint.Z + z));
         private void ApplyCamera()
         {
             if (!worldCamera) return;
@@ -211,7 +211,7 @@ namespace TrafficSim.App
                 CurrentHit = hit; PointerPoint = hit.Point; HasPointer = Area.Contains(hit.Point); return;
             }
             if (!TryPointOnPlane(screen, ActiveHeight, out var point) || !Area.Contains(point)) return;
-            if (SnapEnabled)
+            if (SnapEnabled && !SnapSuppressed)
                 point = Area.Clamp(new WorldPoint(Math.Round(point.X / snapMetres, MidpointRounding.AwayFromZero) * snapMetres, point.Y,
                     Math.Round(point.Z / snapMetres, MidpointRounding.AwayFromZero) * snapMetres));
             PointerPoint = point; HasPointer = true;
@@ -229,7 +229,7 @@ namespace TrafficSim.App
         private void DrawGrid()
         {
             GridSpacing = MapGridView.ChooseSpacing(2.0 * size / Math.Max(1, worldCamera.pixelHeight));
-            gridView?.Draw(worldCamera, Frame, Area, ActiveHeight, GridSpacing, GridVisible, HasPointer ? (WorldPoint?)PointerPoint : null, SelectionPoint);
+            gridView?.Draw(worldCamera, Frame, Area, Terrain.HeightAt(FocusPoint.X, FocusPoint.Z), GridSpacing, GridVisible, HasPointer ? (WorldPoint?)PointerPoint : null, SelectionPoint);
         }
     }
 }

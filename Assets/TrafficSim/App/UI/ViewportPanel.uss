@@ -1,6 +1,6 @@
 .viewport-root { flex-grow: 1; color: #e9f0f2; font-size: 14px; }
 .document-root, .viewport-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.panel { width: 310px; max-width: 80%; height: 275px; max-height: 82%; margin: 12px; padding: 14px; background-color: rgba(20, 30, 36, 0.96); border-radius: 8px; border-width: 1px; border-color: #40525d; }
+.panel { width: 310px; max-width: 80%; height: 345px; max-height: 82%; margin: 12px; padding: 14px; background-color: rgba(20, 30, 36, 0.96); border-radius: 8px; border-width: 1px; border-color: #40525d; }
 .panel.expanded { height: 82%; }
 .hidden { display: none; }
 .hover-tip { position: absolute; left: 12px; bottom: 60px; max-width: 470px; background-color: #101d24; color: #e4eff3; border-width: 1px; border-color: #678b9d; border-radius: 4px; padding: 10px; white-space: normal; }
@@ -26,6 +26,13 @@ Button:active { background-color: #1f809f; }
 Button.tool-selected { background-color: #176e8d; border-color: #8ce2ff; color: #ffffff; -unity-font-style: bold; }
 Button.tool-selected:hover { background-color: #2288a9; }
 .mode-name { color: #a5e8ff; margin-bottom: 6px; -unity-font-style: bold; }
+.preview-badge { padding: 5px; color: #c9d6dc; white-space: normal; }
+.cursor-hint { position: absolute; left: 0; top: 0; max-width: 300px; padding: 7px; background-color: rgba(15, 25, 30, 0.95); color: #d9e8ee; border-radius: 4px; white-space: normal; font-size: 12px; }
+.pending { color: #ffcf72; }
+.valid { color: #81ef9c; }
+.invalid { color: #ff8b80; }
+.height-hint { position: absolute; left: 0; top: 0; max-width: 200px; padding: 7px; background-color: rgba(12,24,30,0.94); color: #a7eaff; border-width: 1px; border-color: #73bdcf; border-radius: 4px; white-space: normal; font-size: 13px; }
+.height-hint.invalid { color: #ff8b80; border-color: #ff8b80; }
 Button:disabled { color: #78858b; background-color: #26353d; }
 .number { flex-direction: row; align-items: center; height: 30px; margin: 4px 0; flex-shrink: 0; }
 .number > Label { width: 135px; flex-shrink: 0; color: #d4e2e7; }

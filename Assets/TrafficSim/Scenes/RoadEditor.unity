@@ -261,7 +261,7 @@ Light:
   serializedVersion: 13
   m_Type: 1
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 1
+  m_Intensity: 1.1
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -270,7 +270,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 1
+    m_Strength: 0.9
     m_Bias: 0.05
     m_NormalBias: 0.4
     m_NearPlane: 0.2
@@ -323,7 +323,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 543530203}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.44601488, y: -0.22957529, z: 0.11950933, w: 0.85678667}
+  m_LocalRotation: {x: 0.1270838, y: 0.8643611, z: -0.40305823, w: 0.27253205}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -477,6 +477,7 @@ MonoBehaviour:
   asphaltMaterial: {fileID: 2100000, guid: 053d9fb38dee9ec46ac996e9af2d7a33, type: 2}
   markingMaterial: {fileID: 2100000, guid: e80810b5483b966488062ace1827df8b, type: 2}
   handleMaterial: {fileID: 2100000, guid: 6e55378fc50ed9a429f8ffe8737cfb42, type: 2}
+  structureMaterial: {fileID: 2100000, guid: 141f81ed1b120d446a3023eb68710ff4, type: 2}
 --- !u!1 &1671813205
 GameObject:
   m_ObjectHideFlags: 0

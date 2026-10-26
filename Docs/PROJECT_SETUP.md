@@ -16,7 +16,7 @@ Stan konfiguracji: 2026-10-26, zakończona. Ten dokument opisuje przygotowanie �
 - Windows desktop; okno 1920 × 1080 z możliwością zmiany rozmiaru.
 - Nazwa aplikacji i namespace: TrafficSim; wersja produktu 0.1.0.
 - Linear Color Space, praca w tle, API Compatibility .NET Standard.
-- Jeden poziom jakości `Desktop`. URP: render scale 1, MSAA 4×, HDR wyłączone, bez dodatkowych kopii depth/opaque texture, zasięg cieni 150 m, VSync 1.
+- Jeden poziom jakości `Desktop`. URP: render scale 1, MSAA 4×, HDR wyłączone, bez dodatkowych kopii depth/opaque texture, VSync 1. Po poprawce czytelności wysokości E4: cienie światła głównego do 800 m, atlas 4096 i dwie kaskady; wcześniej 150 m nie obejmowało gruntu w pomocniczym widoku kamery.
 - Są to ustawienia początkowe. Docelową liczbę pojazdów i budżet renderowania należy ustalić benchmarkami, nie tym profilem.
 - Warstwy użytkownika: Ground, Roads, RoadPreview, EditorHandles, Vehicles. Ich nazwy nie zastępują przyszłego modelu danych pasów.
 

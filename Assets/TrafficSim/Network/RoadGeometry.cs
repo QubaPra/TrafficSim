@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using TrafficSim.Core;
 using TrafficSim.Geometry;
 
@@ -27,18 +28,20 @@ namespace TrafficSim.Network
             Bounds = new Bounds3(new WorldPoint(vertices.Min(v => v.Position.X), vertices.Min(v => v.Position.Y), vertices.Min(v => v.Position.Z)),
                 new WorldPoint(vertices.Max(v => v.Position.X), vertices.Max(v => v.Position.Y), vertices.Max(v => v.Position.Z)));
         }
-        public static RoadGeometry Build(Road road, GeometryToleranceProfile tolerance = null)
+        public static RoadGeometry Build(Road road, GeometryToleranceProfile tolerance = null, CancellationToken cancellation = default)
         {
+            cancellation.ThrowIfCancellationRequested();
             if (road.Lanes.Any(l => !l.WidthMetres.Value.HasValue)) throw new ArgumentException("Określ szerokości wszystkich pasów przed generowaniem nawierzchni.");
             double width = road.Lanes.Sum(l => l.WidthMetres.Value.Value);
             if (width < 0.5 || width > 200) throw new ArgumentException("Obsługiwany przekrój ma szerokość od 0,5 do 200 m.");
-            var axis = AlignmentTable.Build(road.Alignment, road.Elevation, tolerance);
+            var axis = AlignmentTable.Build(road.Alignment, road.Elevation, tolerance, cancellation);
             for (int i = 1; i < road.Alignment.Segments.Count; i++)
                 if (Vector3d.Dot(CurveMath.Derivative(road.Alignment.Segments[i - 1], 1).Normalized, CurveMath.Derivative(road.Alignment.Segments[i], 0).Normalized) < Math.Cos(Math.PI / 180))
                     throw new ArgumentException("Odcinki osi wymagają zgodnych kierunków stycznych. Wygładź węzeł.");
             var left = new List<WorldPoint>(); var right = new List<WorldPoint>(); var rights = new List<Vector3d>(); var normals = new List<Vector3d>();
             foreach (var sample in axis.Samples)
             {
+                cancellation.ThrowIfCancellationRequested();
                 var tangent = sample.Tangent;
                 var lateral = new Vector3d(tangent.Z, 0, -tangent.X).Normalized;
                 var normal = Vector3d.Cross(tangent, lateral).Normalized;
@@ -51,7 +54,7 @@ namespace TrafficSim.Network
                 if (curvature * width * 0.5 >= 0.85) throw new ArgumentException("Łuk jest zbyt ciasny dla tej szerokości drogi.");
             }
             var outline = left.Concat(right.AsEnumerable().Reverse()).Concat(new[] { left[0] }).ToArray();
-            if (PolylineIntersections.HasSelfIntersection(axis.Samples.Select(s => s.Point).ToArray(), false) || PolylineIntersections.HasSelfIntersection(outline, true))
+            if (PolylineIntersections.HasSelfIntersection(axis.Samples.Select(s => s.Point).ToArray(), false, cancellation: cancellation) || PolylineIntersections.HasSelfIntersection(outline, true, cancellation: cancellation))
                 throw new ArgumentException("Nawierzchnia przecina samą siebie. Zmień przebieg osi.");
             var vertices = new List<RoadVertex>(); var surface = new List<int>(); var markings = new List<int>();
             AddRibbon(-width * 0.5, width * 0.5, false, false, surface);
@@ -70,6 +73,7 @@ namespace TrafficSim.Network
                 int start = vertices.Count;
                 for (int i = 0; i < axis.Samples.Count; i++)
                 {
+                    cancellation.ThrowIfCancellationRequested();
                     var p = axis.Samples[i].Point;
                     bool marking = ReferenceEquals(triangles, markings);
                     if (marking) p = (normals[i] * 0.015).AddTo(p);

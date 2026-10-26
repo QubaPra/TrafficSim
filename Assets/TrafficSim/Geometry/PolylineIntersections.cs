@@ -1,16 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using TrafficSim.Core;
 
 namespace TrafficSim.Geometry
 {
     public static class PolylineIntersections
     {
-        public static bool HasSelfIntersection(IReadOnlyList<WorldPoint> points, bool closed, double heightTolerance = 0.1)
+        public static bool HasSelfIntersection(IReadOnlyList<WorldPoint> points, bool closed, double heightTolerance = 0.1, CancellationToken cancellation = default)
         {
             var index = new SpatialIndex<int>(32); var candidates = new HashSet<int>();
             for (int i = 1; i < points.Count; i++)
             {
+                cancellation.ThrowIfCancellationRequested();
                 var a = points[i - 1]; var b = points[i];
                 var bounds = new Bounds3(new WorldPoint(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y) - heightTolerance, Math.Min(a.Z, b.Z)),
                     new WorldPoint(Math.Max(a.X, b.X), Math.Max(a.Y, b.Y) + heightTolerance, Math.Max(a.Z, b.Z)));
