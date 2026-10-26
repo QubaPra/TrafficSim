@@ -44,8 +44,17 @@ namespace TrafficSim.App
         public double ActiveHeight { get; private set; }
         public double GridSpacing { get; private set; }
         public double SnapSpacing => snapMetres;
+        public double PickHeightTolerance => heightTolerance;
         public float ZoomSize => size;
         public Camera Camera => worldCamera;
+        public Transform WorldRoot => worldRoot;
+        public InputActionMap Input => navigation;
+        public bool PointerPressed => select != null && select.WasPressedThisFrame() && HasPointer;
+        public bool PointerHeld => select != null && select.IsPressed();
+        public bool PointerReleased => select != null && select.WasReleasedThisFrame();
+        public Vector2 ScreenPointer => pointer.ReadValue<Vector2>();
+        public PickHit? HoveredHit => CurrentHit;
+        public bool IsSceneDragActive { get; set; }
         public ViewportPanel Panel { get; set; }
         public MapArea Area => application.Document.Area;
 
@@ -101,7 +110,7 @@ namespace TrafficSim.App
                 Vector2 move = Vector2.ClampMagnitude(pan.ReadValue<Vector2>(), 1);
                 float angle = yaw * Mathf.Deg2Rad;
                 double speed = size * Time.unscaledDeltaTime * (boost.IsPressed() ? 4 : 1);
-                OffsetFocus((Math.Cos(angle) * move.x + Math.Sin(angle) * move.y) * speed, (-Math.Sin(angle) * move.x + Math.Cos(angle) * move.y) * speed);
+                if (!IsSceneDragActive) OffsetFocus((Math.Cos(angle) * move.x + Math.Sin(angle) * move.y) * speed, (-Math.Sin(angle) * move.x + Math.Cos(angle) * move.y) * speed);
             }
             ApplyCamera();
             if (drag.WasPressedThisFrame()) { dragging = inWindow && !overUi; previousPointer = position; }
@@ -143,6 +152,8 @@ namespace TrafficSim.App
             FocusPoint = Area.Clamp(new WorldPoint(point.X, ActiveHeight, point.Z));
             ApplyCamera();
         }
+        public void SelectRoad(TrafficSim.Core.EntityId id, WorldPoint point)
+        { SelectionPoint = point; SelectionHit = new PickHit(id, null, PickKind.Road, point, id); }
         public void ResetView()
         {
             yaw = 0; size = 100; IsOblique = false; SetActiveHeight(0); Focus(Area.Centre);
@@ -161,7 +172,7 @@ namespace TrafficSim.App
         {
             if (!worldCamera) return;
             Frame.RebaseNear(FocusPoint);
-            Quaternion rotation = Quaternion.Euler(IsOblique ? 55 : 90, yaw, 0);
+            Quaternion rotation = Quaternion.Euler(IsOblique ? 40 : 90, yaw, 0);
             float distance = Mathf.Max(300, size * 2.5f);
             worldCamera.orthographic = true;
             worldCamera.orthographicSize = size;

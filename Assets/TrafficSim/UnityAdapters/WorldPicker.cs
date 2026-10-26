@@ -14,8 +14,9 @@ namespace TrafficSim.UnityAdapters
         public EntityId? LaneId { get; }
         public PickKind Kind { get; }
         public WorldPoint Point { get; }
-        public PickHit(EntityId ownerId, EntityId? laneId, PickKind kind, WorldPoint point)
-        { OwnerId = ownerId; LaneId = laneId; Kind = kind; Point = point; }
+        public EntityId TargetId { get; }
+        public PickHit(EntityId ownerId, EntityId? laneId, PickKind kind, WorldPoint point, EntityId targetId = default)
+        { OwnerId = ownerId; LaneId = laneId; Kind = kind; Point = point; TargetId = targetId; }
     }
 
     /// <summary>Views register precise ray tests for their actual geometry. Bounds alone never select a road.</summary>
@@ -55,7 +56,7 @@ namespace TrafficSim.UnityAdapters
                 if (distance < 0) continue;
                 if (found && (target.Kind < hit.Kind || (target.Kind == hit.Kind && (distance > nearest || (distance == nearest && id.CompareTo(bestId) >= 0))))) continue;
                 found = true; nearest = distance; bestId = id;
-                hit = new PickHit(target.Owner, target.Lane, target.Kind, point.Value);
+                hit = new PickHit(target.Owner, target.Lane, target.Kind, point.Value, id);
             }
             return found;
         }

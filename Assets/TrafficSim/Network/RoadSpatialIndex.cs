@@ -22,8 +22,8 @@ namespace TrafficSim.Network
                 var points = road.Alignment.Segments.SelectMany(s => new[] { s.Start, s.Control1, s.Control2, s.End }).ToArray();
                 // Widths may still be unknown in a draft. This is a broad-phase fallback, not inferred authoring data.
                 double margin = road.Lanes.Sum(l => l.WidthMetres.Value ?? 3.5);
-                Index.Upsert(road.Id, new Bounds3(new WorldPoint(points.Min(p => p.X) - margin, points.Min(p => p.Y), points.Min(p => p.Z) - margin),
-                    new WorldPoint(points.Max(p => p.X) + margin, points.Max(p => p.Y), points.Max(p => p.Z) + margin)));
+                Index.Upsert(road.Id, new Bounds3(new WorldPoint(points.Min(p => p.X) - margin, points.Min(p => p.Y) + road.Elevation.Keys.Min(k => k.Height), points.Min(p => p.Z) - margin),
+                    new WorldPoint(points.Max(p => p.X) + margin, points.Max(p => p.Y) + road.Elevation.Keys.Max(k => k.Height), points.Max(p => p.Z) + margin)));
                 roads[road.Id] = road;
             }
             document = current;

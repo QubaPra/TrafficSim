@@ -7,7 +7,7 @@ namespace TrafficSim.Geometry
 {
     public enum SegmentKind { Line, CubicBezier }
 
-    /// <summary>Authoring geometry only. Sampling and length evaluation are introduced in E3.</summary>
+    /// <summary>Immutable authoring data; evaluation and tolerances live in the geometry services.</summary>
     public sealed class AlignmentSegment
     {
         public SegmentKind Kind { get; }

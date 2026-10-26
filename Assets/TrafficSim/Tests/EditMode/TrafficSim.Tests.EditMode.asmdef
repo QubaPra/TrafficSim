@@ -8,7 +8,8 @@
     "TrafficSim.Commands",
     "TrafficSim.Persistence",
     "TrafficSim.App",
-    "TrafficSim.UnityAdapters"
+    "TrafficSim.UnityAdapters",
+    "TrafficSim.Rendering"
   ],
   "includePlatforms": [
     "Editor"

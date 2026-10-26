@@ -1,0 +1,5 @@
+{
+  "name": "TrafficSim.Rendering",
+  "rootNamespace": "TrafficSim.Rendering",
+  "references": ["TrafficSim.Core", "TrafficSim.Geometry", "TrafficSim.Network", "TrafficSim.UnityAdapters"]
+}

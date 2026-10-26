@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrafficSim.Core;
+using TrafficSim.Geometry;
+using TrafficSim.Network;
+using TrafficSim.UnityAdapters;
+using UnityEngine;
+using EntityId = TrafficSim.Core.EntityId;
+
+namespace TrafficSim.Rendering
+{
+    public sealed class RoadHandle
+    {
+        public EntityId TargetId { get; } = EntityId.New();
+        public EntityId RoadId { get; }
+        public int Segment { get; }
+        public ControlKind Kind { get; }
+        public WorldPoint AxisPoint { get; }
+        public WorldPoint DisplayPoint { get; }
+        internal GameObject View;
+        internal double Radius;
+        public RoadHandle(EntityId roadId, int segment, ControlKind kind, WorldPoint axisPoint, WorldPoint displayPoint)
+        { RoadId = roadId; Segment = segment; Kind = kind; AxisPoint = axisPoint; DisplayPoint = displayPoint; }
+    }
+
+    /// <summary>Disposable projection of authoring data. No rendering object owns road state.</summary>
+    public sealed class RoadRenderWorld : IDisposable
+    {
+        private readonly Transform root;
+        private readonly WorldFrame frame;
+        private readonly WorldPicker picker;
+        private readonly Camera camera;
+        private readonly Material asphalt, marking, handleMaterial;
+        private readonly Dictionary<EntityId, RoadView> views = new Dictionary<EntityId, RoadView>();
+        private readonly List<RoadHandle> handles = new List<RoadHandle>();
+        private readonly Mesh handleMesh;
+        private readonly LineRenderer controlLine, previewLine;
+        private readonly List<RoadView> previews = new List<RoadView>();
+        private EntityId? selected;
+        private Road selectedRoad;
+        private MapDocument displayedDocument;
+        private bool disposed;
+        public string Diagnostic { get; private set; }
+        public RoadRenderWorld(Transform root, WorldFrame frame, WorldPicker picker, Camera camera, Material asphalt, Material marking, Material handleMaterial)
+        {
+            this.root = root; this.frame = frame; this.picker = picker; this.camera = camera; this.asphalt = asphalt; this.marking = marking; this.handleMaterial = handleMaterial;
+            handleMesh = Disc(); controlLine = Line("Control polygon"); previewLine = Line("Road preview"); frame.OriginChanged += Rebase;
+        }
+        private LineRenderer Line(string name)
+        {
+            var go = new GameObject(name); go.transform.SetParent(root, false);
+            var line = go.AddComponent<LineRenderer>(); line.sharedMaterial = handleMaterial; line.useWorldSpace = true;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; line.receiveShadows = false; line.positionCount = 0; return line;
+        }
+        public void Synchronize(MapDocument document, EntityId? selection)
+        {
+            if (!ReferenceEquals(displayedDocument, document))
+            {
+            foreach (var id in views.Keys.Where(id => !document.Entities.TryGetValue(id, out var e) || !(e is Road)).ToArray()) { views[id].Dispose(); views.Remove(id); }
+            Diagnostic = null;
+            foreach (var road in document.Entities.Values.OfType<Road>())
+            {
+                if (views.TryGetValue(road.Id, out var existing) && ReferenceEquals(existing.Road, road)) continue;
+                if (existing != null) { existing.Dispose(); views.Remove(road.Id); }
+                try { views.Add(road.Id, new RoadView(road, RoadGeometry.Build(road), root, frame, picker, asphalt, marking, true)); }
+                catch (ArgumentException e) { Diagnostic = road.Name + ": " + e.Message; }
+            }
+            displayedDocument = document;
+            }
+            Road selectedData = selection.HasValue && document.Entities.TryGetValue(selection.Value, out var value) ? value as Road : null;
+            if (selected != selection || !ReferenceEquals(selectedRoad, selectedData))
+            {
+                selected = selection; selectedRoad = selectedData; RebuildHandles();
+                foreach (var pair in views) pair.Value.Tint(pair.Key == selection ? new Color(1, 1.3f, 1.5f) : Color.white);
+            }
+        }
+        public RoadHandle FindHandle(EntityId id) => handles.FirstOrDefault(h => h.TargetId == id);
+        public RoadGeometry GeometryFor(EntityId id) => views.TryGetValue(id, out var view) ? view.Geometry : null;
+        public void Update()
+        {
+            float radius = 7 * (2 * camera.orthographicSize / Math.Max(1, camera.pixelHeight));
+            foreach (var handle in handles)
+            {
+                handle.View.SetActive(previews.Count == 0);
+                handle.View.transform.SetPositionAndRotation(frame.ToLocal(handle.DisplayPoint), camera.transform.rotation);
+                handle.View.transform.localScale = Vector3.one * radius;
+                if (Math.Abs(handle.Radius - radius) < 1e-6) continue;
+                handle.Radius = radius;
+                picker.Register(handle.TargetId, handle.RoadId, null, PickKind.Handle, Bounds3.Around(handle.DisplayPoint, radius), ray =>
+                {
+                    var plane = new Plane(camera.transform.forward, frame.ToLocal(handle.DisplayPoint));
+                    if (!plane.Raycast(ray, out var distance)) return null;
+                    return (ray.GetPoint(distance) - frame.ToLocal(handle.DisplayPoint)).sqrMagnitude <= handle.Radius * handle.Radius ? handle.DisplayPoint : (WorldPoint?)null;
+                });
+            }
+            controlLine.enabled = previews.Count == 0;
+            controlLine.widthMultiplier = radius * 0.12f; previewLine.widthMultiplier = radius * 0.18f;
+        }
+        private void RebuildHandles()
+        {
+            foreach (var handle in handles) { picker.Remove(handle.TargetId); Release(handle.View); }
+            handles.Clear(); controlLine.positionCount = 0;
+            if (selectedRoad == null || !views.TryGetValue(selectedRoad.Id, out var view)) return;
+            var polygon = new List<Vector3>();
+            for (int i = 0; i < selectedRoad.Alignment.Segments.Count; i++)
+            {
+                var segment = selectedRoad.Alignment.Segments[i];
+                if (i == 0) Add(i, ControlKind.Start, segment.Start, 0);
+                if (segment.Kind == SegmentKind.CubicBezier)
+                { Add(i, ControlKind.Control1, segment.Control1, 1.0 / 3); Add(i, ControlKind.Control2, segment.Control2, 2.0 / 3); }
+                Add(i, ControlKind.End, segment.End, 1);
+            }
+            controlLine.positionCount = polygon.Count; controlLine.SetPositions(polygon.ToArray());
+            void Add(int segment, ControlKind kind, WorldPoint point, double t)
+            {
+                double height = point.Y + selectedRoad.Elevation.HeightAt(view.Geometry.Axis.StationAtParameter(segment + t)) + 0.18;
+                var display = new WorldPoint(point.X, height, point.Z);
+                var handle = new RoadHandle(selectedRoad.Id, segment, kind, point, display);
+                handle.View = new GameObject(kind.ToString()); handle.View.transform.SetParent(root, false);
+                handle.View.AddComponent<MeshFilter>().sharedMesh = handleMesh;
+                var renderer = handle.View.AddComponent<MeshRenderer>(); renderer.sharedMaterial = handleMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                handles.Add(handle); polygon.Add(frame.ToLocal(display));
+            }
+        }
+        public void ShowPreview(Road road, RoadGeometry geometry)
+            => ShowPreviews(new[] { (road, geometry) });
+        public void ShowPreviews(IEnumerable<(Road road, RoadGeometry geometry)> candidates)
+        {
+            ClearPreview();
+            foreach (var item in candidates)
+            {
+                var preview = new RoadView(item.road, item.geometry, root, frame, picker, asphalt, marking, false);
+                previews.Add(preview); preview.Tint(new Color(0.7f, 1.8f, 0.8f));
+                if (views.TryGetValue(item.road.Id, out var original)) original.Visible(false);
+            }
+        }
+        public void ShowInvalid(IEnumerable<WorldPoint> points)
+        {
+            ClearPreview(); var local = points.Select(frame.ToLocal).ToArray(); previewLine.positionCount = local.Length; previewLine.SetPositions(local);
+            var block = new MaterialPropertyBlock(); block.SetColor("_BaseColor", new Color(1, 0.2f, 0.15f)); previewLine.SetPropertyBlock(block);
+        }
+        public void ClearPreview()
+        {
+            foreach (var preview in previews) preview.Dispose(); previews.Clear();
+            if (previewLine) previewLine.positionCount = 0;
+            foreach (var view in views.Values) view.Visible(true);
+        }
+        private void Rebase()
+        {
+            foreach (var view in views.Values) view.Rebase(); foreach (var preview in previews) preview.Rebase();
+            // Preserve target IDs while repositioning existing control views.
+            controlLine.positionCount = handles.Count;
+            for (int i = 0; i < handles.Count; i++) controlLine.SetPosition(i, frame.ToLocal(handles[i].DisplayPoint));
+        }
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            frame.OriginChanged -= Rebase; ClearPreview();
+            foreach (var view in views.Values) view.Dispose();
+            foreach (var handle in handles) { picker.Remove(handle.TargetId); Release(handle.View); }
+            Release(handleMesh);
+            if (controlLine) Release(controlLine.gameObject);
+            if (previewLine) Release(previewLine.gameObject);
+        }
+        private static void Release(UnityEngine.Object owned)
+        {
+            if (!owned) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(owned);
+            else UnityEngine.Object.DestroyImmediate(owned);
+        }
+        private static Mesh Disc()
+        {
+            var points = new Vector3[17]; var triangles = new int[48];
+            for (int i = 0; i < 16; i++)
+            {
+                double angle = i * Math.PI / 8; points[i + 1] = new Vector3((float)Math.Cos(angle), (float)Math.Sin(angle), 0);
+                triangles[i * 3] = 0; triangles[i * 3 + 1] = (i + 1) % 16 + 1; triangles[i * 3 + 2] = i + 1;
+            }
+            var mesh = new Mesh { name = "Road control disc", vertices = points, triangles = triangles }; mesh.RecalculateNormals(); return mesh;
+        }
+        private sealed class RoadView : IDisposable
+        {
+            public readonly Road Road;
+            public readonly RoadGeometry Geometry;
+            private readonly GameObject root;
+            private readonly Mesh mesh;
+            private readonly MeshRenderer renderer;
+            private readonly WorldFrame frame;
+            private readonly WorldPicker picker;
+            private readonly bool registered;
+            private readonly WorldPoint anchor;
+            private readonly Vector3[] vertices;
+            private readonly int[] triangles;
+            public RoadView(Road road, RoadGeometry geometry, Transform parent, WorldFrame frame, WorldPicker picker, Material asphalt, Material marking, bool registered)
+            {
+                Road = road; Geometry = geometry; this.frame = frame; this.picker = picker; this.registered = registered; anchor = geometry.Axis.Samples[0].Point;
+                root = new GameObject(registered ? road.Name : "Road preview"); root.transform.SetParent(parent, false);
+                vertices = geometry.Vertices.Select(v => new Vector3((float)(v.Position.X - anchor.X + v.Normal.X * 0.04), (float)(v.Position.Y - anchor.Y + v.Normal.Y * 0.04), (float)(v.Position.Z - anchor.Z + v.Normal.Z * 0.04))).ToArray();
+                mesh = new Mesh { name = "Road surface", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                mesh.vertices = vertices; mesh.normals = geometry.Vertices.Select(v => new Vector3((float)v.Normal.X, (float)v.Normal.Y, (float)v.Normal.Z)).ToArray();
+                mesh.uv = geometry.Vertices.Select(v => new Vector2((float)v.U, (float)v.V)).ToArray();
+                mesh.colors = geometry.Vertices.Select(v => v.Yellow ? new Color(1, 0.8f, 0.3f) : Color.white).ToArray();
+                triangles = geometry.SurfaceTriangles.ToArray(); mesh.subMeshCount = 2; mesh.SetTriangles(triangles, 0); mesh.SetTriangles(geometry.MarkingTriangles.ToArray(), 1); mesh.RecalculateBounds();
+                root.AddComponent<MeshFilter>().sharedMesh = mesh; renderer = root.AddComponent<MeshRenderer>(); renderer.sharedMaterials = new[] { asphalt, marking };
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; Rebase();
+                if (registered) picker.Register(road.Id, road.Id, null, PickKind.Road, geometry.Bounds, Raycast);
+            }
+            public void Rebase() { if (root) root.transform.position = frame.ToLocal(anchor); }
+            public void Visible(bool value) { if (renderer) renderer.enabled = value; }
+            public void Tint(Color tint) { if (!renderer) return; var block = new MaterialPropertyBlock(); block.SetColor("_Tint", tint); renderer.SetPropertyBlock(block); }
+            private WorldPoint? Raycast(Ray ray)
+            {
+                Vector3 origin = ray.origin - root.transform.position; float nearest = float.PositiveInfinity;
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    Vector3 a = vertices[triangles[i]], edge1 = vertices[triangles[i + 1]] - a, edge2 = vertices[triangles[i + 2]] - a;
+                    Vector3 cross = Vector3.Cross(ray.direction, edge2); float determinant = Vector3.Dot(edge1, cross);
+                    if (Mathf.Abs(determinant) < 1e-8f) continue;
+                    float inverse = 1 / determinant; Vector3 delta = origin - a; float u = Vector3.Dot(delta, cross) * inverse;
+                    if (u < 0 || u > 1) continue;
+                    Vector3 q = Vector3.Cross(delta, edge1); float v = Vector3.Dot(ray.direction, q) * inverse;
+                    if (v < 0 || u + v > 1) continue;
+                    float distance = Vector3.Dot(edge2, q) * inverse;
+                    if (distance >= 0) nearest = Math.Min(nearest, distance);
+                }
+                return float.IsPositiveInfinity(nearest) ? (WorldPoint?)null : frame.ToDocument(ray.GetPoint(nearest));
+            }
+            public void Dispose() { if (registered) picker.Remove(Road.Id); Release(root); Release(mesh); }
+        }
+    }
+}

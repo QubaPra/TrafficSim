@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 2;
+        public const int CurrentSchemaVersion = 3;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -83,6 +83,7 @@ namespace TrafficSim.Persistence
             Roads = map.Entities.Values.OfType<Road>().OrderBy(r => r.Id).Select(r => new RoadDto
             {
                 Id = r.Id.ToString(), Name = r.Name,
+                Elevation = r.Elevation.Keys.Select(k => new ElevationDto { Station = k.Station, Height = k.Height }).ToArray(),
                 Segments = r.Alignment.Segments.Select(s => new SegmentDto
                 {
                     Kind = s.Kind.ToString(), Start = ToDto(s.Start), Control1 = ToDto(s.Control1), Control2 = ToDto(s.Control2), End = ToDto(s.End)
@@ -136,7 +137,8 @@ namespace TrafficSim.Persistence
                 });
                 var lanes = Required(r.Lanes).Select(l =>
                 { Required(l); return new Lane(EntityId.Parse(l.Id), ParseEnum<LaneDirection>(l.Direction), FromDto(l.WidthMetres)); });
-                entities.Add(new Road(EntityId.Parse(r.Id), r.Name, new ReferenceAlignment(segments), lanes));
+                entities.Add(new Road(EntityId.Parse(r.Id), r.Name, new ReferenceAlignment(segments), lanes,
+                    new ElevationProfile(Required(r.Elevation).Select(k => { Required(k); return new ElevationKey(k.Station, k.Height); }))));
             }
             foreach (var c in Required(dto.Connections))
             { Required(c); entities.Add(new LaneConnection(EntityId.Parse(c.Id), FromDto(c.From), FromDto(c.To))); }
@@ -165,6 +167,17 @@ namespace TrafficSim.Persistence
                 var area = MapArea.Default;
                 dto.Area = new AreaDto { MinX = area.MinX, MinZ = area.MinZ, MaxX = area.MaxX, MaxZ = area.MaxZ };
                 dto.SchemaVersion = 2;
+            }
+            if (dto.SchemaVersion == 2)
+            {
+                if (dto.Roads == null) throw new InvalidDataException("Missing roads.");
+                foreach (var road in dto.Roads)
+                {
+                    if (road == null || road.Elevation != null) throw new InvalidDataException("V2 cannot declare V3 elevation metadata.");
+                    // Preserve legacy XYZ exactly. New profiles are additive; newly drawn axes use Y=0.
+                    road.Elevation = new[] { new ElevationDto { Station = 0, Height = 0 } };
+                }
+                dto.SchemaVersion = 3;
             }
             switch (dto.SchemaVersion)
             {

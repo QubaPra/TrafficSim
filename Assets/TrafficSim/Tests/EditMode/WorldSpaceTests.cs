@@ -47,7 +47,7 @@ namespace TrafficSim.Tests
             var change = history.ResizeMap(new MapArea(-5000, 100, 12000, 800), old.Revision);
             Assert.That(change.AreaChanged, Is.True);
             string json = MapJson.Serialize(history.Document);
-            Assert.That(json, Does.Contain("\"schemaVersion\":2"));
+            Assert.That(json, Does.Contain("\"schemaVersion\":" + MapJson.CurrentSchemaVersion));
             var loaded = MapJson.Deserialize(json);
             Assert.That(loaded.Area.Width, Is.EqualTo(17000));
             Assert.That(loaded.Area.MinZ, Is.EqualTo(100));

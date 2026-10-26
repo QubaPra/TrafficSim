@@ -1,8 +1,10 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-26. Status: E1 i E2 zaakceptowane; następny etap E3.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-26. Status: E1–E3 zaakceptowane; następny etap E4 — narzędzie budowy i przyciąganie.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
+
+Uzgodniona polityka weryfikacji: podczas implementacji sprawdzać działanie w Unity Editor, kompilację skryptów i celowane testy. Samodzielny build Windows wykonywać wyłącznie na wyraźną prośbę użytkownika; historyczne punkty planu o buildach nie są automatycznym upoważnieniem do ich ponawiania.
 
 Konfiguracja Unity, URP, Codex/MCP, Git, LFS i Smart Merge jest zamknięta i usunięta z aktywnego TODO. Stan wyjściowy opisują [PROJECT_SETUP.md](PROJECT_SETUP.md) i [UNITY_INTEGRATION.md](UNITY_INTEGRATION.md). Nie odtwarzać projektu, sceny startowej ani konfiguracji przy rozpoczynaniu następnego zadania.
 
@@ -10,7 +12,7 @@ Aktywna lista etapów:
 
 - [x] E1 — rdzeń danych, jednostki, zapis i historia (zaakceptowany).
 - [x] E2 — współrzędne, interaktywna kamera, mapa i wskazywanie (zaakceptowany).
-- [ ] E3 — geometria osi i pierwsza droga.
+- [x] E3 — geometria osi i pierwsza droga (zaakceptowany po poprawkach).
 - [ ] E4 — narzędzie budowy, przyciąganie i podgląd poprawności.
 - [ ] E5 — przekroje, pasy i ich edycja.
 - [ ] E6 — topologia i kompilacja sieci.
@@ -265,6 +267,12 @@ Odbiór: przejście do odległego fragmentu mapy i przesunięcie początku nie z
 
 ### E3 — geometria osi i pierwsza droga
 
+Implementacja i ręczny odbiór: [ROAD_GEOMETRY.md](ROAD_GEOMETRY.md). Etap obejmuje własną geometrię, profil wysokości, nawierzchnię, oznakowanie, podstawowe tworzenie drogi i edycję uchwytów. Pełna biblioteka i zaawansowany proces budowania pozostają w E4/E5. Użytkownik zaakceptował E3 po poprawkach.
+
+Weryfikacja: 41/41 testów EditMode, rendering prostej/S-łuku/najazdu i dokładny test trafienia w Play Mode; build Windows x64 zakończony sukcesem oraz sprawdzony start aplikacji. 7 ostrzeżeń dostarczonych testów strippera Core RP opisano w dokumencie etapu. Ręczny odbiór dotyczy zwłaszcza klikania i przeciągania; automatyczna symulacja myszy Pipeline nie dała wiarygodnego wyniku, więc nie jest traktowana jako zaliczony test interakcji.
+
+Poprawki z odbioru użytkownika: stałe wskazanie trybu i togglowanie B/N; interpolowany ciąg klikanych punktów z zakończeniem na istniejącej geometrii; opóźnione zatwierdzanie liczb, jawna edycja parametrów zaznaczonego odcinka i czytelne jednostki; Shift do wspólnego przesuwania kotwic na tej samej wysokości; mocniejszy widok skośny oraz naprawa zwalniania widoku po Play Mode. Łącznie 47 zaliczonych przypadków testowych i celowana kontrola panelu/kontrolera w edytorze. Bez kolejnego buildu. Poprawki zaakceptowane przez użytkownika.
+
 Zadania:
 
 - Proste i sześcienne Béziery, uchwyty, edycja stycznych, wstawianie i usuwanie punktów.
@@ -275,7 +283,7 @@ Zadania:
 - Rama drogi stabilna na łukach i podjazdach; kontrola odwróconych normalnych i skoków orientacji.
 - Rozpoznawanie samoprzecięć i zbyt ciasnych łuków; offset pasa nie jest zwykłym przesunięciem pojedynczych wierzchołków.
 - Ciągłość materiału i oznakowania zależna od odległości, a nie liczby próbek.
-- Jeśli implementacja korzysta z Unity Splines, dodać i sprawdzić pakiet na tym etapie. Pierwszy działający przekrój aplikacji sprawdzić także w buildzie Windows; wyjście builda i raport umieścić w `.agent-work/`.
+- Jeśli implementacja korzysta z Unity Splines, dodać i sprawdzić pakiet na tym etapie. Bieżące sprawdzenie prowadzić w edytorze. Build Windows i jego raport umieszczać w `.agent-work/` dopiero po wyraźnym żądaniu użytkownika.
 
 Odbiór: prosta, S-łuk, ciasny łuk, droga długa i profil wzniesienia renderują się poprawnie. Długość zbliża się do rozwiązania referencyjnego wraz z zaostrzaniem tolerancji. Niepoprawna krzywa daje diagnostykę, bez NaN i zawieszeń.
 

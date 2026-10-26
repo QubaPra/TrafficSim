@@ -9,13 +9,14 @@ Desktop road-network editor, prepared for a future large-scale traffic simulator
 3. Open `Assets/TrafficSim/Scenes/RoadEditor.unity`.
 4. For scene/prefab merging on another computer, run `unity vcs merge-setup .` with Unity CLI installed.
 
-E1 implements the independent map document, versioned JSON persistence and transactional undo/redo. E2 adds camera navigation, a runtime panel, adaptive grid, point selection, floating origin and editable map bounds. Start Play mode in RoadEditor and click the Game view. Road-building tools and vehicles are not implemented yet; the next stage is road geometry.
+E1 provides the independent map document, versioned persistence and transactional undo/redo. E2 adds navigation, grid, picking, floating origin and map bounds. E3 adds road geometry, surfaces, elevation profiles and control-point editing. In RoadEditor Play mode, B toggles straight roads and N toggles a spline through successive clicks; clicking an existing point or road finishes the stroke. Shift-drag moves coincident geometric anchors together. Lane routing, intersections and vehicles are not implemented yet. Standalone builds require an explicit user request.
 
 ## Documentation
 
 - [Implementation plan](Docs/PLAN_IMPLEMENTACJI.md)
 - [E1 data, editing and persistence contracts](Docs/CORE_DATA.md)
 - [E2 controls and manual verification](Docs/WORLD_VIEW.md)
+- [E3 road creation, geometry and manual verification](Docs/ROAD_GEOMETRY.md)
 - [Project settings and development workflow](Docs/PROJECT_SETUP.md)
 - [Unity / Codex integration and compatibility fixes](Docs/UNITY_INTEGRATION.md)
 - [Instructions for coding agents](AGENTS.md)

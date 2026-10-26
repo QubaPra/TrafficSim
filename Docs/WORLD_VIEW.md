@@ -1,6 +1,6 @@
 # E2 — mapa, kamera i wskazywanie
 
-Otwórz `Assets/TrafficSim/Scenes/RoadEditor.unity`, uruchom Play Mode i kliknij wolny obszar zakładki Game. W małym oknie panel boczny jest przewijany kółkiem. Etap daje działającą nawigację po pustej mapie; drogi nie są jeszcze renderowane ani budowane.
+Otwórz `Assets/TrafficSim/Scenes/RoadEditor.unity`, uruchom Play Mode i kliknij wolny obszar zakładki Game. W małym oknie rozwinięty panel jest przewijany kółkiem. Ten dokument opisuje nawigację E2. Od E3 podstawowe budowanie dróg i aktualny panel opisano w [ROAD_GEOMETRY.md](ROAD_GEOMETRY.md).
 
 Panel E2 to wstępny interfejs funkcji produktu, nie docelowy projekt UI. Użytkownik zaakceptował działanie, ale wymaga w E12 uproszczenia: ikony, zakładki, kontekstowe właściwości i opisy po najechaniu zamiast stałej ściany tekstu. Kolejne etapy nie powinny dokładać kolejnych długich instrukcji do tego panelu.
 

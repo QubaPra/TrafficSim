@@ -71,6 +71,13 @@ namespace TrafficSim.Persistence
         [DataMember(Name = "name", IsRequired = true)] public string Name;
         [DataMember(Name = "segments", IsRequired = true)] public SegmentDto[] Segments;
         [DataMember(Name = "lanes", IsRequired = true)] public LaneDto[] Lanes;
+        [DataMember(Name = "elevation")] public ElevationDto[] Elevation;
+    }
+    [DataContract]
+    internal sealed class ElevationDto
+    {
+        [DataMember(Name = "station", IsRequired = true)] public double Station;
+        [DataMember(Name = "height", IsRequired = true)] public double Height;
     }
     [DataContract]
     internal sealed class EndpointDto

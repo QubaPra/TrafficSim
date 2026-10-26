@@ -40,10 +40,12 @@ namespace TrafficSim.Network
         public string Name { get; }
         public ReferenceAlignment Alignment { get; }
         public IReadOnlyList<Lane> Lanes { get; }
-        public Road(EntityId id, string name, ReferenceAlignment alignment, IEnumerable<Lane> lanes) : base(id)
+        public ElevationProfile Elevation { get; }
+        public Road(EntityId id, string name, ReferenceAlignment alignment, IEnumerable<Lane> lanes, ElevationProfile elevation = null) : base(id)
         {
             Name = name ?? throw new ArgumentNullException(nameof(name));
             Alignment = alignment ?? throw new ArgumentNullException(nameof(alignment));
+            Elevation = elevation ?? ElevationProfile.Constant(0);
             var copy = (lanes ?? throw new ArgumentNullException(nameof(lanes))).ToArray();
             if (copy.Length == 0 || copy.Any(l => l == null)) throw new ArgumentException("A road needs lanes.");
             Lanes = Array.AsReadOnly(copy);

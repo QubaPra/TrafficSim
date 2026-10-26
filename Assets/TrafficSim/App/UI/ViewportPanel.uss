@@ -1,5 +1,9 @@
 .viewport-root { flex-grow: 1; color: #e9f0f2; font-size: 14px; }
-.panel { width: 310px; max-width: 80%; height: 82%; max-height: 760px; margin: 12px; padding: 14px; background-color: rgba(20, 30, 36, 0.96); border-radius: 8px; border-width: 1px; border-color: #40525d; }
+.document-root, .viewport-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.panel { width: 310px; max-width: 80%; height: 275px; max-height: 82%; margin: 12px; padding: 14px; background-color: rgba(20, 30, 36, 0.96); border-radius: 8px; border-width: 1px; border-color: #40525d; }
+.panel.expanded { height: 82%; }
+.hidden { display: none; }
+.hover-tip { position: absolute; left: 12px; bottom: 60px; max-width: 470px; background-color: #101d24; color: #e4eff3; border-width: 1px; border-color: #678b9d; border-radius: 4px; padding: 10px; white-space: normal; }
 .unity-scroll-view__content-and-vertical-scroll-container { flex-direction: row; flex-grow: 1; min-height: 0; }
 .unity-scroll-view__content-viewport { flex-grow: 1; min-height: 0; overflow: hidden; }
 .unity-scroll-view__content-container { flex-shrink: 0; padding-right: 4px; }
@@ -19,6 +23,9 @@
 Button { background-color: #324752; color: #edf5f8; border-width: 1px; border-color: #526c78; border-radius: 4px; padding: 7px; margin: 3px 2px; min-height: 30px; -unity-text-align: middle-center; }
 Button:hover { background-color: #436575; }
 Button:active { background-color: #1f809f; }
+Button.tool-selected { background-color: #176e8d; border-color: #8ce2ff; color: #ffffff; -unity-font-style: bold; }
+Button.tool-selected:hover { background-color: #2288a9; }
+.mode-name { color: #a5e8ff; margin-bottom: 6px; -unity-font-style: bold; }
 Button:disabled { color: #78858b; background-color: #26353d; }
 .number { flex-direction: row; align-items: center; height: 30px; margin: 4px 0; flex-shrink: 0; }
 .number > Label { width: 135px; flex-shrink: 0; color: #d4e2e7; }

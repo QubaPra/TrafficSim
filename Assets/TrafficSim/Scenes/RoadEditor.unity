@@ -372,6 +372,7 @@ GameObject:
   - component: {fileID: 1360068566}
   - component: {fileID: 1360068565}
   - component: {fileID: 1360068564}
+  - component: {fileID: 1360068567}
   m_Layer: 0
   m_Name: Road Editor
   m_TagString: Untagged
@@ -461,6 +462,21 @@ MonoBehaviour:
   gridMaterial: {fileID: 2100000, guid: 28bc0905c125861478a0dfff239b021b, type: 2}
   snapMetres: 0.5
   heightTolerance: 1.5
+--- !u!114 &1360068567
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360068561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 912eac396dd6c3f4eba1d8b18334b8e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TrafficSim.App::TrafficSim.App.RoadEditingTool
+  asphaltMaterial: {fileID: 2100000, guid: 053d9fb38dee9ec46ac996e9af2d7a33, type: 2}
+  markingMaterial: {fileID: 2100000, guid: e80810b5483b966488062ace1827df8b, type: 2}
+  handleMaterial: {fileID: 2100000, guid: 6e55378fc50ed9a429f8ffe8737cfb42, type: 2}
 --- !u!1 &1671813205
 GameObject:
   m_ObjectHideFlags: 0

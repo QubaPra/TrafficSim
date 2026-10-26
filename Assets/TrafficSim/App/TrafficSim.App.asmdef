@@ -8,7 +8,8 @@
     "TrafficSim.Core",
     "TrafficSim.Geometry",
     "TrafficSim.UnityAdapters",
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "TrafficSim.Rendering"
   ],
   "noEngineReferences": false
 }
