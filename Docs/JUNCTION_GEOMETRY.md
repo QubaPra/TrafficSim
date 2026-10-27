@@ -1,6 +1,6 @@
 # E7.2 — wspólny model wlotów i rzeczywiste pobocza
 
-Punkt wyjścia: checkpoint `4f406506` i [zatwierdzony projekt](JUNCTION_DESIGN.md). E7.2 jest zaimplementowany i czeka na odbiór użytkownika przed commitem. Cały E7 pozostaje otwarty. Następny krok to E7.3 — ręczna edycja nieregularnych i podłączonych wlotów, nie osobny sztywny generator X.
+Punkt wyjścia: checkpoint `4f406506` i [zatwierdzony projekt](JUNCTION_DESIGN.md). E7.2 jest zaakceptowany i zapisany w `1976b28b`. Ten dokument opisuje jego fundament; aktualną ręczną edycję E7.3, format v7 i przebudowę podłączonych dróg opisuje [JUNCTION_EDITING.md](JUNCTION_EDITING.md). Cały E7 pozostaje otwarty.
 
 ## Co sprawdzić w grze
 
@@ -9,11 +9,11 @@ Punkt wyjścia: checkpoint `4f406506` i [zatwierdzony projekt](JUNCTION_DESIGN.m
 3. Zmień liczbę pasów wjazdowych i wyjazdowych jednego wlotu oraz ich szerokość. Sprawdź pozycje portów, tory i strzałki. Pozostałe przekroje zachowują własne wartości. Liczby wjazd/wyjazd odnoszą się do ruchu do/ze środka, a lewa/prawa strona do osi wychodzącej ze skrzyżowania.
 4. Ustaw różne szerokości lewego i prawego pobocza, np. 1,2 i 0,4 m. Wokół narożników ma istnieć rzeczywista powierzchnia łącząca pobocza, a biała linia wyznacza jej granicę z jezdnią. Zniknęła zbędna druga linia na zewnętrznym brzegu pobocza drogi. Warto obejrzeć bez zaznaczenia lub z bliższej kamery, bo kolor zaznaczenia zmienia kontrast.
 5. Sprawdź Ctrl+Z/Y po zmianach i przełącznik wybranego przejazdu. Poprawne zachowane pary mają te same ID i stany Enabled. Zmiana, która usunęłaby ręcznie wyłączoną parę, jest blokowana z opisem. Jeśli przebieg wymaga regeneracji, pasek stanu podaje liczbę przebudowanych torów i usuniętych automatycznych przejazdów.
-6. Podłącz drogę zewnętrznym zaczepem lub przez C i sprawdź kompilację. Geometria podłączonego skrzyżowania pozostaje chroniona jak w E7.1; przebudowa zależnych dróg jest zakresem E7.3. Przełączniki przejazdów pozostają dostępne.
+6. Podłącz drogę zewnętrznym zaczepem lub przez C i sprawdź kompilację. Historyczna blokada edycji podłączonego węzła z E7.2 została zastąpiona transakcją E7.3: zmiana przebudowuje zależne drogi lub odrzuca całość przy sprzecznych ograniczeniach. Przełączniki przejazdów pozostają dostępne.
 7. **Bezpośrednie połączenie dwóch skrzyżowań:** w trybie Wybierz przeciągnij zewnętrzny pierścień wolnego wlotu na zgodny pierścień drugiego obiektu. Dla współosiowych wlotów zmienia się długość wybranego wlotu (10–500 m), a środek i pozostałe ramiona zostają na miejscu. Jeśli potrzeba obrotu/przesunięcia, całe źródłowe skrzyżowanie może się dopasować tylko wtedy, gdy nie ma jeszcze zewnętrznych połączeń ani zakotwiczonych reguł. Pełny kandydat jest sprawdzany i pokazywany przed puszczeniem myszy.
 8. Wybrana para ustala dopasowanie wszystkich pokrywających się zgodnych pasów. Dla 2+2 pary odpowiadających sobie pasów dają cztery połączenia; celowe przesunięcie pary może dać ich mniej. Nie powstaje droga pośrednia. Zajęty zaczep, kolizja, niewłaściwy kierunek lub próba przesunięcia innych połączeń dają czerwony podgląd i anulowanie po puszczeniu. Ctrl+Z/Y obejmuje cały obiekt i połączenia. Lasso oraz Shift+lasso obsługują także skrzyżowania, bez zakładania, że każde ID jest zwykłą drogą.
 
-Dodawanie/usuwanie wlotów myszą, przesuwanie ręcznego obrysu, wyspy w UI i automatyka przecięć nie należą jeszcze do tego kroku. W bieżącym UI inicjalizacja to nadal szablon T. Model/generator nie są już ograniczone do trzech wlotów — testy cztero-/pięciowlotowe sprawdzają ten fundament bez wprowadzania drugiego typu skrzyżowania.
+Dodawanie/usuwanie wlotów i ręczne narożniki uzupełniono w E7.3; wyspy w UI i automatyka przecięć pozostają dalszymi krokami. Inicjalizacja to nadal szablon T. Model/generator nie są ograniczone do trzech wlotów — nie wymaga to wprowadzania drugiego typu skrzyżowania.
 
 ## Model i zachowanie geometrii
 
@@ -47,7 +47,7 @@ Format **v6** dodaje tablicę niezależnych ustawień `approaches` dla każdego 
 
 Migracja v5→v6 dopisuje ustawienia wlotów odpowiadające dawnym kierunkom 180°/0°/270°, szerokościom, promieniowi i długościom, z poboczami po 0,75 m. Nie regeneruje obiektów Road ani krzywych. ID skrzyżowania, dróg, pasów, ruchów, stan Enabled, zewnętrzne połączenia i reguły pozostają zachowane. Fixture `map-v5.json` zawiera rzeczywisty zapis testowego prototypu T z połączeniem zewnętrznym, a test dodatkowo wyłącza przejazdy i porównuje tekst ich krzywych przed i po migracji.
 
-Powierzchnia pobocza jest poprawionym wynikiem renderowania po migracji. Ruchy zachowują się jak wcześniej; nowe powierzchnie nie tworzą nowych połączeń. Wersja kompilatora wynosi 3. Powtarzalny zapis/odczyt v6 zachowuje fingerprint sieci, ale nie oczekujemy zgodności z fingerprintem starszej wersji kompilatora.
+Powierzchnia pobocza jest poprawionym wynikiem renderowania po migracji. Ruchy zachowują się jak wcześniej; nowe powierzchnie nie tworzą nowych połączeń. Wersja kompilatora E7.2 wynosiła 3, a po E7.3 wynosi 4. Powtarzalny zapis/odczyt zachowuje fingerprint sieci w obrębie tej samej wersji kompilatora. Format v7 i migrację v6 opisano w [JUNCTION_EDITING.md](JUNCTION_EDITING.md).
 
 ## Weryfikacja i dalsza praca
 
@@ -57,4 +57,4 @@ Play Mode: wstawienie myszą, zmiany kąta i liczby pasów przez kontrolki, ró�
 
 Odbiór poprawek w Play Mode: lasso środka skrzyżowania i jego historia bez zmiany mapy, zakończenie gestu, przeciągnięcie pierścienia na drugie T z czterema parami pasów i bez dodatkowej drogi, undo/redo połączenia, rzeczywisty przycisk „Gotowość sieci” z długością 122,115459192586 m oraz usunięcie podglądu po błędnym dopasowaniu. Kompilator dodaje stacje 0 i `axis.Length` jawnie; nie wyprowadza końca drogi z iloczynu i dzielenia, które mogły dać odmienny bitowo klucz double. Ta poprawka zachowuje dane geometrii zamiast zaokrąglać mapę lub maskować wyjątek.
 
-Nie wykonywano buildu Windows ani rozbudowanych układów ręcznie przez agenta. Model wspiera już zmienną listę wlotów, lecz UI dodawania/usuwania, pełna edycja krzywych i regeneracja podłączonej sieci pozostają w E7.3. Automatyka przecięć, wyspy i ronda pozostają odpowiednio w E7.4, E7.5 i E8. Odbiór E7.2 nie zamyka całego E7.
+Nie wykonywano buildu Windows ani rozbudowanych układów ręcznie przez agenta. UI dodawania/usuwania, edycję krzywych i regenerację podłączonej sieci uzupełniono w E7.3. Automatyka przecięć, wyspy i ronda pozostają odpowiednio w E7.4, E7.5 i E8. Odbiór E7.2 nie zamyka całego E7.

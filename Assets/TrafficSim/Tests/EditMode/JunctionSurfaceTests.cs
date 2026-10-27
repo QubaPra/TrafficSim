@@ -77,7 +77,7 @@ namespace TrafficSim.Tests
         {
             var path=Path.Combine(UnityEngine.Application.dataPath,"TrafficSim/Tests/Fixtures/map-v5.json");var json=File.ReadAllText(path).Replace("\"enabled\":true","\"enabled\":false");var loaded=MapJson.Deserialize(json);var junction=loaded.Entities.Values.OfType<Junction>().Single();
             Assert.That(junction.Settings.Approaches.Count,Is.EqualTo(3));Assert.That(junction.Settings.Approaches.Select(a=>a.AngleDegrees),Is.EqualTo(new[]{180,0,270}));
-            var text=MapJson.Serialize(loaded);Assert.That(text,Does.Contain("\"schemaVersion\":6"));
+            var text=MapJson.Serialize(loaded);Assert.That(text,Does.Contain("\"schemaVersion\":"+MapJson.CurrentSchemaVersion));
             Assert.That(junction.Movements.All(m=>!m.Enabled),Is.True);
             var before=System.Text.RegularExpressions.Regex.Matches(json,"\\\"path\\\":(\\[.*?\\])").Cast<System.Text.RegularExpressions.Match>().Select(m=>m.Value).ToArray();
             Assert.That(before.Length,Is.EqualTo(junction.Movements.Count));

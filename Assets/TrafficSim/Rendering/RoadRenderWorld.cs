@@ -35,6 +35,11 @@ namespace TrafficSim.Rendering
         private readonly Dictionary<EntityId, RoadView> views = new Dictionary<EntityId, RoadView>();
         private readonly Dictionary<EntityId,JunctionView> junctionViews=new Dictionary<EntityId,JunctionView>();
         private JunctionView junctionPreview;
+        private readonly List<JunctionView> junctionEditPreviews=new List<JunctionView>();
+        private readonly JunctionControls junctionControls;
+        public JunctionControlMode JunctionControlMode { get; set; }
+        public EntityId? EditedMovement { get; set; }
+        public bool LinkingJunctionLanes { get; set; }
         public bool ShowJunctionPaths { get; set; }=true;
         private readonly List<RoadHandle> handles = new List<RoadHandle>();
         private readonly Mesh handleMesh;
@@ -63,6 +68,7 @@ namespace TrafficSim.Rendering
             snapMarker = Line("Snap target"); snapDirection = Line("Snap tangent"); frame.OriginChanged += Rebase;
             heightRuler = Line("Selected road height above ground");
             portOverlay=new RoadPortOverlay(root,camera,frame,handleMaterial);
+            junctionControls=new JunctionControls(root,camera,frame,picker,handleMesh,handleMaterial);
         }
         private LineRenderer Line(string name)
         {
@@ -109,6 +115,8 @@ namespace TrafficSim.Rendering
             }
         }
         public RoadHandle FindHandle(EntityId id) => handles.FirstOrDefault(h => h.TargetId == id);
+        public JunctionEditHandle FindJunctionHandle(EntityId id)=>junctionControls.Find(id);
+        public JunctionEditHandle PickJunctionExit(EntityId owner,Vector2 screen)=>junctionControls.PickExit(owner,screen);
         public RoadPort PickPort(Vector2 screen,bool filterHeight,double height,double tolerance)
         {
             if(portSnapshot==null)return null;
@@ -167,6 +175,8 @@ namespace TrafficSim.Rendering
             controlLine.enabled = previews.Count == 0 && !ShowLanePorts;
             portOverlay.Draw(ShowLanePorts,selectedGroup);
             foreach(var pair in junctionViews)pair.Value.SetPaths(ShowJunctionPaths&&selectedGroup.Contains(pair.Key));
+            var activeJunction=selected.HasValue&&junctionViews.TryGetValue(selected.Value,out var active)?active:null;
+            junctionControls.Update(activeJunction?.Junction,activeJunction?.Geometry,JunctionControlMode,EditedMovement,!ShowLanePorts&&previews.Count==0&&junctionEditPreviews.Count==0,displayedDocument,LinkingJunctionLanes);
             controlLine.widthMultiplier = radius * 0.12f; previewLine.widthMultiplier = radius * 0.18f;
             UpdateSnapMarker(radius);
             UpdateHeightRuler(radius);
@@ -241,6 +251,16 @@ namespace TrafficSim.Rendering
             portOverlay.Set(new RoadPorts(all,preferred:displayedDocument?.Entities.Values.OfType<LaneConnection>(),junctions:(displayedDocument?.Entities.Values.OfType<Junction>()??Array.Empty<Junction>()).Where(j=>j.Id!=proposal.Junction.Id).Append(proposal.Junction)));
             if(proposal.Geometry!=null){junctionPreview=new JunctionView(proposal.Junction,proposal.Geometry,root,frame,picker,asphalt,marking,handleMaterial,false);junctionPreview.Tint(proposal.Valid?new Color(0.1f,0.75f,0.25f):new Color(1,0.12f,0.08f),true);}
         }
+        public void ShowJunctionEditPreview(JunctionEditPlan plan)
+        {
+            var updates=plan.Upserts.OfType<Road>().ToDictionary(r=>r.Id);ShowPreviews(updates.Values.Select(r=>(r,RoadGeometry.Build(r))));
+            var all=plan.Source.Entities.Values.OfType<Road>().Where(r=>!plan.Deletes.Contains(r.Id)&&!updates.ContainsKey(r.Id)).Concat(updates.Values).ToDictionary(r=>r.Id);
+            foreach(var j in plan.Upserts.OfType<Junction>())
+            {var view=new JunctionView(j,plan.Geometries[j.Id],root,frame,picker,asphalt,marking,handleMaterial,false);view.Tint(new Color(0.1f,0.75f,0.25f),true);junctionEditPreviews.Add(view);if(junctionViews.TryGetValue(j.Id,out var old))old.Visible(false);}
+            foreach(var id in plan.Deletes)if(views.TryGetValue(id,out var deleted))deleted.Visible(false);
+            var changed=plan.Upserts.OfType<Junction>().ToDictionary(j=>j.Id);var junctions=plan.Source.Entities.Values.OfType<Junction>().Where(j=>!changed.ContainsKey(j.Id)).Concat(changed.Values);
+            portOverlay.Set(new RoadPorts(all.Values,junctions:junctions));
+        }
         public void ShowInvalid(IEnumerable<WorldPoint> points)
             => ShowGuide(points, new Color(1, 0.2f, 0.15f));
         public void ShowPending(IEnumerable<WorldPoint> points)
@@ -274,6 +294,7 @@ namespace TrafficSim.Rendering
         {
             foreach (var preview in previews) preview.Dispose(); previews.Clear();
             junctionPreview?.Dispose();junctionPreview=null;
+            foreach(var view in junctionEditPreviews)view.Dispose();junctionEditPreviews.Clear();
             if (previewLine) previewLine.positionCount = 0;
             guidePoints = null;
             foreach (var view in views.Values) view.Visible(true);
@@ -284,6 +305,7 @@ namespace TrafficSim.Rendering
         {
             foreach (var view in views.Values) view.Rebase(); foreach (var preview in previews) preview.Rebase();
             foreach(var view in junctionViews.Values)view.Rebase();junctionPreview?.Rebase();
+            foreach(var view in junctionEditPreviews)view.Rebase();
             if (guidePoints != null && previewLine) previewLine.SetPositions(guidePoints.Select(frame.ToLocal).ToArray());
             // Preserve target IDs while repositioning existing control views.
             controlLine.positionCount = handles.Count;
@@ -296,6 +318,7 @@ namespace TrafficSim.Rendering
             frame.OriginChanged -= Rebase; ClearPreview();
             foreach (var view in views.Values) view.Dispose();
             foreach(var view in junctionViews.Values)view.Dispose();
+            junctionControls.Dispose();
             foreach (var handle in handles) { picker.Remove(handle.TargetId); Release(handle.View); }
             Release(handleMesh);
             if (controlLine) Release(controlLine.gameObject);

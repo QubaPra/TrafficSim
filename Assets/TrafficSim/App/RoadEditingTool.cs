@@ -26,13 +26,19 @@ namespace TrafficSim.App
         private JunctionProposal junctionProposal;
         private Junction dragJunction;
         private JunctionProposal dockingProposal;
+        private JunctionEditHandle junctionControlDrag;
+        private Junction junctionControlSource;
+        private JunctionEditPlan junctionControlPlan;
+        private string junctionControlError;
+        public JunctionControlMode JunctionControlsMode { get=>rendering?.JunctionControlMode??JunctionControlMode.Approaches;set{if(rendering!=null)rendering.JunctionControlMode=value;} }
+        public EntityId? EditedJunctionMovement { get=>rendering?.EditedMovement;set{if(rendering!=null)rendering.EditedMovement=value;} }
         private JunctionSettings previewSettings;
         private WorldPoint? junctionPoint;
         private EntityId junctionId;
         public JunctionSettings JunctionSettings { get; private set; }=new JunctionSettings();
         public bool ShowJunctionPaths { get=>rendering?.ShowJunctionPaths??true;set{if(rendering!=null)rendering.ShowJunctionPaths=value;} }
         public Junction SelectedJunction=>app!=null&&viewport.SelectionHit.HasValue&&app.Document.Entities.TryGetValue(viewport.SelectionHit.Value.OwnerId,out var e)?e as Junction:null;
-        public bool JunctionGeometryLocked=>SelectedJunction!=null&&(app.Document.Entities.Values.OfType<LaneConnection>().Any(c=>SelectedJunction.Arms.Contains(c.From.RoadId)||SelectedJunction.Arms.Contains(c.To.RoadId))||app.Document.Entities.Values.OfType<SpeedLimit>().Any(r=>SelectedJunction.Arms.Contains(r.RoadId)));
+        public bool JunctionGeometryLocked=>false;
         private LaneEndpoint dragSocket,previousDragTarget;
         private RoadEndpointEditing.EndFrame dragEndFrame;
         private RoadSnapResolver dragResolver;
@@ -81,6 +87,7 @@ namespace TrafficSim.App
         public WorldPoint? HeightLabelPoint => rendering?.HeightLabelPoint;
         public double SelectedHeightMetres => rendering?.SelectedHeightMetres ?? 0;
         public RoadPreviewState PreviewState =>Mode==RoadToolMode.JunctionT?junctionProposal==null?RoadPreviewState.None:junctionProposal.Valid?RoadPreviewState.Valid:RoadPreviewState.Invalid:
+            junctionControlDrag!=null?junctionControlPlan!=null?RoadPreviewState.Valid:junctionControlError!=null?RoadPreviewState.Invalid:RoadPreviewState.None:
             dragJunction!=null?dockingProposal==null?RoadPreviewState.None:dockingProposal.Valid?RoadPreviewState.Valid:RoadPreviewState.Invalid:validator.State;
         public bool HasPreviewWarning => validator.State == RoadPreviewState.Valid && !string.IsNullOrEmpty(validator.Result?.Warning);
         public string PreviewDiagnostic { get; private set; } = "";
@@ -114,7 +121,7 @@ namespace TrafficSim.App
             try
             {
                 if(Mode==RoadToolMode.Select&&SelectedJunction!=null)
-                {var plan=JunctionGenerator.Create(app.Document,SelectedJunction.Centre,settings,SelectedJunction,spatial:viewport.Roads);return PublishJunction(plan,"Zmień parametry T");}
+                {return PublishJunctionEdit(JunctionEditing.Rebuild(app.Document,SelectedJunction,settings),"Zmień wloty i połączone drogi");}
                 JunctionSettings=settings;junctionPoint=null;return true;
             }
             catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}
@@ -124,6 +131,20 @@ namespace TrafficSim.App
             if(SelectedJunction==null)return false;
             try{return PublishJunction(JunctionGenerator.SetMovement(app.Document,SelectedJunction,movement,enabled),"Zmień dozwolony przejazd T");}
             catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}
+        }
+        private bool EditJunction(Func<Junction,JunctionEditPlan> edit,string description)
+        {if(SelectedJunction==null){Status="Zaznacz skrzyżowanie.";return false;}try{return PublishJunctionEdit(edit(SelectedJunction),description);}catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}}
+        public bool AddJunctionApproach(JunctionApproach approach,bool spread=false)=>EditJunction(j=>JunctionEditing.AddApproach(app.Document,j,approach,spread),spread?"Dodaj wlot i rozsuń skrzyżowanie":"Dodaj wlot");
+        public bool RemoveJunctionApproach(int index)=>EditJunction(j=>JunctionEditing.RemoveApproach(app.Document,j,index),"Usuń wlot i odłącz zależności");
+        public bool SetJunctionCorner(EntityId from,EntityId to,Point2d? first=null,Point2d? second=null,bool reset=false)=>EditJunction(j=>JunctionEditing.SetCorner(app.Document,j,from,to,first,second,reset),"Zmień narożnik i obrys");
+        public bool AddJunctionMovement(EntityId from,EntityId to)=>EditJunction(j=>JunctionEditing.AddMovement(app.Document,j,from,to),"Połącz pasy wewnątrz węzła");
+        public bool ResetJunctionPath(EntityId id)=>EditJunction(j=>JunctionEditing.SetPath(app.Document,j,id,null,true),"Przywróć automatyczny tor");
+        public bool InsertJunctionPathPoint(EntityId id)=>EditJunction(j=>JunctionEditing.InsertPathKnot(app.Document,j,id),"Dodaj punkt toru");
+        private bool PublishJunctionEdit(JunctionEditPlan plan,string description)
+        {
+            if(!ReferenceEquals(plan.Source,app.Document))throw new InvalidOperationException("Mapa zmieniła się. Ponów edycję.");
+            var edits=plan.Deletes.Select(EntityEdit.Delete).Concat(plan.Upserts.Select(e=>app.Document.Entities.ContainsKey(e.Id)?EntityEdit.Update(e):EntityEdit.Create(e))).ToArray();
+            Cancel();app.History.Execute(description,edits,app.Document.Revision);viewport.SelectRoads(new[]{plan.Junction.Id},plan.Junction.Id,plan.Junction.Centre,false);Status=plan.Summary;return true;
         }
         private bool PublishJunction(JunctionProposal plan,string description)
         {
@@ -166,6 +187,7 @@ namespace TrafficSim.App
             CancelSelectionGesture();
             junctionProposal=null;junctionPoint=null;previewSettings=null;
             dragJunction=null;dockingProposal=null;
+            junctionControlDrag=null;junctionControlSource=null;junctionControlPlan=null;junctionControlError=null;
             knots.Clear(); strokeIds.Clear(); candidates.Clear(); previewGeometry.Clear();
             dragHandle = null; original = null; baseDocument = null; previousPoint = null;
             dragSocket=null;previousDragTarget=null;dragEndFrame=null;dragMoved=false;dragResolver?.Reset();dragJointRoads.Clear();dragOriginalSelection=null;
@@ -179,14 +201,15 @@ namespace TrafficSim.App
         private void Update()
         {
             if (rendering == null || viewport.Input == null) return;
-            rendering.ShowLanePorts=Mode!=RoadToolMode.Select || dragHandle!=null;
+            rendering.LinkingJunctionLanes=junctionControlDrag?.Kind==JunctionHandleKind.LaneEntry;
+            rendering.ShowLanePorts=Mode!=RoadToolMode.Select || dragHandle!=null || junctionControlDrag!=null;
             rendering.Synchronize(app.Document, viewport.SelectionHit?.OwnerId,viewport.SelectedRoadIds); rendering.Update();
             if (!Application.isFocused) { Cancel(); return; }
             if (baseDocument != null && !ReferenceEquals(baseDocument, app.Document))
             { Cancel(); Status = "Dokument zmienił się. Ponów operację."; }
             if (viewport.Panel && viewport.Panel.TextEntryFocused)
             {
-                if (dragHandle != null) Cancel();
+                if (dragHandle != null||junctionControlDrag!=null) Cancel();
                 else if (queuedCommit != CommitKind.None) { validator.Cancel(); queuedCommit = CommitKind.None; previousPoint = null; rendering.ClearPreview(); }
                 return;
             }
@@ -196,6 +219,7 @@ namespace TrafficSim.App
             if (Pressed("Undo")) { Cancel(); if (app.History.CanUndo) app.History.Undo(); return; }
             if (Pressed("Redo")) { Cancel(); if (app.History.CanRedo) app.History.Redo(); return; }
             if (Pressed("ContinueRoad")) ContinueFromSelection();
+            if(junctionControlDrag!=null){DragJunctionControl(viewport.Panel&&viewport.Panel.IsPointerOverUI(viewport.ScreenPointer));return;}
             if(Mode==RoadToolMode.JunctionT)
             {
                 bool over=viewport.Panel&&viewport.Panel.IsPointerOverUI(viewport.ScreenPointer);if(over)return;
@@ -233,6 +257,8 @@ namespace TrafficSim.App
                 if (!overUi && Pressed("Delete")) EditJoin(true);
                 if(viewport.PointerPressed)
                 {
+                    var junctionHandle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindJunctionHandle(viewport.HoveredHit.Value.TargetId):null;
+                    if(junctionHandle!=null){BeginJunctionControl(junctionHandle);return;}
                     var handle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindHandle(viewport.HoveredHit.Value.TargetId):null;
                     var port=rendering.PickPort(viewport.ScreenPointer,false,viewport.ActiveHeight,viewport.PickHeightTolerance);
                     if(port!=null&&viewport.HoveredHit.HasValue&&viewport.Camera.WorldToScreenPoint(viewport.Frame.ToLocal(port.Point)).z>
@@ -376,6 +402,42 @@ namespace TrafficSim.App
             if(!dragAddSelection)viewport.SelectHit(socket==null?new PickHit(original.Id,null,PickKind.Handle,handle.DisplayPoint,handle.TargetId):
                 new PickHit(original.Id,socket.LaneId,PickKind.Lane,handle.DisplayPoint,original.Id),handle.DisplayPoint);
             viewport.IsSceneDragActive=true;
+        }
+        private void BeginJunctionControl(JunctionEditHandle handle)
+        {
+            if(handle.Kind==JunctionHandleKind.LaneExit){Status="Łączenie rozpoczyna się na zielonym zaczepie pasa wjeżdżającego.";return;}
+            Cancel();junctionControlDrag=handle;junctionControlSource=(Junction)app.Document.Entities[handle.Owner];baseDocument=app.Document;dragStartScreen=viewport.ScreenPointer;dragMoved=false;
+            viewport.SelectRoads(new[]{handle.Owner},handle.Owner,handle.Point);viewport.IsSceneDragActive=true;
+        }
+        private void DragJunctionControl(bool overUi)
+        {
+            if(overUi){if(viewport.PointerReleased)Cancel();return;}
+            if(!viewport.PointerHeld&&!viewport.PointerReleased)return;
+            if(!dragMoved&&(viewport.ScreenPointer-dragStartScreen).sqrMagnitude<9){if(viewport.PointerReleased)Cancel();return;}dragMoved=true;
+            if(!viewport.TryPointOnPlane(viewport.ScreenPointer,junctionControlSource.Centre.Y,out var point)){if(viewport.PointerReleased)Cancel();return;}
+            if(viewport.SnapEnabled&&!viewport.SnapSuppressed&&junctionControlDrag.Kind!=JunctionHandleKind.LaneEntry)point=new WorldPoint(Math.Round(point.X/viewport.SnapSpacing)*viewport.SnapSpacing,point.Y,Math.Round(point.Z/viewport.SnapSpacing)*viewport.SnapSpacing);
+            if(!previousPoint.HasValue||!previousPoint.Value.Equals(point))
+            {
+                previousPoint=point;junctionControlPlan=null;junctionControlError=null;var h=junctionControlDrag;var source=junctionControlSource;
+                try
+                {
+                    if(h.Kind==JunctionHandleKind.LaneEntry)
+                    {var target=rendering.PickJunctionExit(source.Id,viewport.ScreenPointer);if(target==null)throw new ArgumentException("Najedź na niebieski zaczep pasa wyjeżdżającego.");junctionControlPlan=JunctionEditing.AddMovement(baseDocument,source,h.Lane,target.Lane);}
+                    else junctionControlPlan=h.Kind==JunctionHandleKind.ApproachPosition||h.Kind==JunctionHandleKind.ApproachDirection?
+                        JunctionEditing.MoveApproach(baseDocument,source,h.Approach,point,h.Kind==JunctionHandleKind.ApproachDirection):
+                        h.Kind==JunctionHandleKind.CornerFirst||h.Kind==JunctionHandleKind.CornerSecond?JunctionEditing.MoveCornerControl(baseDocument,source,h.FromArm,h.ToArm,h.Kind==JunctionHandleKind.CornerFirst,point):
+                        JunctionEditing.MovePathControl(baseDocument,source,h.Movement,h.Segment,h.Control,point);
+                    rendering.ShowJunctionEditPreview(junctionControlPlan);PreviewDiagnostic=junctionControlPlan.Summary;
+                }
+                catch(Exception e)when(e is ArgumentException||e is InvalidOperationException)
+                {junctionControlError=e.Message;PreviewDiagnostic=e.Message;rendering.ShowJunctionPreview(JunctionDocking.RejectedMove(baseDocument,source,e.Message));}
+                Status=PreviewDiagnostic;
+            }
+            if(viewport.PointerReleased)
+            {
+                var plan=junctionControlPlan;if(plan!=null)PublishJunctionEdit(plan,"Przesuń uchwyt węzła i przebuduj połączenia");
+                else {var error=PreviewDiagnostic;Cancel();Status="Anulowano edycję. "+error;}
+            }
         }
         private void Drag(bool overUi)
         {

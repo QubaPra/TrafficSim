@@ -2,7 +2,7 @@
 
 Decyzja użytkownika z 2026-10-27: plan ma wspierać możliwie szeroki zakres rzeczywistych układów, w szczególności polskich skrzyżowań. Wybrano **automatyczne propozycje z pełną ręczną korektą**, oparte na jednym modelu wlotów, powierzchni i przejazdów. Gotowe T, X i ronda będą szablonami startowymi tego modelu.
 
-Decyzję i prototyp zapisano w `4f406506`. Po poleceniu „idziemy dalej” wykonano E7.2: [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md). E7.2 czeka na odbiór; następny jest E7.3. Dalsze punkty tej decyzji nie oznaczają ukończenia całego E7.
+Decyzję i prototyp zapisano w `4f406506`. E7.2 jest zaakceptowany i zapisany w `1976b28b`: [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md). E7.3 jest zaakceptowany: [JUNCTION_EDITING.md](JUNCTION_EDITING.md). Następna jest automatyka E7.4. Dalsze punkty tej decyzji nie oznaczają ukończenia całego E7.
 
 ## Stan zastany i zachowanie wykonanej pracy
 
@@ -57,8 +57,8 @@ Obecny snapshot i graf nadal są podstawą przyszłego backendu. Gabaryty pojazd
 ## Zmieniona kolejność
 
 - **E7.1:** istniejący prototyp T jako checkpoint; zachowujemy użyteczną implementację i testy.
-- **E7.2 — wykonany, do odbioru:** uogólnienie modelu wlotów, regiony powierzchni, ciągłość poboczy, backend geometrii z otworami i migracja v5.
-- **E7.3 — następny po akceptacji:** ręczna edycja ukośnych i nieregularnych węzłów, pięciu i większej liczby dróg, małych wjazdów oraz podłączonych wlotów.
+- **E7.2 — zaakceptowany, commit `1976b28b`:** uogólnienie modelu wlotów, regiony powierzchni, ciągłość poboczy, backend geometrii z otworami i migracja v5.
+- **E7.3 — zaakceptowany:** ręczna edycja ukośnych i nieregularnych węzłów, pięciu i większej liczby dróg, małych wjazdów oraz podłączonych wlotów. Kategorie uchwytów, autorskie pary pasów i krzywe, lokalna transakcja podłączonych dróg, format v7.
 - **E7.4:** automatyczne propozycje T/X i przecięć na istniejących drogach; podział/przycięcie/remapping używają tych samych usług.
 - **E7.5:** wyspy, kanalizacja ruchu, powierzchnie wyłączone i wydzielone przejazdy.
 - **E7.6:** szablony na wspólnym modelu, stabilizacja regeneracji i diagnostyki, referencyjne testy całego E7.

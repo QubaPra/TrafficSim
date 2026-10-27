@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrafficSim.Core;
+using TrafficSim.Geometry;
+
+namespace TrafficSim.Network
+{
+    public sealed class JunctionEditPlan
+    {
+        public MapDocument Source { get; }
+        public Junction Junction { get; }
+        public IReadOnlyList<MapEntity> Upserts { get; }
+        public IReadOnlyList<EntityId> Deletes { get; }
+        public IReadOnlyDictionary<EntityId,JunctionGeometry> Geometries { get; }
+        public string Summary { get; }
+        internal JunctionEditPlan(MapDocument source,Junction junction,IEnumerable<MapEntity> upserts,IEnumerable<EntityId> deletes,string summary,Dictionary<EntityId,JunctionGeometry> geometries)
+        {Source=source;Junction=junction;Upserts=Array.AsReadOnly(upserts.OrderBy(e=>e.Id).ToArray());Deletes=Array.AsReadOnly(deletes.OrderBy(id=>id).ToArray());Summary=summary;Geometries=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,JunctionGeometry>(geometries);}
+        public MapDocument Apply(MapDocument source,long revision)
+        {if(!ReferenceEquals(source,Source))throw new InvalidOperationException("Mapa zmieniła się. Ponów edycję węzła.");var ids=Upserts.Select(e=>e.Id).ToHashSet();return source.WithEntities(source.Entities.Values.Where(e=>!Deletes.Contains(e.Id)&&!ids.Contains(e.Id)).Concat(Upserts),revision);}
+    }
+    /// <summary>Regenerates junctions and their local attachment graph as one immutable authoring transaction.</summary>
+    public static class JunctionEditing
+    {
+        public static JunctionEditPlan AddApproach(MapDocument map,Junction source,JunctionApproach approach,bool spread=false)
+        {
+            var ids=source.Arms.Append(EntityId.New()).ToArray();
+            if(!spread)return Rebuild(map,source,source.Settings.WithApproaches(source.Settings.Approaches.Append(approach)),ids);
+            double distance=Math.Max(35,Math.Max(approach.Distance,source.Settings.Approaches.Max(a=>a.Distance)));ArgumentException last=null;
+            while(true)
+            {
+                try{return Rebuild(map,source,source.Settings.WithApproaches(source.Settings.Approaches.Append(approach).Select(a=>a.With(distance:Math.Max(a.Distance,distance)))),ids);}
+                catch(ArgumentException error){last=error;}
+                if(distance>=200)throw new ArgumentException("Nie udało się dodać wlotu po rozsunięciu. "+last.Message,last);
+                distance=Math.Min(200,distance*1.25);
+            }
+        }
+        public static JunctionEditPlan RemoveApproach(MapDocument map,Junction source,int index)
+        {
+            if(index<0||index>=source.Arms.Count)throw new ArgumentOutOfRangeException(nameof(index));
+            return Rebuild(map,source,source.Settings.WithApproaches(source.Settings.Approaches.Where((_,i)=>i!=index)),source.Arms.Where((_,i)=>i!=index).ToArray());
+        }
+        public static JunctionEditPlan SetCorner(MapDocument map,Junction source,EntityId from,EntityId to,Point2d? first=null,Point2d? second=null,bool reset=false)
+        {
+            var old=source.Corners.FirstOrDefault(c=>c.FromArm==from&&c.ToArm==to);var corners=source.Corners.Where(c=>c.FromArm!=from||c.ToArm!=to);
+            if(!reset)corners=corners.Append(new JunctionCorner(from,to,first??old?.First??default,second??old?.Second??default));
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,corners);
+            return Rebuild(map,source,source.Settings,authoring:author);
+        }
+        public static JunctionEditPlan MoveApproach(MapDocument map,Junction source,int index,WorldPoint point,bool direction)
+        {
+            var approach=source.Settings.Approaches[index];var start=source.Settings.Start(source.Centre,index);double yaw=source.Settings.YawDegrees*Math.PI/180;
+            double angle=approach.AngleDegrees*Math.PI/180;
+            if(direction){var delta=Vector3d.Between(start,point);if(delta.HorizontalLength<1)throw new ArgumentException("Odsuń uchwyt kierunku od kotwicy wlotu.");angle=Math.Atan2(delta.Z,delta.X)-yaw;}else start=point;
+            var d=Vector3d.Between(source.Centre,start);double x=Math.Cos(yaw)*d.X+Math.Sin(yaw)*d.Z,z=-Math.Sin(yaw)*d.X+Math.Cos(yaw)*d.Z;
+            return Rebuild(map,source,source.Settings.WithApproach(index,approach.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*approach.Distance,offsetZ:z-Math.Sin(angle)*approach.Distance)));
+        }
+        public static JunctionEditPlan MoveCornerControl(MapDocument map,Junction source,EntityId from,EntityId to,bool first,WorldPoint point)
+        {
+            var corners=JunctionGeometry.AutomaticCorners(source,source.Arms.ToDictionary(id=>id,id=>(Road)map.Entities[id]));var c=corners.Single(s=>s.FromArm==from&&s.ToArm==to);var control=first?c.Curve.Control1:c.Curve.Control2;
+            var d=Vector3d.Between(control,point);double yaw=source.Settings.YawDegrees*Math.PI/180;var offset=new Point2d(Math.Cos(yaw)*d.X+Math.Sin(yaw)*d.Z,-Math.Sin(yaw)*d.X+Math.Cos(yaw)*d.Z);
+            return SetCorner(map,source,from,to,first?offset:(Point2d?)null,first?null:(Point2d?)offset);
+        }
+        private static ReferenceAlignment DefaultPath(MapDocument map,LaneEndpoint from,LaneEndpoint to)
+        {
+            var a=new RoadEndpointEditing.EndFrame((Road)map.Entities[from.RoadId],RoadEnd.Start);var b=new RoadEndpointEditing.EndFrame((Road)map.Entities[to.RoadId],RoadEnd.Start);
+            var start=a.Port(from.LaneId);var end=b.Port(to.LaneId);var incoming=a.Tangent*-1;var outgoing=b.Tangent;double angle=Math.Acos(Math.Max(-1,Math.Min(1,Vector3d.Dot(incoming,outgoing))));
+            double factor=angle<1e-5?1.0/3:(2.0/3)*Math.Tan(angle/4)/Math.Sin(angle/2),length=Vector3d.Between(start,end).HorizontalLength*factor;
+            return new ReferenceAlignment(new[]{AlignmentSegment.Bezier(start,(incoming*length).AddTo(start),(outgoing*-length).AddTo(end),end)});
+        }
+        public static JunctionEditPlan AddMovement(MapDocument map,Junction source,EntityId fromLane,EntityId toLane)
+        {
+            var from=source.Arms.Select(id=>(Road)map.Entities[id]).FirstOrDefault(r=>r.Lanes.Any(l=>l.Id==fromLane&&l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment));
+            var to=source.Arms.Select(id=>(Road)map.Entities[id]).FirstOrDefault(r=>r.Lanes.Any(l=>l.Id==toLane&&l.IsMotorLane&&l.Direction==LaneDirection.AlongAlignment));
+            if(from==null||to==null||from.Id==to.Id)throw new ArgumentException("Wybierz pas wjeżdżający i wyjeżdżający różnych wlotów.");
+            var old=source.Movements.FirstOrDefault(m=>m.From.LaneId==fromLane&&m.To.LaneId==toLane);var incoming=source.Settings.Outward(source.Arms.ToList().IndexOf(from.Id))*-1;var outgoing=source.Settings.Outward(source.Arms.ToList().IndexOf(to.Id));
+            var turn=Vector3d.Dot(incoming,outgoing)>Math.Cos(Math.PI/6)?JunctionTurn.Straight:incoming.X*outgoing.Z-incoming.Z*outgoing.X>0?JunctionTurn.Left:JunctionTurn.Right;
+            var a=new LaneEndpoint(from.Id,fromLane,RoadEnd.Start);var b=new LaneEndpoint(to.Id,toLane,RoadEnd.Start);
+            var movement=old?.WithEnabled(true)??new JunctionMovement(EntityId.New(),a,b,turn,DefaultPath(map,a,b),true,true);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Where(m=>old==null||m.Id!=old.Id).Append(movement),source.Corners);
+            return Rebuild(map,source,source.Settings,authoring:author);
+        }
+        public static JunctionEditPlan SetPath(MapDocument map,Junction source,EntityId id,ReferenceAlignment path,bool automatic=false)
+        {
+            var movement=source.Movements.Single(m=>m.Id==id);var changed=movement.WithPath(automatic?DefaultPath(map,movement.From,movement.To):path,!automatic);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==id?changed:m),source.Corners);
+            return Rebuild(map,source,source.Settings,authoring:author);
+        }
+        public static JunctionEditPlan InsertPathKnot(MapDocument map,Junction source,EntityId id)
+        {var path=source.Movements.Single(m=>m.Id==id).Path;if(path.Segments.Count>=8)throw new ArgumentException("Tor obsługuje do ośmiu segmentów.");int index=path.Segments.Select((s,i)=>(length:Vector3d.Between(s.Start,s.Control1).Length+Vector3d.Between(s.Control1,s.Control2).Length+Vector3d.Between(s.Control2,s.End).Length,index:i)).OrderByDescending(p=>p.length).First().index;return SetPath(map,source,id,AlignmentEditing.Insert(path,index+0.5));}
+        public static JunctionEditPlan MovePathControl(MapDocument map,Junction source,EntityId id,int segment,ControlKind kind,WorldPoint point)
+        {
+            var path=source.Movements.Single(m=>m.Id==id).Path;var first=path.Segments[0];var last=path.Segments.Last();
+            if(segment==0&&kind==ControlKind.Start||segment==path.Segments.Count-1&&kind==ControlKind.End)throw new ArgumentException("Końce toru pozostają na zaczepach pasów.");
+            if(segment==0&&kind==ControlKind.Control1){var d=CurveMath.Derivative(first,0).Normalized;point=(d*Math.Max(0.2,Vector3d.Dot(Vector3d.Between(first.Start,point),d))).AddTo(first.Start);}
+            if(segment==path.Segments.Count-1&&kind==ControlKind.Control2){var d=CurveMath.Derivative(last,1).Normalized;point=(d*-Math.Max(0.2,Vector3d.Dot(Vector3d.Between(point,last.End),d))).AddTo(last.End);}
+            return SetPath(map,source,id,AlignmentEditing.Move(path,segment,kind,new WorldPoint(point.X,source.Centre.Y,point.Z),TangentMode.Aligned));
+        }
+        public static JunctionEditPlan Rebuild(MapDocument map,Junction source,JunctionSettings settings,IReadOnlyList<EntityId> armIds=null,Junction authoring=null,WorldPoint? centre=null)
+        {
+            if(!map.Entities.TryGetValue(source.Id,out var current)||!ReferenceEquals(current,source))throw new InvalidOperationException("Nieaktualne skrzyżowanie.");
+            var proposal=JunctionGenerator.Create(map,centre??source.Centre,settings,authoring??source,armIds:armIds,deferPlacement:true);
+            if(!proposal.Valid)throw new ArgumentException(proposal.Error);
+            var removed=source.Arms.Except(proposal.Junction.Arms).ToHashSet();var upserts=proposal.Roads.ToDictionary(r=>r.Id,r=>(MapEntity)r);var junctions=new Dictionary<EntityId,Junction>{{source.Id,proposal.Junction}};var deletes=new HashSet<EntityId>(removed);
+            var geometries=new Dictionary<EntityId,JunctionGeometry>{{source.Id,proposal.Geometry}};
+            Road Road(EntityId id)=>upserts.TryGetValue(id,out var e)?(Road)e:(Road)map.Entities[id];
+            bool Valid(LaneEndpoint e,bool exit)
+            {
+                if(removed.Contains(e.RoadId))return false;var road=Road(e.RoadId);var lane=road.Lanes.FirstOrDefault(l=>l.Id==e.LaneId);
+                return lane!=null&&lane.IsTrafficLane&&((lane.Direction==LaneDirection.AlongAlignment)==(e.End==RoadEnd.End))==exit;
+            }
+            var links=new List<LaneConnection>();
+            foreach(var link in map.Entities.Values.OfType<LaneConnection>().OrderBy(c=>c.Id))
+            {if(Valid(link.From,true)&&Valid(link.To,false))links.Add(link);else deletes.Add(link.Id);}
+            var adjacency=new Dictionary<(EntityId,RoadEnd),List<(LaneEndpoint own,LaneEndpoint other)>>();
+            void Add(LaneEndpoint a,LaneEndpoint b){var key=(a.RoadId,a.End);if(!adjacency.TryGetValue(key,out var list))adjacency.Add(key,list=new List<(LaneEndpoint,LaneEndpoint)>());list.Add((a,b));}
+            foreach(var link in links){Add(link.From,link.To);Add(link.To,link.From);}
+            var queue=new Queue<(EntityId road,RoadEnd end)>();var assigned=new HashSet<(EntityId,RoadEnd)>();
+            void Enqueue(EntityId id,RoadEnd end){if(assigned.Add((id,end)))queue.Enqueue((id,end));}
+            foreach(var id in proposal.Junction.Arms)Enqueue(id,RoadEnd.End);
+            bool Changed(Road a,Road b,RoadEnd end)
+            {
+                var x=new RoadEndpointEditing.EndFrame(a,end);var y=new RoadEndpointEditing.EndFrame(b,end);
+                if(Vector3d.Between(x.Point,y.Point).Length>1e-7||Vector3d.Dot(x.Tangent,y.Tangent)<1-1e-10)return true;
+                return a.Lanes.Where(l=>l.IsTrafficLane&&b.Lanes.Any(n=>n.Id==l.Id)).Any(l=>Math.Abs(x.Section.Widths[x.Index(l.Id)]-y.Section.Widths[y.Index(l.Id)])>1e-7);
+            }
+            while(queue.Count>0)
+            {
+                var key=queue.Dequeue();if(!adjacency.TryGetValue((key.road,key.end),out var edges))continue;
+                foreach(var group in edges.GroupBy(e=>(e.other.RoadId,e.other.End)))
+                {
+                    var endpoint=group.Key;if(assigned.Contains(endpoint))continue;var pairs=group.ToArray();var pivot=pairs[0];var before=Road(endpoint.RoadId);var parent=Road(key.road);
+                    var owner=map.Entities.Values.OfType<Junction>().FirstOrDefault(j=>j.Arms.Contains(before.Id));
+                    if(owner==null)
+                    {
+                        var candidate=RoadEndpointEditing.Attach(before,endpoint.End,pivot.other.LaneId,parent,key.end,pivot.own.LaneId);
+                        for(int attempt=0;attempt<6;attempt++)
+                        {
+                            candidate=FitWidths(before,candidate,endpoint.End,parent,key.end,pairs.Select(p=>(p.other.LaneId,p.own.LaneId)).ToArray());
+                            candidate=RoadEndpointEditing.Attach(candidate,endpoint.End,pivot.other.LaneId,parent,key.end,pivot.own.LaneId);
+                            var a=new RoadEndpointEditing.EndFrame(candidate,endpoint.End);var b=new RoadEndpointEditing.EndFrame(parent,key.end);
+                            if(pairs.All(p=>Vector3d.Between(a.Port(p.other.LaneId),b.Port(p.own.LaneId)).Length<0.00001&&Math.Abs(a.Section.Widths[a.Index(p.other.LaneId)]-b.Section.Widths[b.Index(p.own.LaneId)])<0.00001))break;
+                        }
+                        upserts[before.Id]=candidate;Enqueue(before.Id,endpoint.End);var far=endpoint.End==RoadEnd.Start?RoadEnd.End:RoadEnd.Start;if(Changed(before,candidate,far))Enqueue(before.Id,far);
+                    }
+                    else
+                    {
+                        if(endpoint.End!=RoadEnd.End)throw new ArgumentException("Zewnętrzne połączenie nie może prowadzić do wnętrza węzła.");
+                        var original=junctions.TryGetValue(owner.Id,out var updated)?updated:owner;
+                        var parentFrame=new RoadEndpointEditing.EndFrame(parent,key.end);var oldFrame=new RoadEndpointEditing.EndFrame(before,endpoint.End);
+                        var widths=pairs.Select(p=>parentFrame.Section.Widths[parentFrame.Index(p.own.LaneId)]).ToArray();if(widths.Max()-widths.Min()>0.001)throw new ArgumentException("Połączony wlot wymaga niejednakowych szerokości pasów. Rozdziel przekroje profilem przejścia.");
+                        var tangent=parentFrame.Tangent*(key.end==endpoint.End?-1:1);int index=original.Arms.ToList().IndexOf(before.Id);var approach=original.Settings.Approaches[index].With(width:widths[0]);
+                        var p=approach.Profile();var temp=p.Apply(before);var section=RoadCrossSection.At(temp,0,100);
+                        int lane=oldFrame.Index(pivot.other.LaneId);var right=new Vector3d(tangent.Z,0,-tangent.X);var end=(right*-section.Centre(lane)).AddTo(parentFrame.Port(pivot.own.LaneId));
+                        var start=(tangent*-approach.Length).AddTo(end);double yaw=original.Settings.YawDegrees*Math.PI/180;var offset=Vector3d.Between(original.Centre,start);
+                        double angle=Math.Atan2(tangent.Z,tangent.X)-yaw;double x=Math.Cos(yaw)*offset.X+Math.Sin(yaw)*offset.Z,z=-Math.Sin(yaw)*offset.X+Math.Cos(yaw)*offset.Z;
+                        approach=approach.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*approach.Distance,offsetZ:z-Math.Sin(angle)*approach.Distance);
+                        if(Math.Abs(end.Y-original.Centre.Y)>0.001)throw new ArgumentException("Połączone skrzyżowania są na wspólnym poziomie; zmiana wysokości wymaga najazdu.");
+                        var rebuilt=JunctionGenerator.Create(map,original.Centre,original.Settings.WithApproach(index,approach),original,deferPlacement:true);
+                        if(!rebuilt.Valid)throw new ArgumentException("Połączony węzeł: "+rebuilt.Error);junctions[original.Id]=rebuilt.Junction;geometries[original.Id]=rebuilt.Geometry;
+                        foreach(var road in rebuilt.Roads){var old=Road(road.Id);upserts[road.Id]=road;if(road.Id==before.Id||Changed(old,road,RoadEnd.End))Enqueue(road.Id,RoadEnd.End);}
+                    }
+                }
+            }
+            foreach(var link in links.Where(c=>upserts.ContainsKey(c.From.RoadId)||upserts.ContainsKey(c.To.RoadId)))
+            {
+                var a=new RoadEndpointEditing.EndFrame(Road(link.From.RoadId),link.From.End);var b=new RoadEndpointEditing.EndFrame(Road(link.To.RoadId),link.To.End);
+                if(Vector3d.Between(a.Port(link.From.LaneId),b.Port(link.To.LaneId)).Length>0.001||Vector3d.Dot(a.Tangent,b.Tangent)*(link.From.End==link.To.End?-1:1)<0.999999)
+                    throw new ArgumentException("Ograniczenia połączonych wlotów są sprzeczne. Rozsuń węzły lub popraw przekrój; mapa pozostaje bez zmian.");
+            }
+            foreach(var rule in map.Entities.Values.OfType<SpeedLimit>())
+            {
+                if(removed.Contains(rule.RoadId)){deletes.Add(rule.Id);continue;}
+                if(!upserts.TryGetValue(rule.RoadId,out var e)||!(e is Road next))continue;var old=(Road)map.Entities[rule.RoadId];
+                if(rule.LaneId.HasValue&&!next.Lanes.Any(l=>l.Id==rule.LaneId)){deletes.Add(rule.Id);continue;}
+                var a=AlignmentTable.Build(old.Alignment,old.Elevation);var b=AlignmentTable.Build(next.Alignment,next.Elevation);
+                if(rule.StationMetres>a.Length+1e-7)throw new ArgumentException("Reguła leży poza drogą. Popraw ją przed przebudową.");
+                upserts[rule.Id]=new SpeedLimit(rule.Id,next.Id,rule.LaneId,b.StationAtParameter(a.ParameterAtStation(rule.StationMetres)),rule.MetresPerSecond);
+            }
+            foreach(var j in junctions.Values)upserts[j.Id]=j;
+            var plan=new JunctionEditPlan(map,proposal.Junction,upserts.Values,deletes,$"Przebudowano węzły: {junctions.Count}, odcinki: {upserts.Values.OfType<Road>().Count()}. Usunięte wloty: {removed.Count}, zależne obiekty: {deletes.Count-removed.Count}. Ctrl+Z cofa całość.",geometries);
+            var final=plan.Apply(map,map.Revision);
+            foreach(var road in upserts.Values.OfType<Road>()){var g=RoadGeometry.Build(road);if(!map.Area.Contains(g.Bounds.Min)||!map.Area.Contains(g.Bounds.Max))throw new ArgumentException("Przebudowana nawierzchnia wychodzi poza mapę.");}
+            foreach(var j in junctions.Values)
+            {
+                var own=j.Arms.ToHashSet();var without=final.WithEntities(final.Entities.Values.Where(e=>e.Id!=j.Id&&!own.Contains(e.Id)&&!(e is LaneConnection c&&(own.Contains(c.From.RoadId)||own.Contains(c.To.RoadId)))&&!(e is SpeedLimit r&&own.Contains(r.RoadId))),final.Revision);
+                var roads=j.Arms.Select(id=>(Road)final.Entities[id]).ToArray();JunctionRules.ValidatePlacement(without,j,roads,geometries[j.Id],null);
+            }
+            return plan;
+        }
+        private static Road FitWidths(Road original,Road candidate,RoadEnd end,Road target,RoadEnd targetEnd,(EntityId own,EntityId other)[] pairs)
+        {
+            var before=AlignmentTable.Build(original.Alignment,original.Elevation);var axis=AlignmentTable.Build(candidate.Alignment,candidate.Elevation);var tf=new RoadEndpointEditing.EndFrame(target,targetEnd);double length=axis.Length,blend=Math.Min(30,length/3);
+            var values=pairs.ToDictionary(p=>p.own,p=>tf.Section.Widths[tf.Index(p.other)]);
+            if(pairs.Length==candidate.Lanes.Count(l=>l.IsMotorLane)&&pairs.Length==target.Lanes.Count(l=>l.IsMotorLane))
+            {
+                var a=candidate.Lanes;var b=target.Lanes;bool reverse=end==targetEnd;
+                foreach(bool left in new[]{true,false})
+                {int i=left?0:a.Count-1,j=left!=reverse?0:b.Count-1;if(a[i].Kind==LaneKind.Shoulder&&b[j].Kind==LaneKind.Shoulder)values[a[i].Id]=tf.Section.Widths[j];}
+            }
+            var lanes=original.Lanes.Select(l=>
+            {
+                if(!values.TryGetValue(l.Id,out double width))return l;
+                double boundary=end==RoadEnd.Start?blend:length-blend;
+                double At(double s)=>l.WidthAt(s/length*before.Length,before.Length);
+                var stations=new[]{0.0,length,boundary}.Concat(l.WidthProfile?.Stations(before.Length).Select(s=>s/before.Length*length).Where(s=>s>0&&s<length&&(end==RoadEnd.Start?s>boundary:s<boundary))??Array.Empty<double>()).Distinct().OrderBy(s=>s);
+                return new Lane(l.Id,l.Direction,l.WidthMetres,l.Kind,l.Access,l.RightMarking,l.Turns,new LaneWidthProfile(stations.Select(s=>new LaneWidthKey(s,end==RoadEnd.Start?s<boundary?width+(At(boundary)-width)*s/blend:At(s):s>boundary?At(boundary)+(width-At(boundary))*(s-boundary)/blend:At(s))),WidthCoordinate.ReferenceMetres),l.Carriageway);
+            }).ToArray();
+            var road=candidate.With(lanes:lanes);return RoadProfiles.RepairRelations(RoadProfileDefinition.FromRoad(road),length).Apply(road);
+        }
+    }
+}

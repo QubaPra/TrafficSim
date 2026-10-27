@@ -47,7 +47,7 @@ namespace TrafficSim.Geometry
         public static PolygonMesh Triangulate(IEnumerable<IReadOnlyList<Point2d>> contours)
         {
             var paths=contours.ToArray();if(paths.Length==0)return new PolygonMesh(Array.Empty<Point2d>(),Array.Empty<int>());
-            Paths(paths);var tess=new Tess();
+            Paths(paths);var tess=new Tess(new CheckedPool());
             foreach(var path in paths)tess.AddContour(path.Select(p=>new ContourVertex{Position=new Vec3(p.X,p.Y,0)}).ToArray());
             try{tess.Tessellate(WindingRule.NonZero,ElementType.Polygons,3,null,new Vec3(0,0,1));}
             catch(InvalidOperationException e){throw new ArgumentException("Nie można triangulować konturów.",e);}
@@ -63,6 +63,31 @@ namespace TrafficSim.Geometry
             double perimeter=paths.Sum(p=>Enumerable.Range(0,p.Count).Sum(i=>{var a=p[i];var b=p[(i+1)%p.Count];return Math.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Y-b.Y)*(a.Y-b.Y));}));
             if(Math.Abs(actual-Math.Abs(expected))>Math.Max(1e-7,perimeter*PrecisionMetres))throw new ArgumentException("Triangulacja nie zachowuje powierzchni w tolerancji backendu.");
             return new PolygonMesh(vertices,triangles);
+        }
+        // The vendor's DEBUG pool scans its entire queue on every return. Keep the
+        // duplicate-return invariant, but use identity membership instead of O(n²) scans.
+        private sealed class CheckedPool : DefaultPool
+        {
+            public override void Register<T>(ITypePool typePool)=>base.Register<T>(new CheckedTypePool<T>());
+        }
+        private sealed class CheckedTypePool<T> : ITypePool where T:class,Pooled<T>,new()
+        {
+            private readonly Queue<T> available=new Queue<T>();
+            private readonly HashSet<T> members=new HashSet<T>(new IdentityComparer<T>());
+            public object Get()
+            {
+                if(available.Count==0)return new T();
+                var value=available.Dequeue();members.Remove(value);return value;
+            }
+            public void Return(object obj)
+            {
+                var value=(T)obj;if(!members.Add(value))throw new InvalidOperationException("object already pooled");available.Enqueue(value);
+            }
+        }
+        private sealed class IdentityComparer<T> : IEqualityComparer<T> where T:class
+        {
+            public bool Equals(T a,T b)=>ReferenceEquals(a,b);
+            public int GetHashCode(T value)=>System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value);
         }
     }
 }

@@ -1,6 +1,6 @@
 # E1 — rdzeń dokumentu i edycji
 
-Aktualizacja E7.2: format v6 dodaje niezależne ustawienia wlotów, a encja Junction zastępuje TJunction. Migracja v5 nie regeneruje dróg ani krzywych i zachowuje ID, Enabled, połączenia oraz reguły. Powierzchnie jezdni/pobocza są odtwarzalne z danych. Szczegóły: [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md).
+Aktualizacja E7.3: format v7 dodaje ręczne narożniki oraz flagi autorstwa par pasów i torów. Migracja v6 zachowuje ID i krzywe, dodając puste nadpisania. `JunctionEditPlan` publikuje zmianę węzła i podłączonych dróg jako jedną transakcję. Szczegóły: [JUNCTION_EDITING.md](JUNCTION_EDITING.md). Wcześniejszy format v6 i niezależne wloty opisano w [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md).
 
 Aktualizacja E6: [NETWORK_TOPOLOGY.md](NETWORK_TOPOLOGY.md) opisuje niezmienny snapshot sieci, remapping stacji/pasów przy podziale i scalaniu oraz rozdzielenie zapisu szkicu od kontroli gotowości. Opis poniżej dokumentuje pierwotny kontrakt rdzenia; E6 korzysta z tych samych transakcji i formatu mapy v4.
 

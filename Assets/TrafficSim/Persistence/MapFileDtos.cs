@@ -148,6 +148,7 @@ namespace TrafficSim.Persistence
         [DataMember(Name="arms",IsRequired=true)] public string[] Arms;
         [DataMember(Name="movements",IsRequired=true)] public MovementDto[] Movements;
         [DataMember(Name="approaches")] public ApproachDto[] Approaches;
+        [DataMember(Name="corners")] public CornerDto[] Corners;
     }
     [DataContract]
     internal sealed class ApproachDto
@@ -172,5 +173,17 @@ namespace TrafficSim.Persistence
         [DataMember(Name="turn",IsRequired=true)] public string Turn;
         [DataMember(Name="enabled",IsRequired=true)] public bool Enabled;
         [DataMember(Name="path",IsRequired=true)] public SegmentDto[] Path;
+        [DataMember(Name="manualConnection")] public bool ManualConnection;
+        [DataMember(Name="manualPath")] public bool ManualPath;
+    }
+    [DataContract]
+    internal sealed class CornerDto
+    {
+        [DataMember(Name="fromArm",IsRequired=true)] public string From;
+        [DataMember(Name="toArm",IsRequired=true)] public string To;
+        [DataMember(Name="firstX",IsRequired=true)] public double FirstX;
+        [DataMember(Name="firstZ",IsRequired=true)] public double FirstZ;
+        [DataMember(Name="secondX",IsRequired=true)] public double SecondX;
+        [DataMember(Name="secondZ",IsRequired=true)] public double SecondZ;
     }
 }

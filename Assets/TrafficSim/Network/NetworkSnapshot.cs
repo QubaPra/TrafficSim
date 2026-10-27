@@ -86,7 +86,7 @@ namespace TrafficSim.Network
     /// <summary>Immutable CSR graph. Contains no scenes, mutable authoring collections or Unity references.</summary>
     public sealed class NetworkSnapshot
     {
-        public const int CompilerVersion=3;
+        public const int CompilerVersion=4;
         public EntityId MapId { get; }
         public MapCoordinates Coordinates { get; }
         public long SourceRevision { get; }

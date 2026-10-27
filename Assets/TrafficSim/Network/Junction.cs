@@ -62,6 +62,7 @@ namespace TrafficSim.Network
         public JunctionSettings WithApproach(int index,JunctionApproach approach)
         {if(index<0||index>=Approaches.Count)throw new ArgumentOutOfRangeException(nameof(index));return new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,YawDegrees,Height,Approaches.Select((a,i)=>i==index?approach:a));}
         public JunctionSettings WithGlobal(double? yaw=null,double? height=null)=>new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,yaw??YawDegrees,height??Height,Approaches);
+        public JunctionSettings WithApproaches(IEnumerable<JunctionApproach> approaches)=>new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,YawDegrees,Height,approaches);
         public Vector3d Outward(int arm)
         {double angle=(YawDegrees+Approaches[arm].AngleDegrees)*Math.PI/180;return new Vector3d(Math.Cos(angle),0,Math.Sin(angle));}
         public WorldPoint Start(WorldPoint centre,int arm)
@@ -77,9 +78,12 @@ namespace TrafficSim.Network
         public JunctionTurn Turn { get; }
         public ReferenceAlignment Path { get; }
         public bool Enabled { get; }
-        public JunctionMovement(EntityId id,LaneEndpoint from,LaneEndpoint to,JunctionTurn turn,ReferenceAlignment path,bool enabled=true)
-        {if(id.IsEmpty||!Enum.IsDefined(typeof(JunctionTurn),turn))throw new ArgumentException("Niepoprawny ruch skrzyżowania.");Id=id;From=from??throw new ArgumentNullException(nameof(from));To=to??throw new ArgumentNullException(nameof(to));Path=path??throw new ArgumentNullException(nameof(path));Turn=turn;Enabled=enabled;}
-        public JunctionMovement WithEnabled(bool enabled)=>new JunctionMovement(Id,From,To,Turn,Path,enabled);
+        public bool ManualConnection { get; }
+        public bool ManualPath { get; }
+        public JunctionMovement(EntityId id,LaneEndpoint from,LaneEndpoint to,JunctionTurn turn,ReferenceAlignment path,bool enabled=true,bool manualConnection=false,bool manualPath=false)
+        {if(id.IsEmpty||!Enum.IsDefined(typeof(JunctionTurn),turn))throw new ArgumentException("Niepoprawny ruch skrzyżowania.");Id=id;From=from??throw new ArgumentNullException(nameof(from));To=to??throw new ArgumentNullException(nameof(to));Path=path??throw new ArgumentNullException(nameof(path));Turn=turn;Enabled=enabled;ManualConnection=manualConnection;ManualPath=manualPath;}
+        public JunctionMovement WithEnabled(bool enabled)=>new JunctionMovement(Id,From,To,Turn,Path,enabled,ManualConnection,ManualPath);
+        public JunctionMovement WithPath(ReferenceAlignment path,bool manual=true)=>new JunctionMovement(Id,From,To,Turn,path,Enabled,ManualConnection,manual);
     }
     public sealed class Junction : MapEntity
     {
@@ -87,15 +91,17 @@ namespace TrafficSim.Network
         public JunctionSettings Settings { get; }
         public IReadOnlyList<EntityId> Arms { get; }
         public IReadOnlyList<JunctionMovement> Movements { get; }
-        public Junction(EntityId id,WorldPoint centre,JunctionSettings settings,IEnumerable<EntityId> arms,IEnumerable<JunctionMovement> movements):base(id)
+        public IReadOnlyList<JunctionCorner> Corners { get; }
+        public Junction(EntityId id,WorldPoint centre,JunctionSettings settings,IEnumerable<EntityId> arms,IEnumerable<JunctionMovement> movements,IEnumerable<JunctionCorner> corners=null):base(id)
         {
             Settings=settings??throw new ArgumentNullException(nameof(settings));Centre=new WorldPoint(centre.X,settings.Height,centre.Z);
             var a=arms?.ToArray()??throw new ArgumentNullException(nameof(arms));var m=movements?.ToArray()??throw new ArgumentNullException(nameof(movements));
             if(a.Length!=settings.Approaches.Count||a.Distinct().Count()!=a.Length||a.Any(x=>x.IsEmpty)||m.Any(x=>x==null))throw new ArgumentException("Liczba wlotów nie pasuje do ustawień skrzyżowania.");
-            Arms=Array.AsReadOnly(a);Movements=Array.AsReadOnly(m);
+            Arms=Array.AsReadOnly(a);Movements=Array.AsReadOnly(m);Corners=Array.AsReadOnly((corners??Array.Empty<JunctionCorner>()).ToArray());
+            if(Corners.Any(c=>c==null||!a.Contains(c.FromArm)||!a.Contains(c.ToArm))||Corners.Select(c=>(c.FromArm,c.ToArm)).Distinct().Count()!=Corners.Count)throw new ArgumentException("Niepoprawne narożniki skrzyżowania.");
         }
         public Junction SetMovement(EntityId id,bool enabled)
-        {if(!Movements.Any(m=>m.Id==id))throw new ArgumentException("Nie znaleziono ruchu.");return new Junction(Id,Centre,Settings,Arms,Movements.Select(m=>m.Id==id?m.WithEnabled(enabled):m));}
+        {if(!Movements.Any(m=>m.Id==id))throw new ArgumentException("Nie znaleziono ruchu.");return new Junction(Id,Centre,Settings,Arms,Movements.Select(m=>m.Id==id?m.WithEnabled(enabled):m),Corners);}
     }
     public sealed class JunctionProposal
     {
@@ -122,16 +128,17 @@ namespace TrafficSim.Network
             LaneTurns turns=LaneTurns.None;foreach(var m in movements.Where(m=>m.From.LaneId==l.Id&&m.Enabled))turns|=m.Turn==JunctionTurn.Straight?LaneTurns.Straight:m.Turn==JunctionTurn.Left?LaneTurns.Left:LaneTurns.Right;
             return new Lane(l.Id,l.Direction,l.WidthMetres,l.Kind,l.Access,l.RightMarking,turns,l.WidthProfile,l.Carriageway);
         }));
-        public static JunctionProposal Create(MapDocument source,WorldPoint centre,JunctionSettings settings,Junction previous=null,EntityId? id=null,RoadSpatialIndex spatial=null,bool preserveAttachments=false)
+        public static JunctionProposal Create(MapDocument source,WorldPoint centre,JunctionSettings settings,Junction previous=null,EntityId? id=null,RoadSpatialIndex spatial=null,bool preserveAttachments=false,IReadOnlyList<EntityId> armIds=null,bool deferPlacement=false)
         {
             int count=settings.Approaches.Count;
-            if(previous!=null&&previous.Arms.Count!=count)throw new ArgumentException("Zmiana liczby wlotów jest zakresem następnego kroku edytora.");
-            var roads=new Road[count];var ids=previous?.Arms.ToArray()??Enumerable.Range(0,count).Select(_=>EntityId.New()).ToArray();
+            if(armIds==null&&previous!=null&&previous.Arms.Count!=count)throw new ArgumentException("Podaj mapowanie zmienionych wlotów.");
+            var roads=new Road[count];var ids=armIds?.ToArray()??previous?.Arms.ToArray()??Enumerable.Range(0,count).Select(_=>EntityId.New()).ToArray();
+            if(ids.Length!=count||ids.Distinct().Count()!=count)throw new ArgumentException("Niepoprawna lista identyfikatorów wlotów.");
             var movements=new List<JunctionMovement>();var at=new WorldPoint(centre.X,settings.Height,centre.Z);
             for(int arm=0;arm<count;arm++)
             {
                 var direction=settings.Outward(arm);var approach=settings.Approaches[arm];var p=approach.Profile();
-                if(previous!=null)p=RoadProfiles.MatchToRoad(p,(Road)source.Entities[ids[arm]]);else p=p.Instantiate();
+                if(source.Entities.TryGetValue(ids[arm],out var existing)&&existing is Road oldRoad)p=RoadProfiles.MatchToRoad(p,oldRoad);else p=p.Instantiate();
                 var start=settings.Start(at,arm);var a=new WorldPoint(start.X,0,start.Z);var b=(direction*approach.Length).AddTo(a);
                 roads[arm]=p.Apply(RoadAuthoring.Segment(ids[arm],"Wlot "+(arm+1),AlignmentSegment.Line(a,b),p.Lanes,settings.Height,settings.Height));
             }
@@ -158,18 +165,40 @@ namespace TrafficSim.Network
                         var first=old.Path.Segments[0];var last=old.Path.Segments.Last();
                         compatible=Vector3d.Between(first.Start,start).Length<1e-6&&Vector3d.Between(last.End,end).Length<1e-6&&Vector3d.Dot(CurveMath.Derivative(first,0).Normalized,incoming)>1-1e-10&&Vector3d.Dot(CurveMath.Derivative(last,1).Normalized,outgoing)>1-1e-10;
                     }
-                    movements.Add(new JunctionMovement(old?.Id??EntityId.New(),new LaneEndpoint(roads[from].Id,a[lane].Id,RoadEnd.Start),new LaneEndpoint(roads[to].Id,b[target].Id,RoadEnd.Start),turn,compatible?old.Path:path,old?.Enabled??true));
+                    if(old?.ManualPath==true&&!compatible)path=JunctionPathEditing.Retarget(old.Path,start,end,incoming,outgoing,previous,at,settings);
+                    movements.Add(new JunctionMovement(old?.Id??EntityId.New(),new LaneEndpoint(roads[from].Id,a[lane].Id,RoadEnd.Start),new LaneEndpoint(roads[to].Id,b[target].Id,RoadEnd.Start),turn,compatible?old.Path:path,old?.Enabled??true,old?.ManualConnection??false,old?.ManualPath??false));
                 }
             }
+            if(previous!=null)foreach(var old in previous.Movements.Where(m=>m.ManualConnection&&!movements.Any(n=>n.From.LaneId==m.From.LaneId&&n.To.LaneId==m.To.LaneId)))
+            {
+                var a=roads.FirstOrDefault(r=>r.Id==old.From.RoadId);var b=roads.FirstOrDefault(r=>r.Id==old.To.RoadId);
+                if(a==null||b==null||!a.Lanes.Any(l=>l.Id==old.From.LaneId)||!b.Lanes.Any(l=>l.Id==old.To.LaneId))continue;
+                var incoming=new RoadEndpointEditing.EndFrame(a,RoadEnd.Start);var outgoing=new RoadEndpointEditing.EndFrame(b,RoadEnd.Start);
+                var turn=Vector3d.Dot(incoming.Tangent*-1,outgoing.Tangent)>Math.Cos(Math.PI/6)?JunctionTurn.Straight:incoming.Tangent.X*-outgoing.Tangent.Z+incoming.Tangent.Z*outgoing.Tangent.X>0?JunctionTurn.Left:JunctionTurn.Right;
+                var path=JunctionPathEditing.Retarget(old.Path,incoming.Port(old.From.LaneId),outgoing.Port(old.To.LaneId),incoming.Tangent*-1,outgoing.Tangent,previous,at,settings);
+                movements.Add(new JunctionMovement(old.Id,old.From,old.To,turn,path,old.Enabled,true,old.ManualPath));
+            }
             for(int arm=0;arm<count;arm++)roads[arm]=Arrows(roads[arm],movements);
-            var junction=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,movements);JunctionGeometry geometry=null;string error=null;
+            var junction=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,movements,previous?.Corners.Where(c=>ids.Contains(c.FromArm)&&ids.Contains(c.ToArm)));JunctionGeometry geometry=null;string error=null;
             try
             {
-                if(previous!=null&&previous.Movements.Any(old=>!old.Enabled&&!movements.Any(m=>m.Id==old.Id)))throw new ArgumentException("Zmiana usunęłaby ręcznie wyłączony przejazd. Najpierw przywróć ten przejazd albo zachowaj jego pasy.");
+                if(previous!=null&&previous.Movements.Any(old=>(!old.Enabled||old.ManualConnection||old.ManualPath)&&ids.Contains(old.From.RoadId)&&ids.Contains(old.To.RoadId)&&!movements.Any(m=>m.Id==old.Id)))throw new ArgumentException("Zmiana usunęłaby ręczny lub wyłączony przejazd. Najpierw usuń jego nadpisanie albo zachowaj pasy.");
+                var shape=JunctionGeometry.Build(junction,roads.ToDictionary(r=>r.Id),false);
+                for(int i=0;i<movements.Count;i++)
+                {
+                    var movement=movements[i];if(movement.ManualPath||shape.PathFits(junction,movement))continue;
+                    var s=movement.Path.Segments[0];if(movement.Path.Segments.Count!=1)continue;
+                    foreach(double scale in new[]{0.8,0.9,1.1,1.2,1.35,1.5,0.65})
+                    {
+                        var path=new ReferenceAlignment(new[]{AlignmentSegment.Bezier(s.Start,(Vector3d.Between(s.Start,s.Control1)*scale).AddTo(s.Start),(Vector3d.Between(s.End,s.Control2)*scale).AddTo(s.End),s.End)});
+                        var candidate=movement.WithPath(path,false);if(shape.PathFits(junction,candidate)){movements[i]=candidate;break;}
+                    }
+                }
+                junction=new Junction(junction.Id,at,settings,ids,movements,junction.Corners);
                 geometry=JunctionGeometry.Build(junction,roads.ToDictionary(r=>r.Id));
                 foreach(var road in roads){var g=RoadGeometry.Build(road);if(!source.Area.Contains(g.Bounds.Min)||!source.Area.Contains(g.Bounds.Max))throw new ArgumentException("Skrzyżowanie wychodzi poza mapę.");}
                 if(!source.Area.Contains(geometry.Bounds.Min)||!source.Area.Contains(geometry.Bounds.Max))throw new ArgumentException("Skrzyżowanie wychodzi poza mapę.");
-                JunctionRules.ValidatePlacement(source,junction,roads,geometry,previous,spatial,preserveAttachments);
+                if(!deferPlacement)JunctionRules.ValidatePlacement(source,junction,roads,geometry,previous,spatial,preserveAttachments);
             }
             catch(ArgumentException e){error=e.Message;}
             string summary=null;

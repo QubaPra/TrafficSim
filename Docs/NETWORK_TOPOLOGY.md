@@ -1,6 +1,6 @@
 # E6 — topologia, podział/scalanie i kompilacja sieci
 
-Aktualizacja E7.2: wspólna encja Junction i v6 niezależnych wlotów zastępują sztywny T. Wersja kompilatora wynosi 3; snapshot jest nadal niezależny od bibliotek wielokątów i renderingu. [Aktualny model i migracja](JUNCTION_GEOMETRY.md).
+Aktualizacja E7.3: wspólna encja Junction obsługuje ręczne pary pasów i wielosegmentowe tory, a format v7 zapisuje ich autorstwo i narożniki. Wersja kompilatora wynosi 4; snapshot jest nadal niezależny od bibliotek wielokątów i renderingu. [Aktualny model, transakcje i migracja](JUNCTION_EDITING.md); [fundament wlotów i powierzchni](JUNCTION_GEOMETRY.md).
 
 E5 zaakceptowano i zapisano w commicie `0b4c0a5d`, a E6 w `eb00fe8`. E6 wykorzystuje zaczepy pasów, zapisane `LaneConnection`, relacje Merge/Split/LaneChange oraz wspólne ramy końców dróg. Nie tworzy drugiego sposobu łączenia. Aktualizacja E7.1: [T_JUNCTIONS.md](T_JUNCTIONS.md) opisuje ruchy skrzyżowania w snapshotcie, wersję kompilatora 2 i mapy v5. Poniższy opis pozostaje kontraktem bazowym E6.
 
