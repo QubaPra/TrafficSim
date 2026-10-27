@@ -10,6 +10,18 @@ namespace TrafficSim.Tests
 {
     public sealed class NetworkCompilationTests
     {
+        [TestCase(122.115459192586)][TestCase(100.00000000000003)][TestCase(127.3176794311123)][TestCase(246.112435432311)]
+        public void TrueEndpointStationsAlwaysExistForNonIntegralConnectedRoadLengths(double length)
+        {
+            var a=Road(1,0,length);var b=Road(1,length,length+100);var map=Map(new[]{a,b});var lane=a.Lanes.Single(l=>l.IsMotorLane);
+            foreach(bool strict in new[]{false,true})
+            {
+                var result=NetworkCompiler.Compile(map,new NetworkCompileOptions(strict));Assert.That(result.Snapshot,Is.Not.Null);
+                Assert.That(result.Snapshot.CanReach(lane.Id,b.Lanes.Single(l=>l.IsMotorLane).Id),Is.True);
+                double actual=RoadGeometry.Build(a).Axis.Length;
+                Assert.That(result.Snapshot.Nodes.Any(n=>result.Snapshot.Lanes[n.Lane].LaneId==lane.Id&&n.Station==actual),Is.True);
+            }
+        }
         private static Road Road(int kind,double from=0,double to=100,double z=0)
         {var p=RoadProfiles.Create(kind).Instantiate();var r=RoadAuthoring.Segment(EntityId.New(),"Compile",AlignmentSegment.Line(new WorldPoint(from,0,z),new WorldPoint(to,0,z)),p.Lanes,0,0);return RoadProfiles.RepairRelations(p,Math.Abs(to-from)).Apply(r);}
         private static MapDocument Map(Road[] roads,bool connect=true)

@@ -147,6 +147,21 @@ namespace TrafficSim.Persistence
         [DataMember(Name="yawDegrees",IsRequired=true)] public double YawDegrees;
         [DataMember(Name="arms",IsRequired=true)] public string[] Arms;
         [DataMember(Name="movements",IsRequired=true)] public MovementDto[] Movements;
+        [DataMember(Name="approaches")] public ApproachDto[] Approaches;
+    }
+    [DataContract]
+    internal sealed class ApproachDto
+    {
+        [DataMember(Name="angleDegrees",IsRequired=true)] public double Angle;
+        [DataMember(Name="distance",IsRequired=true)] public double Distance;
+        [DataMember(Name="length",IsRequired=true)] public double Length;
+        [DataMember(Name="incoming",IsRequired=true)] public int Incoming;
+        [DataMember(Name="outgoing",IsRequired=true)] public int Outgoing;
+        [DataMember(Name="laneWidth",IsRequired=true)] public double Width;
+        [DataMember(Name="leftShoulder",IsRequired=true)] public double Left;
+        [DataMember(Name="rightShoulder",IsRequired=true)] public double Right;
+        [DataMember(Name="offsetX",IsRequired=true)] public double OffsetX;
+        [DataMember(Name="offsetZ",IsRequired=true)] public double OffsetZ;
     }
     [DataContract]
     internal sealed class MovementDto

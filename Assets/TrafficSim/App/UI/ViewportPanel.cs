@@ -38,7 +38,7 @@ namespace TrafficSim.App
         private Button splitRoad,mergeRoads;
         private Label networkSummary,networkDetails;
         private NetworkCompilation shownCompilation;
-        private TJunctionPanel junctions;
+        private JunctionPanel junctions;
         private void Start() { started = true; Bind(); }
         private void OnEnable() { if (started) Bind(); }
         private void OnDisable() { if (viewport) viewport.Panel = null; }
@@ -135,7 +135,7 @@ namespace TrafficSim.App
             undo.clicked += () => { if (application.History.CanUndo) application.History.Undo(); };
             redo.clicked += () => { if (application.History.CanRedo) application.History.Redo(); };
             profiles=new RoadProfilePanel(root,roads,viewport);
-            junctions=new TJunctionPanel(root,roads);
+            junctions=new JunctionPanel(root,roads);
             selectionOverlay=new SelectionOverlay();root.Add(selectionOverlay);
         }
         private void ApplyArea()

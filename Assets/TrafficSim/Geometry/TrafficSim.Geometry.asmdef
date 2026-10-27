@@ -2,7 +2,9 @@
   "name": "TrafficSim.Geometry",
   "rootNamespace": "TrafficSim.Geometry",
   "references": [
-    "TrafficSim.Core"
+    "TrafficSim.Core",
+    "TrafficSim.Vendor.Clipper2",
+    "TrafficSim.Vendor.LibTessDotNet"
   ],
   "noEngineReferences": true
 }

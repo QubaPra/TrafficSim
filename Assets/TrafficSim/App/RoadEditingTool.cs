@@ -23,13 +23,15 @@ namespace TrafficSim.App
         private RoadRenderWorld rendering;
         private RoadHandle dragHandle;
         private Road original;
-        private TJunctionProposal junctionProposal;
-        private TJunctionSettings previewSettings;
+        private JunctionProposal junctionProposal;
+        private Junction dragJunction;
+        private JunctionProposal dockingProposal;
+        private JunctionSettings previewSettings;
         private WorldPoint? junctionPoint;
         private EntityId junctionId;
-        public TJunctionSettings JunctionSettings { get; private set; }=new TJunctionSettings();
+        public JunctionSettings JunctionSettings { get; private set; }=new JunctionSettings();
         public bool ShowJunctionPaths { get=>rendering?.ShowJunctionPaths??true;set{if(rendering!=null)rendering.ShowJunctionPaths=value;} }
-        public TJunction SelectedJunction=>app!=null&&viewport.SelectionHit.HasValue&&app.Document.Entities.TryGetValue(viewport.SelectionHit.Value.OwnerId,out var e)?e as TJunction:null;
+        public Junction SelectedJunction=>app!=null&&viewport.SelectionHit.HasValue&&app.Document.Entities.TryGetValue(viewport.SelectionHit.Value.OwnerId,out var e)?e as Junction:null;
         public bool JunctionGeometryLocked=>SelectedJunction!=null&&(app.Document.Entities.Values.OfType<LaneConnection>().Any(c=>SelectedJunction.Arms.Contains(c.From.RoadId)||SelectedJunction.Arms.Contains(c.To.RoadId))||app.Document.Entities.Values.OfType<SpeedLimit>().Any(r=>SelectedJunction.Arms.Contains(r.RoadId)));
         private LaneEndpoint dragSocket,previousDragTarget;
         private RoadEndpointEditing.EndFrame dragEndFrame;
@@ -78,7 +80,8 @@ namespace TrafficSim.App
         public bool Continuing { get; private set; }
         public WorldPoint? HeightLabelPoint => rendering?.HeightLabelPoint;
         public double SelectedHeightMetres => rendering?.SelectedHeightMetres ?? 0;
-        public RoadPreviewState PreviewState =>Mode==RoadToolMode.JunctionT?junctionProposal==null?RoadPreviewState.None:junctionProposal.Valid?RoadPreviewState.Valid:RoadPreviewState.Invalid:validator.State;
+        public RoadPreviewState PreviewState =>Mode==RoadToolMode.JunctionT?junctionProposal==null?RoadPreviewState.None:junctionProposal.Valid?RoadPreviewState.Valid:RoadPreviewState.Invalid:
+            dragJunction!=null?dockingProposal==null?RoadPreviewState.None:dockingProposal.Valid?RoadPreviewState.Valid:RoadPreviewState.Invalid:validator.State;
         public bool HasPreviewWarning => validator.State == RoadPreviewState.Valid && !string.IsNullOrEmpty(validator.Result?.Warning);
         public string PreviewDiagnostic { get; private set; } = "";
         public RoadToolMode Mode { get; private set; }
@@ -106,12 +109,12 @@ namespace TrafficSim.App
         private void OnDestroy() { validator.Dispose(); rendering?.Dispose(); }
         public void ToggleMode(RoadToolMode requested) => SetMode(Mode == requested ? RoadToolMode.Select : requested);
         public void ReportStatus(string message)=>Status=message;
-        public bool SetJunctionSettings(TJunctionSettings settings)
+        public bool SetJunctionSettings(JunctionSettings settings)
         {
             try
             {
                 if(Mode==RoadToolMode.Select&&SelectedJunction!=null)
-                {var plan=TJunctionGenerator.Create(app.Document,SelectedJunction.Centre,settings,SelectedJunction,spatial:viewport.Roads);return PublishJunction(plan,"Zmień parametry T");}
+                {var plan=JunctionGenerator.Create(app.Document,SelectedJunction.Centre,settings,SelectedJunction,spatial:viewport.Roads);return PublishJunction(plan,"Zmień parametry T");}
                 JunctionSettings=settings;junctionPoint=null;return true;
             }
             catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}
@@ -119,16 +122,16 @@ namespace TrafficSim.App
         public bool SetJunctionMovement(EntityId movement,bool enabled)
         {
             if(SelectedJunction==null)return false;
-            try{return PublishJunction(TJunctionGenerator.SetMovement(app.Document,SelectedJunction,movement,enabled),"Zmień dozwolony przejazd T");}
+            try{return PublishJunction(JunctionGenerator.SetMovement(app.Document,SelectedJunction,movement,enabled),"Zmień dozwolony przejazd T");}
             catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}
         }
-        private bool PublishJunction(TJunctionProposal plan,string description)
+        private bool PublishJunction(JunctionProposal plan,string description)
         {
             if(!plan.Valid){Status=plan.Error;return false;}
             if(!ReferenceEquals(plan.Source,app.Document))throw new InvalidOperationException("Mapa zmieniła się. Ponów ustawienie T.");
-            var entities=plan.Roads.Cast<MapEntity>().Append(plan.Junction).Select(e=>app.Document.Entities.ContainsKey(e.Id)?EntityEdit.Update(e):EntityEdit.Create(e)).ToArray();
+            var entities=RoadEdits(plan.Roads,Array.Empty<EntityId>(),plan.Junction).Concat(new[]{app.Document.Entities.ContainsKey(plan.Junction.Id)?EntityEdit.Update(plan.Junction):EntityEdit.Create(plan.Junction)}).ToArray();
             Cancel();app.History.Execute(description,entities,app.Document.Revision);viewport.SelectRoads(new[]{plan.Junction.Id},plan.Junction.Id,plan.Junction.Centre,false);
-            Status="Skrzyżowanie T · zewnętrzne zaczepy służą do podłączania dróg. Ctrl+Z: cofnij.";return true;
+            Status=plan.ChangeSummary??"Skrzyżowanie · zewnętrzne zaczepy służą do podłączania dróg. Ctrl+Z: cofnij.";return true;
         }
         public bool SplitSelected()
         {
@@ -162,6 +165,7 @@ namespace TrafficSim.App
         {
             CancelSelectionGesture();
             junctionProposal=null;junctionPoint=null;previewSettings=null;
+            dragJunction=null;dockingProposal=null;
             knots.Clear(); strokeIds.Clear(); candidates.Clear(); previewGeometry.Clear();
             dragHandle = null; original = null; baseDocument = null; previousPoint = null;
             dragSocket=null;previousDragTarget=null;dragEndFrame=null;dragMoved=false;dragResolver?.Reset();dragJointRoads.Clear();dragOriginalSelection=null;
@@ -199,7 +203,7 @@ namespace TrafficSim.App
                 if(viewport.SnapEnabled&&!viewport.SnapSuppressed)placePoint=new WorldPoint(Math.Round(placePoint.X/viewport.SnapSpacing)*viewport.SnapSpacing,JunctionSettings.Height,Math.Round(placePoint.Z/viewport.SnapSpacing)*viewport.SnapSpacing);
                 if(!junctionPoint.HasValue||!junctionPoint.Value.Equals(placePoint)||!ReferenceEquals(previewSettings,JunctionSettings)||junctionProposal!=null&&!ReferenceEquals(junctionProposal.Source,app.Document))
                 {
-                    junctionPoint=placePoint;previewSettings=JunctionSettings;junctionProposal=TJunctionGenerator.Create(app.Document,placePoint,JunctionSettings,id:junctionId,spatial:viewport.Roads);
+                    junctionPoint=placePoint;previewSettings=JunctionSettings;junctionProposal=JunctionGenerator.Create(app.Document,placePoint,JunctionSettings,id:junctionId,spatial:viewport.Roads);
                     rendering.ShowJunctionPreview(junctionProposal);PreviewDiagnostic=junctionProposal.Error??"Można wstawić T.";
                 }
                 if(viewport.PointerPressed&&junctionProposal?.Valid==true)
@@ -289,24 +293,27 @@ namespace TrafficSim.App
         {
             if(selectionDocument==null)return;
             if(cancel||!ReferenceEquals(selectionDocument,app.Document)){CancelSelectionGesture();return;}
-            TraceSelection(screen);
-            bool area=lasso.Count>=3 && lasso.Any(p=>(p-lasso[0]).sqrMagnitude>36);
-            if(area)
+            try
             {
-                var ids=rendering.QueryLasso(lasso,false,viewport.ActiveHeight,viewport.PickHeightTolerance);
-                WorldPoint? focus=null;
-                if(ids.Length>0)
+                TraceSelection(screen);
+                bool area=lasso.Count>=3 && lasso.Any(p=>(p-lasso[0]).sqrMagnitude>36);
+                if(area)
                 {
-                    var bounds=ids.Select(id=>rendering.GeometryFor(id).Bounds).ToArray();
-                    focus=new WorldPoint((bounds.Min(b=>b.Min.X)+bounds.Max(b=>b.Max.X))/2,(bounds.Min(b=>b.Min.Y)+bounds.Max(b=>b.Max.Y))/2,(bounds.Min(b=>b.Min.Z)+bounds.Max(b=>b.Max.Z))/2);
+                    var ids=rendering.QueryLasso(lasso,false,viewport.ActiveHeight,viewport.PickHeightTolerance);
+                    WorldPoint? focus=null;
+                    if(ids.Length>0)
+                    {
+                        var bounds=ids.Select(rendering.BoundsFor).Where(b=>b.HasValue).Select(b=>b.Value).ToArray();
+                        if(bounds.Length>0)focus=new WorldPoint((bounds.Min(b=>b.Min.X)+bounds.Max(b=>b.Max.X))/2,(bounds.Min(b=>b.Min.Y)+bounds.Max(b=>b.Max.Y))/2,(bounds.Min(b=>b.Min.Z)+bounds.Max(b=>b.Max.Z))/2);
+                    }
+                    var chosen=selectionAdd?selectionBefore.Roads.Concat(ids).Distinct().ToArray():ids;
+                    viewport.SelectRoads(chosen,ids.Length>0?(EntityId?)ids[0]:selectionAdd?selectionBefore.Active:null,focus??selectionBefore.Point);
+                    Status=$"Zaznaczono {chosen.Length} odc.";
                 }
-                var chosen=selectionAdd?selectionBefore.Roads.Concat(ids).Distinct().ToArray():ids;
-                viewport.SelectRoads(chosen,ids.Length>0?(EntityId?)ids[0]:selectionAdd?selectionBefore.Active:null,focus??selectionBefore.Point);
-                Status=$"Zaznaczono {chosen.Length} odc.";
+                else if(selectionAdd)viewport.SelectRoads(selectionBefore.Roads.Concat(clickHit.HasValue?new[]{clickHit.Value.OwnerId}:Array.Empty<EntityId>()),clickHit?.OwnerId??selectionBefore.Active,clickPoint);
+                else viewport.SelectHit(clickHit,clickPoint);
             }
-            else if(selectionAdd)viewport.SelectRoads(selectionBefore.Roads.Concat(clickHit.HasValue?new[]{clickHit.Value.OwnerId}:Array.Empty<EntityId>()),clickHit?.OwnerId??selectionBefore.Active,clickPoint);
-            else viewport.SelectHit(clickHit,clickPoint);
-            CancelSelectionGesture();
+            finally{CancelSelectionGesture();}
         }
         private void CancelSelectionGesture()
         {lasso.Clear();selectionDocument=null;selectionBefore=null;if(viewport){viewport.SelectionGestureActive=false;viewport.IsSceneDragActive=false;}}
@@ -359,6 +366,7 @@ namespace TrafficSim.App
         private void BeginDrag(RoadHandle handle,LaneEndpoint socket)
         {
             original=(Road)app.Document.Entities[handle.RoadId];baseDocument=app.Document;dragHandle=handle;dragSocket=socket;
+            dragJunction=JunctionRules.Owner(baseDocument,original.Id);dockingProposal=null;
             dragStartScreen=viewport.ScreenPointer;dragMoved=false;previousPoint=null;previousDragTarget=null;dragResolver.Reset();
             dragOriginalSelection=viewport.Selection;dragAddSelection=viewport.Input.FindAction("Boost").IsPressed();
             var end=handle.Kind==ControlKind.Start&&handle.Segment==0?RoadEnd.Start:RoadEnd.End;
@@ -376,6 +384,7 @@ namespace TrafficSim.App
             if(!dragMoved && (viewport.ScreenPointer-dragStartScreen).sqrMagnitude<9)
             {if(viewport.PointerReleased){if(dragAddSelection)viewport.SelectRoads(dragOriginalSelection.Roads.Concat(new[]{original.Id}),original.Id,dragHandle.DisplayPoint);Cancel();}return;}
             dragMoved=true;
+            if(dragJunction!=null){DragJunction();return;}
             if (!viewport.TryPointOnPlane(viewport.ScreenPointer, dragHandle.DisplayPoint.Y, out var point)) {if(viewport.PointerReleased)Cancel();return;}
             var raw=point;
             if (viewport.SnapEnabled && !viewport.SnapSuppressed)
@@ -423,6 +432,49 @@ namespace TrafficSim.App
             {
                 if(validator.State==RoadPreviewState.Invalid||validator.State==RoadPreviewState.None){var error=PreviewDiagnostic;Cancel();Status="Anulowano niedozwolone przesunięcie. "+error;}
                 else QueueCommit(CommitKind.Drag);
+            }
+        }
+        private void DragJunction()
+        {
+            if(dragSocket==null){Cancel();Status="Przeciągnij zewnętrzny zaczep wlotu.";return;}
+            if(!viewport.TryPointOnPlane(viewport.ScreenPointer,dragJunction.Centre.Y,out var raw)){if(viewport.PointerReleased)Cancel();return;}
+            var point=raw;
+            if(viewport.SnapEnabled&&!viewport.SnapSuppressed)point=new WorldPoint(Math.Round(point.X/viewport.SnapSpacing)*viewport.SnapSpacing,point.Y,Math.Round(point.Z/viewport.SnapSpacing)*viewport.SnapSpacing);
+            LaneEndpoint target=null;
+            if(Placement.RoadSnapping&&!viewport.SnapSuppressed)
+            {
+                var own=original.Lanes.Single(l=>l.Id==dragSocket.LaneId);bool exit=own.Direction==LaneDirection.AlongAlignment;
+                var snap=dragResolver.Resolve(baseDocument,viewport.Roads,id=>rendering.GeometryFor(id)?.Axis,raw,point,viewport.ScreenPointer,Array.Empty<WorldPoint>(),null,new PlacementConstraints(null,null,false),true,true,false,Pressed("CycleSnap"),false,0,viewport.PickHeightTolerance,
+                    accept:key=>
+                    {
+                        if(key.Kind!=SnapKind.LanePort||dragJunction.Arms.Contains(key.Road))return false;
+                        var road=(Road)baseDocument.Entities[key.Road];var lane=road.Lanes.Single(l=>l.Id==key.Lane);
+                        return ((lane.Direction==LaneDirection.AlongAlignment)==(key.Index==road.Alignment.Segments.Count))!=exit&&(lane.Access&own.Access)!=VehicleAccess.None;
+                    });
+                if(snap.HasValue)
+                {
+                    var s=snap.Value;var road=(Road)baseDocument.Entities[s.Key.Road];target=new LaneEndpoint(road.Id,s.Key.Lane,s.Parameter==0?RoadEnd.Start:RoadEnd.End);point=s.Point;
+                    rendering.ShowSnap(point,s.Tangent,road.Id);
+                }
+                else rendering.ShowSnap(null,null,null);
+            }
+            else rendering.ShowSnap(null,null,null);
+            bool same=target==null?previousDragTarget==null:previousDragTarget!=null&&RoadPorts.Same(target,previousDragTarget);
+            if(!previousPoint.HasValue||!previousPoint.Value.Equals(point)||!same)
+            {
+                previousPoint=point;previousDragTarget=target;
+                try{dockingProposal=JunctionDocking.Move(baseDocument,dragJunction,dragSocket,point,target,viewport.Roads);}
+                catch(ArgumentException e)
+                {
+                    dockingProposal=JunctionDocking.RejectedMove(baseDocument,dragJunction,e.Message);
+                }
+                rendering.ShowJunctionPreview(dockingProposal);PreviewDiagnostic=dockingProposal.Error??(target!=null?"Dopasowano wloty i zgodne pary pasów.":"Przesunięcie skrzyżowania / wolnego wlotu.");Status=PreviewDiagnostic;
+            }
+            if(viewport.PointerReleased)
+            {
+                var plan=dockingProposal;
+                if(plan?.Valid==true)PublishJunction(plan,previousDragTarget==null?"Przesuń skrzyżowanie lub wlot":"Połącz zaczepy skrzyżowań");
+                else {var error=PreviewDiagnostic;Cancel();Status="Anulowano niedozwolone dopasowanie. "+error;}
             }
         }
         private void RequestPreview(Func<CancellationToken, IEnumerable<Road>> create, WorldPoint[] fallback, string warning = null,Func<IEnumerable<Road>> fallbackRoads=null)
@@ -515,12 +567,13 @@ namespace TrafficSim.App
             var edits = RoadEdits(candidates.Values,Array.Empty<EntityId>()).ToArray();
             app.History.Execute(description, edits, baseDocument.Revision);
         }
-        private IEnumerable<EntityEdit> RoadEdits(IEnumerable<Road> roads,IEnumerable<EntityId> deleteIds)
+        private IEnumerable<EntityEdit> RoadEdits(IEnumerable<Road> roads,IEnumerable<EntityId> deleteIds,Junction junctionUpdate=null)
         {
             var updates=roads.ToDictionary(r=>r.Id);var deleted=new HashSet<EntityId>(deleteIds);
             var finalRoads=app.Document.Entities.Values.OfType<Road>().Select(r=>updates.TryGetValue(r.Id,out var n)?n:r).Concat(updates.Values.Where(r=>!app.Document.Entities.ContainsKey(r.Id))).ToArray();
             var old=app.Document.Entities.Values.OfType<LaneConnection>().ToArray();
-            var graph=new RoadPorts(finalRoads,preferred:old.Where(c=>!deleted.Contains(c.Id)));var direct=graph.Connections(old.Where(c=>!deleted.Contains(c.Id)),new HashSet<EntityId>(updates.Keys)).ToArray();
+            var junctions=app.Document.Entities.Values.OfType<Junction>().Where(j=>junctionUpdate==null||j.Id!=junctionUpdate.Id).Concat(junctionUpdate==null?Array.Empty<Junction>():new[]{junctionUpdate});
+            var graph=new RoadPorts(finalRoads,preferred:old.Where(c=>!deleted.Contains(c.Id)),junctions:junctions);var direct=graph.Connections(old.Where(c=>!deleted.Contains(c.Id)),new HashSet<EntityId>(updates.Keys)).ToArray();
             foreach(var c in old.Where(c=>updates.ContainsKey(c.From.RoadId)||updates.ContainsKey(c.To.RoadId)))if(!direct.Any(n=>n.Id==c.Id))deleted.Add(c.Id);
             foreach(var id in deleted)yield return EntityEdit.Delete(id);
             foreach(var road in updates.Values)yield return app.Document.Entities.ContainsKey(road.Id)?EntityEdit.Update(road):EntityEdit.Create(road);
@@ -617,7 +670,7 @@ namespace TrafficSim.App
             var hit = viewport.SelectionHit;
             if(delete&&hit.HasValue&&hit.Value.Kind!=PickKind.Handle)
             {
-                var selected=viewport.Selection.Roads.Select(id=>JunctionRules.Owner(app.Document,id)?.Id??id).ToHashSet();var owned=selected.Where(id=>app.Document.Entities[id] is TJunction).SelectMany(id=>((TJunction)app.Document.Entities[id]).Arms).ToArray();selected.UnionWith(owned);
+                var selected=viewport.Selection.Roads.Select(id=>JunctionRules.Owner(app.Document,id)?.Id??id).ToHashSet();var owned=selected.Where(id=>app.Document.Entities[id] is Junction).SelectMany(id=>((Junction)app.Document.Entities[id]).Arms).ToArray();selected.UnionWith(owned);
                 var dependents=app.Document.Entities.Values.Where(e=>e is LaneConnection c&&(selected.Contains(c.From.RoadId)||selected.Contains(c.To.RoadId))||e is SpeedLimit r&&selected.Contains(r.RoadId)).Select(e=>e.Id);
                 if(selected.Count>0){Cancel();app.History.Execute("Usuń zaznaczenie",selected.Concat(dependents).Distinct().Select(EntityEdit.Delete),app.Document.Revision);Status="Usunięto zaznaczone obiekty. Ctrl+Z: cofnij.";}return;
             }

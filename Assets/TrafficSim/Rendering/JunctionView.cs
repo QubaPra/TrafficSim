@@ -11,7 +11,7 @@ namespace TrafficSim.Rendering
 {
     internal sealed class JunctionView : IDisposable
     {
-        public readonly TJunction Junction;
+        public readonly Junction Junction;
         public readonly JunctionGeometry Geometry;
         private readonly GameObject root;
         private readonly Mesh mesh;
@@ -22,21 +22,27 @@ namespace TrafficSim.Rendering
         private readonly List<LineRenderer> paths=new List<LineRenderer>();
         private readonly Vector3[] positions;
         private readonly int[] triangles;
-        public JunctionView(TJunction junction,JunctionGeometry geometry,Transform parent,WorldFrame frame,WorldPicker picker,Material asphalt,Material marking,Material guide,bool registered)
+        public JunctionView(Junction junction,JunctionGeometry geometry,Transform parent,WorldFrame frame,WorldPicker picker,Material asphalt,Material marking,Material guide,bool registered)
         {
             Junction=junction;Geometry=geometry;this.frame=frame;this.picker=picker;this.registered=registered;
             root=new GameObject(registered?"Skrzyżowanie T":"T preview");root.transform.SetParent(parent,false);
             Vector3 Local(WorldPoint p)=>new Vector3((float)(p.X-junction.Centre.X),(float)(p.Y-junction.Centre.Y+0.04),(float)(p.Z-junction.Centre.Z));
-            var vertices=geometry.Outline.Select(Local).ToList();var uv=vertices.Select(_=>Vector2.one).ToList();var border=new List<int>();
-            foreach(int index in geometry.BorderEdges)
+            var vertices=new List<Vector3>();var uv=new List<Vector2>();var colors=new List<Color>();var surface=new List<int>();var shoulder=new List<int>();var border=new List<int>();
+            foreach(var region in geometry.Surfaces)
             {
-                var a=vertices[index]+Vector3.up*0.015f;var b=vertices[(index+1)%geometry.Outline.Count]+Vector3.up*0.015f;var side=Vector3.Cross((b-a).normalized,Vector3.up)*0.055f;int first=vertices.Count;
-                vertices.AddRange(new[]{a-side,b-side,a+side,b+side});uv.AddRange(Enumerable.Repeat(Vector2.one,4));border.AddRange(new[]{first,first+2,first+1,first+2,first+3,first+1});
+                int first=vertices.Count;vertices.AddRange(region.Vertices.Select(p=>Local(p)+(region.Kind==JunctionSurfaceKind.Shoulder?Vector3.up*0.015f:Vector3.zero)));uv.AddRange(Enumerable.Repeat(Vector2.one,region.Vertices.Count));
+                colors.AddRange(Enumerable.Repeat(region.Kind==JunctionSurfaceKind.Shoulder?new Color(0.18f,0.2f,0.21f):Color.white,region.Vertices.Count));
+                (region.Kind==JunctionSurfaceKind.Shoulder?shoulder:surface).AddRange(region.Triangles.Select(i=>i+first));
+            }
+            foreach(var line in geometry.EdgeLines)for(int index=1;index<line.Count;index++)
+            {
+                var a=Local(line[index-1])+Vector3.up*0.015f;var b=Local(line[index])+Vector3.up*0.015f;var side=Vector3.Cross((b-a).normalized,Vector3.up)*0.055f;int first=vertices.Count;
+                vertices.AddRange(new[]{a-side,b-side,a+side,b+side});uv.AddRange(Enumerable.Repeat(Vector2.one,4));colors.AddRange(Enumerable.Repeat(Color.white,4));border.AddRange(new[]{first,first+2,first+1,first+2,first+3,first+1});
             }
             positions=vertices.ToArray();triangles=geometry.Triangles.ToArray();
-            mesh=new Mesh{name="T junction surface",vertices=positions,normals=Enumerable.Repeat(Vector3.up,positions.Length).ToArray(),uv=uv.ToArray(),colors=Enumerable.Repeat(Color.white,positions.Length).ToArray()};
-            mesh.subMeshCount=2;mesh.SetTriangles(triangles,0);mesh.SetTriangles(border,1);mesh.RecalculateBounds();root.AddComponent<MeshFilter>().sharedMesh=mesh;
-            renderer=root.AddComponent<MeshRenderer>();renderer.sharedMaterials=new[]{asphalt,marking};renderer.shadowCastingMode=registered?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=true;
+            mesh=new Mesh{name="Junction surface",indexFormat=UnityEngine.Rendering.IndexFormat.UInt32,vertices=positions,normals=Enumerable.Repeat(Vector3.up,positions.Length).ToArray(),uv=uv.ToArray(),colors=colors.ToArray()};
+            mesh.subMeshCount=3;mesh.SetTriangles(surface,0);mesh.SetTriangles(border,1);mesh.SetTriangles(shoulder,2);mesh.RecalculateBounds();root.AddComponent<MeshFilter>().sharedMesh=mesh;
+            renderer=root.AddComponent<MeshRenderer>();renderer.sharedMaterials=new[]{asphalt,marking,marking};renderer.shadowCastingMode=registered?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=true;
             foreach(var movement in junction.Movements.Where(m=>m.Enabled))
             {
                 var axis=geometry.Paths[movement.Id];

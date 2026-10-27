@@ -1,8 +1,8 @@
 # E7.1 — parametryczne skrzyżowanie T
 
-E6 zaakceptowano i zapisano w commicie `eb00fe8`. Obecny T z E7.1 jest checkpointem prototypu, zachowanym wraz z zatwierdzoną zmianą kierunku projektu. Cały E7 pozostaje otwarty. **Następny krok to E7.2 — uniwersalny model wlotów, obrys i rzeczywiste pobocza**, po kolejnym poleceniu użytkownika. Decyzja: [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md). Poniżej opisano obecne działanie, a nie docelowe ograniczenia edytora.
+E6 zaakceptowano i zapisano w commicie `eb00fe8`. Obecny T z E7.1 jest checkpointem prototypu, zachowanym wraz z zatwierdzoną zmianą kierunku projektu. Cały E7 pozostaje otwarty. **E7.2 jest już zaimplementowany, do odbioru:** [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md) opisuje obecny wspólny model, niezależne wloty i powierzchnie poboczy. Następny po akceptacji jest E7.3. Decyzja: [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md). Poniżej opisano obecne działanie, a nie docelowe ograniczenia edytora.
 
-**Znany brak do naprawy w E7.2:** pobocze istnieje na drogach wlotowych, lecz wewnętrzna powierzchnia T ma obecnie tylko biały obrys. Musi otrzymać osobny pas geometrii pobocza i poprawne połączenia w narożnikach. Stałe trzy kierunki, wspólny przekrój oraz blokada geometrii po podłączeniu dróg są również ograniczeniami prototypu do zastąpienia wspólnym edytorem.
+**Historyczny brak, naprawiony w E7.2:** pobocze istnieje na drogach wlotowych, lecz wewnętrzna powierzchnia T ma obecnie tylko biały obrys. Musi otrzymać osobny pas geometrii pobocza i poprawne połączenia w narożnikach. Stałe trzy kierunki, wspólny przekrój oraz blokada geometrii po podłączeniu dróg są również ograniczeniami prototypu do zastąpienia wspólnym edytorem.
 
 ## Obsługa i ręczny odbiór
 
@@ -13,7 +13,7 @@ E6 zaakceptowano i zapisano w commicie `eb00fe8`. Obecny T z E7.1 jest checkpoin
 5. Sprawdź Ctrl+Z/Y po wstawieniu, zmianie parametrów i zablokowaniu przejazdu. Delete usuwa całe zaznaczone T, jego trzy własne wloty i zależne połączenia/reguły. Drogi dobudowane na zewnątrz pozostają; undo odtwarza cały zestaw wraz ze stabilnymi ID.
 6. Użyj **Sieć i diagnostyka → Sprawdź szkic**. Wstawione T ma otwarte zewnętrzne granice, co jest normalnym ostrzeżeniem szkicu. Wewnętrzne pasy powinny mieć przejazdy. Prawidłowe T podniesione do 8 m nie łączy się automatycznie z drogą pod nim na 0 m.
 
-Limity pierwszego wariantu: 1 lub 2 pasy w każdym kierunku, pas 2–5 m, promień od `liczba pasów × szerokość + 7 m` do 100 m, wloty 20–200 m. Początkowe ustawienia: 1+1, 3,5 m, promień 18 m, wloty 30 m i Y=0. Przy 2+2 początkowy promień 18 m również jest dopuszczalny. Pobocza na wlotach mają po 0,75 m; ciągłość ich powierzchni wewnątrz węzła nie jest jeszcze wdrożona.
+Limity pierwszego wariantu: 1 lub 2 pasy w każdym kierunku, pas 2–5 m, promień od `liczba pasów × szerokość + 7 m` do 100 m, wloty 20–200 m. Początkowe ustawienia: 1+1, 3,5 m, promień 18 m, wloty 30 m i Y=0. Przy 2+2 początkowy promień 18 m również jest dopuszczalny. W tym historycznym wariancie pobocza na wlotach miały po 0,75 m, a brak ich ciągłości wewnątrz węzła uzupełnia E7.2. Obecnie każdy wlot ma osobne ustawienia.
 
 ## Model i geometria
 

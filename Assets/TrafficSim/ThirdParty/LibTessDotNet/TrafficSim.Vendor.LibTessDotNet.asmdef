@@ -1,0 +1,5 @@
+{
+  "name": "TrafficSim.Vendor.LibTessDotNet",
+  "noEngineReferences": true,
+  "autoReferenced": false
+}

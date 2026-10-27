@@ -29,7 +29,9 @@ namespace TrafficSim.Network
             {
                 var axis=axes[road.Id];int count=(int)Math.Ceiling(axis.Length/options.GraphStepMetres);
                 if(count>200000) {Issue(NetworkSeverity.Error,"GraphBudget",road.Id,"Odcinek przekracza budżet kompilacji. Podziel go lub zwiększ krok grafu.");continue;}
-                var stations=new SortedSet<double>(Enumerable.Range(0,count+1).Select(i=>axis.Length*i/count));
+                // Endpoints are authoring values, not results of a round trip through multiplication/division.
+                var stations=new SortedSet<double>{0,axis.Length};
+                for(int i=1;i<count;i++)stations.Add(axis.Length*(i/(double)count));
                 foreach(double s in RoadCrossSection.Breakpoints(road,axis.Length))stations.Add(s);
                 foreach(var r in road.LaneRelations){stations.Add(r.Start*axis.Length);stations.Add(r.End*axis.Length);}
                 var ss=stations.ToArray();
@@ -88,7 +90,7 @@ namespace TrafficSim.Network
                 pairs.Add((connection.From.RoadId,connection.From.LaneId,connection.From.End,connection.To.RoadId,connection.To.LaneId,connection.To.End));
             }
             var movements=new List<CompiledJunctionMovement>();var conflicts=new List<JunctionConflict>();
-            foreach(var junction in map.Entities.Values.OfType<TJunction>().OrderBy(j=>j.Id))
+            foreach(var junction in map.Entities.Values.OfType<Junction>().OrderBy(j=>j.Id))
             {
                 try
                 {
@@ -103,7 +105,7 @@ namespace TrafficSim.Network
                 }
                 catch(ArgumentException e){Issue(NetworkSeverity.Error,"JunctionGeometry",junction.Id,e.Message);}
             }
-            var ports=new RoadPorts(roads,r=>axes[r.Id],preferred:map.Entities.Values.OfType<LaneConnection>(),junctions:map.Entities.Values.OfType<TJunction>());int open=0;
+            var ports=new RoadPorts(roads,r=>axes[r.Id],preferred:map.Entities.Values.OfType<LaneConnection>(),junctions:map.Entities.Values.OfType<Junction>());int open=0;
             foreach(var port in ports.Ports)
             {
                 var p=port.Endpoint;

@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E6 zaakceptowane; prototyp E7.1 (T) zachowany jako checkpoint. Zatwierdzono uniwersalny edytor skrzyżowań: automatyka i ręczne korekty. E7 pozostaje otwarty; implementacja E7.2 ruszy dopiero po poleceniu użytkownika „idziemy dalej”.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany; E7.3 w realizacji. Cały E7 pozostaje otwarty.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -58,7 +58,7 @@ Poza obecną wersją: jadące samochody, piesi jako agenci, pomiary przepustowo�
 
 „Kompletny” nie oznacza automatycznego rozwiązania każdej możliwej geometrii. Aplikacja jasno pokazuje obsługiwane przypadki, umożliwia ręczne połączenia i bezpiecznie odrzuca układy geometrycznie niewykonalne. Wielopoziomowy węzeł można zbudować z ramp, dróg i skrzyżowań; specjalistyczne szablony każdego rodzaju węzła nie są warunkiem 1.0.
 
-Zatwierdzona decyzja: [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md). Celem jest odtworzenie zdecydowanej większości spotykanych układów przy użyciu wspólnych narzędzi. Nietypowy przypadek może wymagać ręcznej pracy lub kompozycji kilku węzłów. Nazwa szablonu nie ogranicza liczby wlotów ani ich kątów. Obecne ograniczenia prototypu T — trzy stałe kierunki, wspólny przekrój i blokada geometrii po podłączeniu — są przejściowe, nie są docelowym kontraktem produktu.
+Zatwierdzona decyzja: [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md). Celem jest odtworzenie zdecydowanej większości spotykanych układów przy użyciu wspólnych narzędzi. Nietypowy przypadek może wymagać ręcznej pracy lub kompozycji kilku węzłów. Nazwa szablonu nie ogranicza liczby wlotów ani ich kątów. Historyczne ograniczenia prototypu T nie są kontraktem produktu. E7.2 usunął stałe kąty i wspólny przekrój oraz dodał powierzchnie poboczy. Blokada geometrii po podłączeniu pozostaje do rozszerzenia w E7.3.
 
 ## 2. Ustalenia technologiczne
 
@@ -82,7 +82,7 @@ Unity 6.7 jest w fazie beta [S1]. Obecny zestaw to edytor `6000.7.0b5`, URP/Core
 
 Pakiety firm trzecich do triangulacji lub geometrii wybierać po eksperymencie na trudnych przypadkach. Odizolować je adapterem i zapisać wersję oraz warunki użycia. Nie uzależniać grafu dróg od konkretnego generatora siatki.
 
-W E7.2 sprawdzić Clipper2 do operacji logicznych i odsunięć wielokątów oraz LibTessDotNet lub równoważny backend do triangulacji wielu konturów z otworami. Dobór, zgodność, wersje, licencje i tolerancje wymagają weryfikacji w implementacji; ta aktualizacja planu nie dodaje zależności. Prosty algorytm obrysu T i triangulacja prostego wielokąta nie stanowią docelowego rozwiązania dla wysp. Operacje pomocnicze wykonuje się w lokalnym układzie z jawną precyzją; autorstwo splajnów i dane pomiarowe pozostają w double, niezależnie od kwantyzacji backendu geometrii.
+W E7.2 zweryfikowano i przypięto Clipper2 do operacji logicznych oraz LibTessDotNet w double do triangulacji konturów z otworami. Źródła z licencjami i sumami są odizolowane za PolygonBackend. Nie korzystamy z triangulatora Clipper2. Rewizje, precyzja i testy: [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md). Prosty algorytm obrysu T i triangulacja prostego wielokąta nie stanowią docelowego rozwiązania dla wysp. Operacje pomocnicze wykonuje się w lokalnym układzie z jawną precyzją; autorstwo splajnów i dane pomiarowe pozostają w double, niezależnie od kwantyzacji backendu geometrii.
 
 ## 3. Architektura i kierunek zależności
 
@@ -369,16 +369,18 @@ Odbiór: testowy konsument bez sceny Unity potrafi odczytać skompilowaną sieć
 
 Zatwierdzono podejście **automatyka + pełna ręczna korekta na wspólnym modelu**. Nie budować osobnych, sztywnych modeli dla T, X i kolejnych liczb wlotów. Szczegóły decyzji, granice i status prototypu: [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md).
 
-**E7.1 — checkpoint prototypu, wykonany.** Zachować obecne T, jego graf, stabilne ID, przejazdy, Enabled, konflikty, rendering, historię i zapis v5 jako punkt wyjścia. Poprzednia weryfikacja: 183 testy oraz Play Mode/Game View, bez buildu. [T_JUNCTIONS.md](T_JUNCTIONS.md) opisuje stan działającego prototypu. Pobocze w środku węzła nadal wymaga osobnej geometrii; obecny biały obrys jej nie zastępuje. Ten checkpoint nie oznacza ukończenia docelowego edytora skrzyżowań.
+**E7.1 — checkpoint prototypu, wykonany.** Zachować obecne T, jego graf, stabilne ID, przejazdy, Enabled, konflikty, rendering, historię i zapis v5 jako punkt wyjścia. Poprzednia weryfikacja: 183 testy oraz Play Mode/Game View, bez buildu. [T_JUNCTIONS.md](T_JUNCTIONS.md) opisuje stan działającego prototypu. Historyczny brak pobocza wewnątrz węzła został uzupełniony w E7.2 przez osobny region powierzchni. Ten checkpoint nie oznacza ukończenia docelowego edytora skrzyżowań.
 
 Kolejne kroki, każdy z odbiorem użytkownika przed commitem:
 
-1. **E7.2 — uniwersalne wloty, obrys i pobocza (następna implementacja).**
+1. **E7.2 — uniwersalne wloty, obrys i pobocza (zaakceptowany).**
+   - Stan: wspólny Junction/JunctionApproach, niezależne kąty i przekroje w panelu, regiony jezdni/pobocza, backend wielokątów z otworami, migracja v5→v6 bez regenerowania starych dróg i krzywych. 204 zaliczone testy i celowana kontrola Play Mode/Game View, bez buildu i bez commita przed odbiorem. [Instrukcja i granice](JUNCTION_GEOMETRY.md).
    - Uogólnić `TJunction` do wspólnego modelu o zmiennej liczbie wlotów, z niezależnym kątem, pozycją, styczną i przekrojem każdego z nich. Zachować działający szablon T jako pierwszego konsumenta tego modelu i migrację istniejących map.
    - Rozdzielić nawierzchnię jezdni, powierzchnie poboczy i pozostałe regiony od białych linii. Naprawić ciągłość rzeczywistego pobocza przez narożniki i styki; domyślnie zachować pobocza wynikające z dróg.
    - Wprowadzić backend operacji na wielokątach i triangulacji z otworami za adapterem, z testami precyzji i trudnych konturów. Nie zmieniać surowych splajnów ani grafu w format konkretnej biblioteki.
    - Odbiór: dawny T działa na nowym modelu bez utraty ID/przejazdów; można ustawić ukośny wlot i inne przekroje, a pobocze ma szerokość i powierzchnię, nie samą linię. Podgląd oraz undo/redo obejmują pełną zmianę.
-2. **E7.3 — ręczna edycja nieregularnych węzłów.**
+2. **E7.3 — ręczna edycja nieregularnych węzłów (następny po akceptacji E7.2).**
+   - Poprawka odbioru E7.2 już pozwala bezpośrednio łączyć zewnętrzne zaczepy skrzyżowań: zmienia długość wolnego współosiowego wlotu albo obraca/przesuwa cały niepodłączony obiekt. Pozostałe połączenia i reguły są sprawdzane i zachowane. Nie oznacza to jeszcze dowolnej zmiany kąta podłączonego ramienia ani pełnej edycji wlotów z tego punktu.
    - Dodawać, usuwać, przesuwać i obracać wloty; obsłużyć nieregularne pięć dróg i większe geometrycznie poprawne układy, a także mały wjazd do drogi głównej.
    - Edytować obrys i narożniki oraz podpięcia pasów X–Y i krzywe przejazdów. Przebudowywać połączone drogi lokalnie, zachowując stabilne ID, reguły i ręczne nadpisania.
    - Odbiór: ukośne T, asymetryczny węzeł pięciowlotowy i małe odgałęzienie powstają bez tworzenia nowego typu gotowca. Po edycji podłączonego wlotu nie ma rozerwań, a historia odtwarza całą operację.

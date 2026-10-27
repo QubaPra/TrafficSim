@@ -25,7 +25,7 @@ namespace TrafficSim.Network
     public sealed class RoadPorts
     {
         public IReadOnlyList<RoadPort> Ports { get; }
-        public RoadPorts(IEnumerable<Road> roads,Func<Road,AlignmentTable> getAxis=null,double tolerance=0.2,IEnumerable<LaneConnection> preferred=null,IEnumerable<TJunction> junctions=null)
+        public RoadPorts(IEnumerable<Road> roads,Func<Road,AlignmentTable> getAxis=null,double tolerance=0.2,IEnumerable<LaneConnection> preferred=null,IEnumerable<Junction> junctions=null)
         {
             var ports=new List<RoadPort>();
             foreach(var road in roads.OrderBy(r=>r.Id))
@@ -40,7 +40,7 @@ namespace TrafficSim.Network
                 }
             }
             var buckets=new Dictionary<(long x,long y,long z),List<RoadPort>>();
-            foreach(var junction in junctions??Array.Empty<TJunction>())foreach(var port in ports.Where(p=>junction.Arms.Contains(p.Endpoint.RoadId)&&p.Endpoint.End==RoadEnd.Start))
+            foreach(var junction in junctions??Array.Empty<Junction>())foreach(var port in ports.Where(p=>junction.Arms.Contains(p.Endpoint.RoadId)&&p.Endpoint.End==RoadEnd.Start))
             {port.IsJunctionPort=true;if(junction.Movements.Any(m=>m.Enabled&&(Same(m.From,port.Endpoint)||Same(m.To,port.Endpoint))))port.State=PortState.Connected;}
             (long x,long y,long z) Cell(WorldPoint p)=>((long)Math.Floor(p.X/tolerance),(long)Math.Floor(p.Y/tolerance),(long)Math.Floor(p.Z/tolerance));
             foreach(var p in ports){var key=Cell(p.Point);if(!buckets.TryGetValue(key,out var list))buckets.Add(key,list=new List<RoadPort>());list.Add(p);}

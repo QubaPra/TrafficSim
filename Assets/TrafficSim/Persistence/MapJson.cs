@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 5;
+        public const int CurrentSchemaVersion = 6;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -97,9 +97,10 @@ namespace TrafficSim.Persistence
             }).ToArray(),
             Connections = map.Entities.Values.OfType<LaneConnection>().OrderBy(c => c.Id).Select(c => new ConnectionDto
             { Id = c.Id.ToString(), From = ToDto(c.From), To = ToDto(c.To) }).ToArray(),
-            Junctions=map.Entities.Values.OfType<TJunction>().OrderBy(j=>j.Id).Select(j=>new JunctionDto
+            Junctions=map.Entities.Values.OfType<Junction>().OrderBy(j=>j.Id).Select(j=>new JunctionDto
             {
                 Id=j.Id.ToString(),Centre=ToDto(j.Centre),Radius=j.Settings.Radius,ApproachLength=j.Settings.ApproachLength,LaneWidth=j.Settings.LaneWidth,LanesPerDirection=j.Settings.LanesPerDirection,YawDegrees=j.Settings.YawDegrees,
+                Approaches=j.Settings.Approaches.Select(a=>new ApproachDto{Angle=a.AngleDegrees,Distance=a.Distance,Length=a.Length,Incoming=a.Incoming,Outgoing=a.Outgoing,Width=a.LaneWidth,Left=a.LeftShoulder,Right=a.RightShoulder,OffsetX=a.OffsetX,OffsetZ=a.OffsetZ}).ToArray(),
                 Arms=j.Arms.Select(a=>a.ToString()).ToArray(),Movements=j.Movements.Select(m=>new MovementDto{Id=m.Id.ToString(),From=ToDto(m.From),To=ToDto(m.To),Turn=m.Turn.ToString(),Enabled=m.Enabled,
                     Path=m.Path.Segments.Select(s=>new SegmentDto{Kind=s.Kind.ToString(),Start=ToDto(s.Start),Control1=ToDto(s.Control1),Control2=ToDto(s.Control2),End=ToDto(s.End)}).ToArray()}).ToArray()
             }).ToArray(),
@@ -171,8 +172,9 @@ namespace TrafficSim.Persistence
             }
             foreach(var j in Required(dto.Junctions))
             {
-                Required(j);var centre=FromDto(j.Centre);var settings=new TJunctionSettings(j.Radius,j.ApproachLength,j.LaneWidth,j.LanesPerDirection,j.YawDegrees,centre.Y);
-                entities.Add(new TJunction(EntityId.Parse(j.Id),centre,settings,Required(j.Arms).Select(EntityId.Parse),Required(j.Movements).Select(m=>
+                Required(j);var centre=FromDto(j.Centre);var settings=new JunctionSettings(j.Radius,j.ApproachLength,j.LaneWidth,j.LanesPerDirection,j.YawDegrees,centre.Y,
+                    Required(j.Approaches).Select(a=>{Required(a);return new JunctionApproach(a.Angle,a.Distance,a.Length,a.Incoming,a.Outgoing,a.Width,a.Left,a.Right,a.OffsetX,a.OffsetZ);}));
+                entities.Add(new Junction(EntityId.Parse(j.Id),centre,settings,Required(j.Arms).Select(EntityId.Parse),Required(j.Movements).Select(m=>
                 {Required(m);return new JunctionMovement(EntityId.Parse(m.Id),FromDto(m.From),FromDto(m.To),ParseEnum<JunctionTurn>(m.Turn),new ReferenceAlignment(Required(m.Path).Select(FromDto)),m.Enabled);} )));
             }
             return new MapDocument(EntityId.Parse(dto.Id), dto.Name,
@@ -226,6 +228,15 @@ namespace TrafficSim.Persistence
             {
                 if(dto.Junctions!=null)throw new InvalidDataException("V4 cannot declare V5 junctions.");
                 dto.Junctions=Array.Empty<JunctionDto>();dto.SchemaVersion=5;
+            }
+            if(dto.SchemaVersion==5)
+            {
+                foreach(var j in dto.Junctions??throw new InvalidDataException("Missing junctions."))
+                {
+                    if(j==null||j.Approaches!=null)throw new InvalidDataException("V5 cannot declare V6 approaches.");
+                    j.Approaches=new[]{180.0,0,270}.Select(angle=>new ApproachDto{Angle=angle,Distance=j.Radius,Length=j.ApproachLength,Incoming=j.LanesPerDirection,Outgoing=j.LanesPerDirection,Width=j.LaneWidth,Left=0.75,Right=0.75}).ToArray();
+                }
+                dto.SchemaVersion=6;
             }
             switch (dto.SchemaVersion)
             {

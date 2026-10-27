@@ -63,11 +63,11 @@ namespace TrafficSim.Network
                 PolylineIntersections.HasSelfIntersection(outline,true,cancellation:cancellation))) throw new ArgumentException("Nawierzchnia przecina samą siebie. Zmień przebieg osi.");
             var vertices=new List<RoadVertex>(); var surface=new List<int>(); var markings=new List<int>();
             AddRibbon(i=>sections[i].Boundaries[0],i=>sections[i].Boundaries[sections[i].Boundaries.Length-1],false,false,false,surface,null);
-            Boundary(0,BoundaryMarking.Solid,true,null);
+            Boundary(0,road.Lanes[0].Kind==LaneKind.Shoulder?BoundaryMarking.None:BoundaryMarking.Solid,true,null);
             for(int lane=0;lane<road.Lanes.Count;lane++)
             {
                 int index=lane;
-                Boundary(index+1,index==road.Lanes.Count-1?BoundaryMarking.Solid:road.Lanes[index].RightMarking,index==road.Lanes.Count-1,i=>sections[i].Widths[index]>0.01);
+                Boundary(index+1,index==road.Lanes.Count-1?(road.Lanes[index].Kind==LaneKind.Shoulder?BoundaryMarking.None:BoundaryMarking.Solid):road.Lanes[index].RightMarking,index==road.Lanes.Count-1,i=>sections[i].Widths[index]>0.01);
                 if(road.Lanes[index].Kind==LaneKind.Median)
                     AddRibbon(i=>sections[i].Boundaries[index]+0.03,i=>sections[i].Boundaries[index+1]-0.03,false,false,true,markings,i=>sections[i].Widths[index]>0.1);
                 if(road.Lanes[index].IsRoadside)

@@ -10,23 +10,23 @@ using TrafficSim.Persistence;
 
 namespace TrafficSim.Tests
 {
-    public sealed class TJunctionTests
+    public sealed class JunctionTests
     {
-        private static TJunctionProposal Create(int lanes=1,double angle=0,double height=0)
-        {return TJunctionGenerator.Create(MapDocument.Create("T"),new WorldPoint(0,0,0),new TJunctionSettings(lanesPerDirection:lanes,yawDegrees:angle,height:height));}
-        private static MapDocument Publish(TJunctionProposal p)=>p.Source.WithEntities(p.Roads.Cast<MapEntity>().Append(p.Junction),1);
+        private static JunctionProposal Create(int lanes=1,double angle=0,double height=0)
+        {return JunctionGenerator.Create(MapDocument.Create("T"),new WorldPoint(0,0,0),new JunctionSettings(lanesPerDirection:lanes,yawDegrees:angle,height:height));}
+        private static MapDocument Publish(JunctionProposal p)=>p.Source.WithEntities(p.Roads.Cast<MapEntity>().Append(p.Junction),1);
         [TestCase(1,0,0)][TestCase(1,37,0)][TestCase(1,90,8)][TestCase(1,221,0)]
         [TestCase(2,0,0)][TestCase(2,37,8)][TestCase(2,90,0)][TestCase(2,271,0)]
         public void TSurfaceAndMovementsMatchAllPortsAtEitherLaneCountAndRotatedElevations(int lanes,double angle,double height)
         {
             var p=Create(lanes,angle,height);Assert.That(p.Valid,Is.True,p.Error);Assert.That(p.Roads.Count,Is.EqualTo(3));Assert.That(p.Junction.Movements.Count,Is.EqualTo(lanes==1?6:8));
-            var outline=p.Geometry.Outline;double area=0;
+            var outline=p.Geometry.Vertices;double area=0;
             for(int i=0;i<p.Geometry.Triangles.Count;i+=3)
             {
                 var a=outline[p.Geometry.Triangles[i]];var b=outline[p.Geometry.Triangles[i+1]];var c=outline[p.Geometry.Triangles[i+2]];
                 var normal=Vector3d.Cross(Vector3d.Between(a,b),Vector3d.Between(a,c));Assert.That(normal.Y,Is.GreaterThan(0));area+=normal.Y/2;
             }
-            Assert.That(area,Is.EqualTo(Math.Abs(PlanarPolygons.Area(outline.Select(v=>new Point2d(v.X,v.Z)).ToArray()))).Within(1e-6));
+            Assert.That(area,Is.EqualTo(Math.Abs(PlanarPolygons.Area(p.Geometry.Outline.Select(v=>new Point2d(v.X,v.Z)).ToArray()))).Within(1e-6));
             foreach(var path in p.Geometry.Paths.Values)Assert.That(path.Samples.All(s=>Math.Abs(s.Point.Y-height)<1e-7),Is.True);
             var map=Publish(p);Assert.That(NetworkCompiler.Compile(map).ErrorCount,Is.Zero);
         }
@@ -58,18 +58,18 @@ namespace TrafficSim.Tests
         [Test]
         public void BlockingMovementChangesReachabilityAndPaintWithOneUndoableTransaction()
         {
-            var p=Create();var map=Publish(p);var move=p.Junction.Movements.First(m=>m.Turn==JunctionTurn.Left);var changed=TJunctionGenerator.SetMovement(map,p.Junction,move.Id,false);
+            var p=Create();var map=Publish(p);var move=p.Junction.Movements.First(m=>m.Turn==JunctionTurn.Left);var changed=JunctionGenerator.SetMovement(map,p.Junction,move.Id,false);
             var history=new EditHistory(map);var data=changed.Roads.Cast<MapEntity>().Append(changed.Junction).Select(EntityEdit.Update);history.Execute("Block turn",data,map.Revision);
             var snapshot=NetworkCompiler.Compile(history.Document).Snapshot;Assert.That(snapshot.JunctionMovements.ContainsKey(move.Id),Is.False);Assert.That(snapshot.CanReach(move.From.LaneId,move.To.LaneId),Is.False);
             history.Undo();Assert.That(NetworkCompiler.Compile(history.Document).Snapshot.CanReach(move.From.LaneId,move.To.LaneId),Is.True);history.Redo();
-            var text=MapJson.Serialize(history.Document);Assert.That(MapJson.Deserialize(text).Entities.Values.OfType<TJunction>().Single().Movements.Single(m=>m.Id==move.Id).Enabled,Is.False);
+            var text=MapJson.Serialize(history.Document);Assert.That(MapJson.Deserialize(text).Entities.Values.OfType<Junction>().Single().Movements.Single(m=>m.Id==move.Id).Enabled,Is.False);
         }
         [Test]
         public void ReconfiguringUnattachedTPreservesIdsAndDisabledMovementSettings()
         {
-            var p=Create();var map=Publish(p);var move=p.Junction.Movements[0];var disabled=TJunctionGenerator.SetMovement(map,p.Junction,move.Id,false);
+            var p=Create();var map=Publish(p);var move=p.Junction.Movements[0];var disabled=JunctionGenerator.SetMovement(map,p.Junction,move.Id,false);
             map=map.WithEntities(disabled.Roads.Cast<MapEntity>().Append(disabled.Junction),2);
-            var updated=TJunctionGenerator.Create(map,new WorldPoint(10,0,20),new TJunctionSettings(radius:22,approachLength:40,yawDegrees:30,height:8),disabled.Junction);
+            var updated=JunctionGenerator.Create(map,new WorldPoint(10,0,20),new JunctionSettings(radius:22,approachLength:40,yawDegrees:30,height:8),disabled.Junction);
             Assert.That(updated.Valid,Is.True,updated.Error);Assert.That(updated.Junction.Id,Is.EqualTo(p.Junction.Id));Assert.That(updated.Junction.Arms,Is.EqualTo(p.Junction.Arms));
             Assert.That(updated.Junction.Movements.Select(m=>m.Id),Is.EquivalentTo(p.Junction.Movements.Select(m=>m.Id)));Assert.That(updated.Junction.Movements.Single(m=>m.Id==move.Id).Enabled,Is.False);
         }
@@ -82,17 +82,17 @@ namespace TrafficSim.Tests
             var extended=map.WithEntities(map.Entities.Values.Append(road).Concat(links),2);Assert.That(NetworkCompiler.Compile(extended).ErrorCount,Is.Zero);
             Assert.Throws<ArgumentException>(()=>RoadEndpointEditing.CheckAvailable(extended,road.Id,RoadEnd.End,new LaneEndpoint(arm.Id,arm.Lanes.First(l=>l.IsMotorLane).Id,RoadEnd.Start)));
             Assert.Throws<ArgumentException>(()=>RoadTopologyEditing.Split(extended,arm.Id,15));Assert.Throws<ArgumentException>(()=>RoadTopologyEditing.Merge(extended,arm.Id,road.Id));
-            var changed=TJunctionGenerator.Create(extended,p.Junction.Centre,new TJunctionSettings(radius:22),p.Junction);Assert.That(changed.Valid,Is.False);
+            var changed=JunctionGenerator.Create(extended,p.Junction.Centre,new JunctionSettings(radius:22),p.Junction);Assert.That(changed.Valid,Is.False);
             var moved=arm.With(alignment:AlignmentEditing.Move(arm.Alignment,0,ControlKind.End,new WorldPoint(60,0,4)));Assert.That(RoadBuildProposal.Evaluate(extended,_=>new[]{moved},default).Valid,Is.False);
-            var toggled=TJunctionGenerator.SetMovement(extended,p.Junction,p.Junction.Movements[0].Id,false);Assert.That(toggled.Valid,Is.True);
+            var toggled=JunctionGenerator.SetMovement(extended,p.Junction,p.Junction.Movements[0].Id,false);Assert.That(toggled.Valid,Is.True);
             Assert.That(new RoadPorts(p.Roads,junctions:new[]{p.Junction}).Ports.Where(q=>q.IsJunctionPort).All(q=>q.State==PortState.Connected&&q.Peer==null),Is.True);
         }
         [Test]
         public void OverlapIsRejectedAtSameHeightButNotForRoadUnderAnElevatedT()
         {
             var lanes=RoadProfiles.Create(0).Instantiate();var road=lanes.Apply(RoadAuthoring.Segment(EntityId.New(),"Under",AlignmentSegment.Line(new WorldPoint(-100,0,0),new WorldPoint(100,0,0)),lanes.Lanes,0,0));
-            var map=new MapDocument(EntityId.New(),"Overlap",new MapCoordinates(),new[]{road});var blocked=TJunctionGenerator.Create(map,default,new TJunctionSettings());Assert.That(blocked.Valid,Is.False);
-            var bridge=TJunctionGenerator.Create(map,default,new TJunctionSettings(height:8));Assert.That(bridge.Valid,Is.True,bridge.Error);
+            var map=new MapDocument(EntityId.New(),"Overlap",new MapCoordinates(),new[]{road});var blocked=JunctionGenerator.Create(map,default,new JunctionSettings());Assert.That(blocked.Valid,Is.False);
+            var bridge=JunctionGenerator.Create(map,default,new JunctionSettings(height:8));Assert.That(bridge.Valid,Is.True,bridge.Error);
             Assert.That(new RoadPorts(bridge.Roads.Append(road),junctions:new[]{bridge.Junction}).Ports.Where(q=>q.Endpoint.RoadId==road.Id).All(q=>q.Peer==null),Is.True);
         }
         [Test]
@@ -100,29 +100,29 @@ namespace TrafficSim.Tests
         {
             var p=RoadProfiles.Create(0);var road=p.Apply(RoadAuthoring.Segment(EntityId.New(),"Height interpolation regression",AlignmentSegment.Line(new WorldPoint(0,0,0),new WorldPoint(4,0,3)),p.Lanes,0,100));
             var map=new MapDocument(EntityId.New(),"Ramp",new MapCoordinates(),new[]{road});
-            var asset=TJunctionGenerator.Create(map,new WorldPoint(51,0,-2),new TJunctionSettings());Assert.That(asset.Valid,Is.True,asset.Error);
+            var asset=JunctionGenerator.Create(map,new WorldPoint(51,0,-2),new JunctionSettings());Assert.That(asset.Valid,Is.True,asset.Error);
         }
         [Test]
         public void InvalidParametersDanglingReferencesAndDuplicateMovementIdsAreRejected()
         {
-            Assert.Throws<ArgumentException>(()=>new TJunctionSettings(radius:5));Assert.Throws<ArgumentException>(()=>new TJunctionSettings(lanesPerDirection:3));
+            Assert.Throws<ArgumentException>(()=>new JunctionSettings(radius:5));Assert.Throws<ArgumentException>(()=>new JunctionSettings(lanesPerDirection:3));
             var p=Create();Assert.Throws<ArgumentException>(()=>p.Source.WithEntities(new MapEntity[]{p.Junction},1));
-            var bad=new TJunction(p.Junction.Id,p.Junction.Centre,p.Junction.Settings,p.Junction.Arms,p.Junction.Movements.Concat(new[]{p.Junction.Movements[0]}));
+            var bad=new Junction(p.Junction.Id,p.Junction.Centre,p.Junction.Settings,p.Junction.Arms,p.Junction.Movements.Concat(new[]{p.Junction.Movements[0]}));
             Assert.Throws<ArgumentException>(()=>p.Source.WithEntities(p.Roads.Cast<MapEntity>().Append(bad),1));
-            var outside=TJunctionGenerator.Create(p.Source,new WorldPoint(1020,0,1020),new TJunctionSettings());Assert.That(outside.Valid,Is.False);
+            var outside=JunctionGenerator.Create(p.Source,new WorldPoint(1020,0,1020),new JunctionSettings());Assert.That(outside.Valid,Is.False);
         }
         [Test]
         public void V4MigrationKeepsRoadsAndAddsNoImaginaryJunctions()
         {
             var text=File.ReadAllText(Path.Combine(UnityEngine.Application.dataPath,"TrafficSim/Tests/Fixtures/map-v4.json"));var map=MapJson.Deserialize(text);
-            Assert.That(map.Entities.Values.OfType<Road>().Count(),Is.EqualTo(1));Assert.That(map.Entities.Values.OfType<TJunction>(),Is.Empty);
-            var serialized=MapJson.Serialize(map);Assert.That(serialized,Does.Contain("\"schemaVersion\":5"));Assert.That(MapJson.Serialize(MapJson.Deserialize(serialized)),Is.EqualTo(serialized));
+            Assert.That(map.Entities.Values.OfType<Road>().Count(),Is.EqualTo(1));Assert.That(map.Entities.Values.OfType<Junction>(),Is.Empty);
+            var serialized=MapJson.Serialize(map);Assert.That(serialized,Does.Contain("\"schemaVersion\":"+MapJson.CurrentSchemaVersion));Assert.That(MapJson.Serialize(MapJson.Deserialize(serialized)),Is.EqualTo(serialized));
         }
         [Test]
         public void OutlineAndPortsRemainUsableFarFromTheWorldOrigin()
         {
             double x=1e9;var map=new MapDocument(EntityId.New(),"Large coordinates",new MapCoordinates(),Array.Empty<MapEntity>(),area:new MapArea(x-1000,x-1000,x+1000,x+1000));
-            var p=TJunctionGenerator.Create(map,new WorldPoint(x,0,x),new TJunctionSettings(yawDegrees:37));Assert.That(p.Valid,Is.True,p.Error);
+            var p=JunctionGenerator.Create(map,new WorldPoint(x,0,x),new JunctionSettings(yawDegrees:37));Assert.That(p.Valid,Is.True,p.Error);
             Assert.That(NetworkCompiler.Compile(Publish(p)).ErrorCount,Is.Zero);
         }
         [TestCase(1,37,8)][TestCase(2,211,0)]
@@ -132,14 +132,19 @@ namespace TrafficSim.Tests
             Assert.That(b.Fingerprint,Is.EqualTo(a.Fingerprint));Assert.That(b.JunctionConflicts.Count,Is.EqualTo(a.JunctionConflicts.Count));
         }
         [Test]
-        public void RenderingTJunctionHasUpwardSurfaceAndBordersAndCanBeDisposedAfterSceneDestruction()
+        public void RenderingJunctionHasUpwardSurfaceAndBordersAndCanBeDisposedAfterSceneDestruction()
         {
             var p=Create();var map=Publish(p);string before=MapJson.Serialize(map);var root=new UnityEngine.GameObject("T rendering test");var cameraObject=new UnityEngine.GameObject("T test camera");
             var material=new UnityEngine.Material(UnityEngine.Shader.Find("TrafficSim/Road"));var picker=new TrafficSim.UnityAdapters.WorldPicker();var frame=new TrafficSim.UnityAdapters.WorldFrame();
             var world=new TrafficSim.Rendering.RoadRenderWorld(root.transform,frame,picker,cameraObject.AddComponent<UnityEngine.Camera>(),material,material,material);
             try
             {
-                world.Synchronize(map,p.Junction.Id);world.Update();var mesh=root.GetComponentsInChildren<UnityEngine.MeshFilter>().Single(f=>f.sharedMesh.name=="T junction surface").sharedMesh;var vv=mesh.vertices;
+                world.Synchronize(map,p.Junction.Id);world.Update();var mesh=root.GetComponentsInChildren<UnityEngine.MeshFilter>().Single(f=>f.sharedMesh.name=="Junction surface").sharedMesh;var vv=mesh.vertices;
+                Assert.That(world.GeometryFor(p.Junction.Id),Is.Null);Assert.That(world.BoundsFor(p.Junction.Id).HasValue,Is.True,"Lasso focus must support junction IDs, not only RoadGeometry.");
+                var camera=cameraObject.GetComponent<UnityEngine.Camera>();camera.orthographic=true;camera.orthographicSize=100;camera.transform.SetPositionAndRotation(new UnityEngine.Vector3(0,100,0),UnityEngine.Quaternion.Euler(90,0,0));
+                UnityEngine.Vector2 Project(double x,double z){var s=camera.WorldToScreenPoint(new UnityEngine.Vector3((float)x,0,(float)z));return new UnityEngine.Vector2(s.x,s.y);}
+                var picked=world.QueryLasso(new[]{Project(-30,-30),Project(30,-30),Project(30,30),Project(-30,30)},false,0,1);
+                Assert.That(picked.Contains(p.Junction.Id),Is.True);Assert.That(picked.All(id=>world.BoundsFor(id).HasValue),Is.True);
                 foreach(int sub in new[]{0,1}){var ii=mesh.GetTriangles(sub);for(int k=0;k<ii.Length;k+=3)Assert.That(UnityEngine.Vector3.Cross(vv[ii[k+1]]-vv[ii[k]],vv[ii[k+2]]-vv[ii[k]]).y,Is.GreaterThan(0));}
                 Assert.That(picker.TryPick(new UnityEngine.Ray(new UnityEngine.Vector3(0,100,0),UnityEngine.Vector3.down),frame,Bounds3.Around(default,1000),0,1,false,out var hit),Is.True);Assert.That(hit.OwnerId,Is.EqualTo(p.Junction.Id));
                 Assert.That(MapJson.Serialize(map),Is.EqualTo(before));UnityEngine.Object.DestroyImmediate(root);Assert.DoesNotThrow(world.Dispose);

@@ -1,0 +1,113 @@
+[
+  {
+    "name": "Clipper2",
+    "repository": "https://github.com/AngusJohnson/Clipper2",
+    "commit": "a6e7294703ae329576462f9471b356971f53010d",
+    "modification": "none",
+    "files": [
+      {
+        "file": "Clipper.Core.cs",
+        "sourceSha256": "dd9c64a31234011597a5a23c9dba1b986d7b7ff9fb4d0ad789871cd2731ddcfc",
+        "localLfSha256": "dd9c64a31234011597a5a23c9dba1b986d7b7ff9fb4d0ad789871cd2731ddcfc"
+      },
+      {
+        "file": "Clipper.cs",
+        "sourceSha256": "7fc7ce822be25640389b87806a5b1b70eda5b0dd3021b2cd33f18429fb9f33da",
+        "localLfSha256": "7fc7ce822be25640389b87806a5b1b70eda5b0dd3021b2cd33f18429fb9f33da"
+      },
+      {
+        "file": "Clipper.Engine.cs",
+        "sourceSha256": "c134d6aa357b5f4631316c997b07270594126f47d3aa38971aa5b78b9e7f2072",
+        "localLfSha256": "c134d6aa357b5f4631316c997b07270594126f47d3aa38971aa5b78b9e7f2072"
+      },
+      {
+        "file": "Clipper.Minkowski.cs",
+        "sourceSha256": "35babacd3f2ac8e77e2936df3cc1a7fa9b87250ed58bc5d4b68dc1aaa52b8925",
+        "localLfSha256": "35babacd3f2ac8e77e2936df3cc1a7fa9b87250ed58bc5d4b68dc1aaa52b8925"
+      },
+      {
+        "file": "Clipper.Offset.cs",
+        "sourceSha256": "30dd338557d688b10af3778652b2664ea49c503dce877585cca56e9b8a995a9f",
+        "localLfSha256": "30dd338557d688b10af3778652b2664ea49c503dce877585cca56e9b8a995a9f"
+      },
+      {
+        "file": "Clipper.RectClip.cs",
+        "sourceSha256": "5d85bc4bf525587535d5772189e6fb6380d0c6d91b1901ad151ce022923e518d",
+        "localLfSha256": "5d85bc4bf525587535d5772189e6fb6380d0c6d91b1901ad151ce022923e518d"
+      },
+      {
+        "file": "Clipper.Triangulation.cs",
+        "sourceSha256": "4e00ae605fe012365a7b412bbeda43b2dbb0b08fa2b89abf2f21605912838047",
+        "localLfSha256": "4e00ae605fe012365a7b412bbeda43b2dbb0b08fa2b89abf2f21605912838047"
+      },
+      {
+        "file": "HashCode.cs",
+        "sourceSha256": "bd9cfd5c2685731041cec1c5c18b9846ddf3e2a4813c410dc64fd4ae095eeb5d",
+        "localLfSha256": "964417173a111105db2cedbd4e4c45223524c1041b89dbe49a3903b81aadd178"
+      },
+      {
+        "file": "LICENSE.txt",
+        "sourceSha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+        "localLfSha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+      },
+      {
+        "file": "PooledList.cs",
+        "sourceSha256": "38b9cc4636c7893a20303fbc403608331fcd145f7b0f59ebedb9b7bb7151f506",
+        "localLfSha256": "38b9cc4636c7893a20303fbc403608331fcd145f7b0f59ebedb9b7bb7151f506"
+      }
+    ]
+  },
+  {
+    "name": "LibTessDotNet",
+    "repository": "https://github.com/speps/LibTessDotNet",
+    "commit": "bdc0b0f94904dd94c3edfb2c25aa358695276e09",
+    "modification": "prepend #define DOUBLE to each C# source; remaining content unchanged",
+    "files": [
+      {
+        "file": "Dict.cs",
+        "sourceSha256": "279e0e246ed3e0f978368a21a983cb3851606e2d4e6ed291b50a9186fb204e47",
+        "localLfSha256": "82df135885bac1382d714180c68b70a426243b2f0f00ffa5e8db7f450721cb1c"
+      },
+      {
+        "file": "Geom.cs",
+        "sourceSha256": "0305c7ea17f6b8d1281ef86fe0b622458debc61098fa3adeda2f7f1d4ae84c52",
+        "localLfSha256": "368adfca27a28e3e4370d6074485121c1e08ec5c10f3aaccdeceb9524614d4c3"
+      },
+      {
+        "file": "LICENSE.txt",
+        "sourceSha256": "81656e457a092d053791ef836216542c1357293fd64b61f0228e7ddab954d98e",
+        "localLfSha256": "fb8b0387cc606ea9c5b2bf3e1309be43c0fd07e49246eecd837c3559fd5cfa89"
+      },
+      {
+        "file": "Mesh.cs",
+        "sourceSha256": "53163861796b7927c6b7046420b851f63751ca4879d874242cc7aedd77bc95cb",
+        "localLfSha256": "df6425e289d25374c4f45b9c037423f7696bbc47ed79e8b2105d553adf1fb10c"
+      },
+      {
+        "file": "MeshUtils.cs",
+        "sourceSha256": "13b9b964149d2756648784fe62528bfab3ab12329a9cf2054273701050408044",
+        "localLfSha256": "5ea6536e26a0ca06900aa976b90d504f575cf533c32a2f24cd32b0e04b2f9556"
+      },
+      {
+        "file": "PriorityHeap.cs",
+        "sourceSha256": "338bdb6595fde5be70e07e67436886d889f14e34504a18f5f332fff2000bf832",
+        "localLfSha256": "55e007154e217c6e80df68a50b4be2009c33d93e6f928a5f947138d281b85f9f"
+      },
+      {
+        "file": "PriorityQueue.cs",
+        "sourceSha256": "73b20651dfeb89c96a41aa9fd7d5336837354b0c091997715be9205ce8a71ec1",
+        "localLfSha256": "f8acc592ca6f918f104c013d045d6319bf3acce467e4bc66dfa9dd5b33ab112f"
+      },
+      {
+        "file": "Sweep.cs",
+        "sourceSha256": "e41b3e92a9533daf45e77a5600515a5b0d2efda0503356ba33f215ede82f5c33",
+        "localLfSha256": "462c5cce241bdd052450cefb0cb89409ff6e0650458a3826c96bf07ef4b47cf0"
+      },
+      {
+        "file": "Tess.cs",
+        "sourceSha256": "750c71cac58ae9e36a55547d810d40263f1225ef761967477f1028315c64494b",
+        "localLfSha256": "4c3da560a919873efc021b92338a84c290621aa561586577babe02533a9320d4"
+      }
+    ]
+  }
+]

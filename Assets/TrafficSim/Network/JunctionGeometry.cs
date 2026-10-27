@@ -6,48 +6,104 @@ using TrafficSim.Geometry;
 
 namespace TrafficSim.Network
 {
+    public enum JunctionSurfaceKind { Carriageway, Shoulder }
+    public sealed class JunctionSurface
+    {
+        public JunctionSurfaceKind Kind { get; }
+        public IReadOnlyList<IReadOnlyList<Point2d>> Contours { get; }
+        public IReadOnlyList<WorldPoint> Vertices { get; }
+        public IReadOnlyList<int> Triangles { get; }
+        internal JunctionSurface(JunctionSurfaceKind kind,IReadOnlyList<IReadOnlyList<Point2d>> contours,WorldPoint origin)
+        {Kind=kind;Contours=contours;var mesh=PolygonBackend.Triangulate(contours);Vertices=Array.AsReadOnly(mesh.Vertices.Select(p=>new WorldPoint(origin.X+p.X,origin.Y,origin.Z+p.Y)).ToArray());Triangles=mesh.Triangles;}
+    }
     public sealed class JunctionGeometry
     {
         public IReadOnlyList<WorldPoint> Outline { get; }
+        public IReadOnlyList<WorldPoint> Vertices { get; }
         public IReadOnlyList<int> Triangles { get; }
-        public IReadOnlyList<int> BorderEdges { get; }
+        public IReadOnlyList<IReadOnlyList<WorldPoint>> EdgeLines { get; }
+        public IReadOnlyList<JunctionSurface> Surfaces { get; }
         public IReadOnlyDictionary<EntityId,AlignmentTable> Paths { get; }
         public Bounds3 Bounds { get; }
-        private JunctionGeometry(List<WorldPoint> outline,int[] triangles,List<int> borders,Dictionary<EntityId,AlignmentTable> paths)
+        private JunctionGeometry(WorldPoint origin,Point2d[] outline,List<List<Point2d>> lines,IReadOnlyList<IReadOnlyList<Point2d>> outer,IReadOnlyList<IReadOnlyList<Point2d>> core,Dictionary<EntityId,AlignmentTable> paths)
         {
-            Outline=outline.AsReadOnly();Triangles=Array.AsReadOnly(triangles);BorderEdges=borders.AsReadOnly();Paths=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,AlignmentTable>(paths);
-            Bounds=new Bounds3(new WorldPoint(outline.Min(p=>p.X),outline.Min(p=>p.Y),outline.Min(p=>p.Z)),new WorldPoint(outline.Max(p=>p.X),outline.Max(p=>p.Y),outline.Max(p=>p.Z)));
+            Outline=Array.AsReadOnly(outer[0].Select(p=>new WorldPoint(origin.X+p.X,origin.Y,origin.Z+p.Y)).ToArray());
+            var mesh=PolygonBackend.Triangulate(outer);Vertices=Array.AsReadOnly(mesh.Vertices.Select(p=>new WorldPoint(origin.X+p.X,origin.Y,origin.Z+p.Y)).ToArray());Triangles=mesh.Triangles;
+            EdgeLines=Array.AsReadOnly(lines.Select(l=>(IReadOnlyList<WorldPoint>)Array.AsReadOnly(l.Select(p=>new WorldPoint(origin.X+p.X,origin.Y,origin.Z+p.Y)).ToArray())).ToArray());
+            Surfaces=Array.AsReadOnly(new[]{new JunctionSurface(JunctionSurfaceKind.Carriageway,core,origin),new JunctionSurface(JunctionSurfaceKind.Shoulder,PolygonBackend.Combine(outer,core,PolygonOperation.Difference),origin)});
+            Paths=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,AlignmentTable>(paths);
+            Bounds=new Bounds3(new WorldPoint(Outline.Min(p=>p.X),origin.Y,Outline.Min(p=>p.Z)),new WorldPoint(Outline.Max(p=>p.X),origin.Y,Outline.Max(p=>p.Z)));
         }
-        public static JunctionGeometry Build(TJunction junction,IReadOnlyDictionary<EntityId,Road> roads)
+        private static (Point2d[] outline,List<List<Point2d>> lines) Boundary(Junction junction,IReadOnlyDictionary<EntityId,Road> roads,bool shoulders)
+        {
+            var frames=junction.Arms.Select((id,i)=>(frame:new RoadEndpointEditing.EndFrame(roads[id],RoadEnd.Start),index:i))
+                .OrderBy(p=>Math.Atan2(p.frame.Tangent.Z,p.frame.Tangent.X)).ToArray();
+            var points=new List<Point2d>();var lines=new List<List<Point2d>>();var origin=junction.Centre;
+            WorldPoint Edge(RoadEndpointEditing.EndFrame frame,bool left)
+            {
+                int first=frame.Road.Lanes.ToList().FindIndex(l=>l.IsMotorLane),last=frame.Road.Lanes.ToList().FindLastIndex(l=>l.IsMotorLane);
+                double offset=shoulders?(left?frame.Section.Boundaries[0]:frame.Section.Boundaries.Last()):(left?frame.Section.Boundaries[first]:frame.Section.Boundaries[last+1]);
+                return (frame.Right*offset).AddTo(frame.Point);
+            }
+            Point2d Local(WorldPoint p)=>new Point2d(p.X-origin.X,p.Z-origin.Z);
+            for(int i=0;i<frames.Length;i++)
+            {
+                var a=frames[i].frame;var b=frames[(i+1)%frames.Length].frame;
+                var start=Edge(a,true);var end=Edge(b,false);var ar=Edge(a,false);
+                points.Add(Local(ar));points.Add(Local(start));var curve=new List<Point2d>{Local(start)};
+                var da=a.Tangent*-1;var db=b.Tangent;double cross=da.X*db.Z-da.Z*db.X;
+                var delta=Vector3d.Between(start,end);double length=delta.HorizontalLength;
+                if(length<0.1)throw new ArgumentException("Krawędzie wlotów są zbyt blisko siebie.");
+                if(Math.Abs(cross)<1e-8)
+                {
+                    if(Vector3d.Dot(da,db)<0.99)throw new ArgumentException("Wloty nakładają się lub są równoległe w tym samym kierunku.");
+                    curve.Add(Local(end));
+                }
+                else
+                {
+                    // Cubic tangency at the real road edges; 0.5523 approximates a quarter-circle.
+                    double t=(delta.X*db.Z-delta.Z*db.X)/cross;
+                    double u=(da.X*delta.Z-da.Z*delta.X)/cross;
+                    if(t<=0.01||u<=0.01||t>length*5||u>length*5)throw new ArgumentException("Nie można utworzyć narożnika. Rozsuń wloty lub zmień ich kąt.");
+                    var segment=AlignmentSegment.Bezier(start,(da*(t*0.5522847498)).AddTo(start),(db*(-u*0.5522847498)).AddTo(end),end);
+                    int steps=Math.Min(128,Math.Max(16,(int)Math.Ceiling(length/0.5)));
+                    for(int k=1;k<=steps;k++)curve.Add(Local(CurveMath.Evaluate(segment,k/(double)steps)));
+                }
+                lines.Add(curve);points.AddRange(curve.Skip(1).Take(curve.Count-2));
+            }
+            var outline=points.ToArray();
+            if(PlanarPolygons.Area(outline)<0)throw new ArgumentException("Niepoprawna kolejność obrysu wlotów.");
+            var world=outline.Select(p=>new WorldPoint(p.X,0,p.Y)).ToArray();
+            if(PolylineIntersections.HasSelfIntersection(world.Concat(new[]{world[0]}).ToArray(),true))throw new ArgumentException("Obrys wlotów przecina sam siebie. Zmień odległości lub kąty.");
+            return (outline,lines);
+        }
+        public static JunctionGeometry Build(Junction junction,IReadOnlyDictionary<EntityId,Road> roads)
         {
             JunctionRules.ValidateReferences(junction,roads);
-            var p=junction.Settings;double r=p.Radius,w=p.HalfWidth;var outline=new List<WorldPoint>();var borders=new List<int>();
-            void Add(double x,double z,bool edgeFromPrevious)
-            {if(edgeFromPrevious&&outline.Count>0)borders.Add(outline.Count-1);outline.Add(p.Transform(junction.Centre,x,z));}
-            Add(-r,w,false);Add(r,w,true);Add(r,-w,false);
-            for(int i=1;i<=16;i++){double a=i*Math.PI/32;Add(r-(r-w)*Math.Sin(a),-r+(r-w)*Math.Cos(a),true);}
-            Add(-w,-r,false);
-            for(int i=1;i<=16;i++){double a=i*Math.PI/32;Add(-r+(r-w)*Math.Cos(a),-r+(r-w)*Math.Sin(a),true);}
-            var polygon=outline.Select(q=>new Point2d(q.X-junction.Centre.X,q.Z-junction.Centre.Z)).ToArray();var triangles=PlanarPolygons.Triangulate(polygon);
-            var paths=new Dictionary<EntityId,AlignmentTable>();
+            var outerBoundary=Boundary(junction,roads,true);var coreBoundary=Boundary(junction,roads,false);
+            var outer=PolygonBackend.Combine(new[]{outerBoundary.outline},null,PolygonOperation.Union);var core=PolygonBackend.Combine(new[]{coreBoundary.outline},null,PolygonOperation.Union);
+            if(outer.Count!=1||core.Count!=1)throw new ArgumentException("Wloty nie tworzą jednego poprawnego obszaru.");
+            var outside=PolygonBackend.Combine(core,outer,PolygonOperation.Difference);
+            if(outside.Sum(p=>Math.Abs(PlanarPolygons.Area(p)))>0.01)throw new ArgumentException("Pobocza przecinają jezdnię. Zmień przekroje lub ustawienie wlotów.");
+            var paths=new Dictionary<EntityId,AlignmentTable>();var origin=junction.Centre;
             foreach(var movement in junction.Movements)
             {
                 var a=new RoadEndpointEditing.EndFrame(roads[movement.From.RoadId],movement.From.End);var b=new RoadEndpointEditing.EndFrame(roads[movement.To.RoadId],movement.To.End);
                 var axis=AlignmentTable.Build(movement.Path,tolerance:new GeometryToleranceProfile(0.02,1));
                 if(Vector3d.Between(axis.PointAt(0),a.Port(movement.From.LaneId)).Length>0.001||Vector3d.Between(axis.PointAt(movement.Path.Segments.Count),b.Port(movement.To.LaneId)).Length>0.001||
                     Vector3d.Dot(axis.AxisDerivative(0).Normalized,a.Tangent*-1)<0.999||Vector3d.Dot(axis.AxisDerivative(movement.Path.Segments.Count).Normalized,b.Tangent)<0.999)
-                    throw new ArgumentException("Ruch skrzyżowania nie pasuje do pozycji lub stycznych wlotu.");
+                    throw new ArgumentException("Ruch nie pasuje do pozycji lub stycznych wlotu.");
                 foreach(var sample in axis.Samples)
                 {
-                    if(Math.Abs(sample.Point.Y-junction.Centre.Y)>0.001)throw new ArgumentException("Pierwszy wariant T wymaga wspólnej płaskiej wysokości.");
-                    if(!PlanarPolygons.ContainsOrNear(polygon,new Point2d(sample.Point.X-junction.Centre.X,sample.Point.Z-junction.Centre.Z),0.005))throw new ArgumentException("Przebieg pasa wychodzi poza nawierzchnię skrzyżowania.");
+                    if(Math.Abs(sample.Point.Y-origin.Y)>0.001)throw new ArgumentException("Ten krok wymaga wspólnej płaskiej wysokości skrzyżowania.");
+                    if(!PlanarPolygons.ContainsOrNear(coreBoundary.outline,new Point2d(sample.Point.X-origin.X,sample.Point.Z-origin.Z),0.005))throw new ArgumentException("Tor pasa wychodzi poza jezdnię. Zmień wloty lub zwiększ obszar skrzyżowania.");
                     int index=Math.Min((int)sample.Parameter,movement.Path.Segments.Count-1);double t=sample.Parameter-index;
                     var d=CurveMath.Derivative(movement.Path.Segments[index],t);var dd=CurveMath.SecondDerivative(movement.Path.Segments[index],t);double speed=d.HorizontalLength;
-                    if(speed<0.01||Math.Abs(d.X*dd.Z-d.Z*dd.X)/(speed*speed*speed)>1.0/6)throw new ArgumentException("Skręt ma zbyt mały promień. Zwiększ rozmiar skrzyżowania.");
+                    if(speed<0.01||Math.Abs(d.X*dd.Z-d.Z*dd.X)/(speed*speed*speed)>1.0/6)throw new ArgumentException("Skręt ma zbyt mały promień. Rozsuń wloty.");
                 }
                 paths.Add(movement.Id,axis);
             }
-            return new JunctionGeometry(outline,triangles,borders,paths);
+            return new JunctionGeometry(origin,outerBoundary.outline,coreBoundary.lines,outer,core,paths);
         }
         internal static bool Overlap(IReadOnlyList<WorldPoint> a,IReadOnlyList<int> ai,IReadOnlyList<WorldPoint> b,IReadOnlyList<int> bi)
         {
@@ -96,7 +152,7 @@ namespace TrafficSim.Network
             public double From,To;
         }
         // Initial car envelope: 1.8 m wide and 4.5 m long. It is separate from future priority rules.
-        public static IReadOnlyList<JunctionConflict> Build(TJunction junction,JunctionGeometry geometry)
+        public static IReadOnlyList<JunctionConflict> Build(Junction junction,JunctionGeometry geometry)
         {
             var moves=junction.Movements.Where(m=>m.Enabled).OrderBy(m=>m.Id).ToArray();var sweeps=new Dictionary<EntityId,List<Sweep>>();var origin=junction.Centre;
             foreach(var move in moves)

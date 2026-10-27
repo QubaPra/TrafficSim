@@ -21,9 +21,11 @@ E5 adds the “Pasy i przekrój” panel: 12 profiles, per-lane settings, width 
 
 E6 adds “Podziel tutaj” / “Scal dwa” under road properties and “Sieć i diagnostyka” for draft/readiness checks. Its immutable, deterministic network snapshot provides a station-based lane graph, typed manoeuvres, geometry and reachability independently of Unity scenes. Split/merge preserve road rules and external lane references. Complex junction generation follows in E7.
 
-E7.1 provides the **T** prototype with three owned approaches, lane movements, conflict geometry and editable movement permissions. Connect external roads through the outer lane sockets or C. Its fixed angles/shared cross-section and geometry lock after attaching roads are temporary prototype limits. The junction interior currently lacks a separate shoulder surface. The current map format is v5 and migrates older maps without inventing junctions.
+E7.1 provides the **T** prototype with three owned approaches, lane movements, conflict geometry and editable movement permissions. Connect external roads through the outer lane sockets or C. E7.2 replaces its fixed angles/shared cross-section with general Junction/JunctionApproach data and adds a continuous shoulder surface. Geometry remains locked after attaching roads until E7.3. The current map format is v6, preserving v5 IDs, movements and exact paths during migration.
 
-The approved direction is a universal junction editor with automatic proposals and manual corrections. T/X and roundabouts will initialize the same editable model of independent approaches, surface regions, islands and lane paths. The next step is **E7.2: general approaches, outlines and continuous shoulder geometry**, followed by irregular manual junctions, automatic intersections and islands. Implementation is waiting for the user's next go-ahead; this checkpoint only records the prototype and updated roadmap.
+The approved direction is a universal junction editor with automatic proposals and manual corrections. T/X and roundabouts will initialize the same editable model of independent approaches, surface regions, islands and lane paths. **E7.2 is implemented and awaiting review:** independent approach angles/counts/widths, carriageway/shoulder regions and a pinned polygon backend with hole support. T remains the current UI template; tests also cover four/five approaches. Next after acceptance is **E7.3**, adding/removing irregular approaches and rebuilding attached networks. Automatic intersections and islands follow later.
+
+Outer junction sockets can connect directly by dragging in Select mode. Aligned free approaches resize without moving other arms; an entirely unattached junction may also rotate/translate to fit. Existing connections, occupied sockets and anchored rules remain protected. See the E7.2 manual checks for limits and undo/redo.
 
 ## Documentation
 
@@ -36,6 +38,7 @@ The approved direction is a universal junction editor with automatic proposals a
 - [E6 topology, compiler and manual verification](Docs/NETWORK_TOPOLOGY.md)
 - [E7.1 T junctions and manual verification](Docs/T_JUNCTIONS.md)
 - [Approved junction design and next steps](Docs/JUNCTION_DESIGN.md)
+- [E7.2 general approaches, shoulders and geometry libraries](Docs/JUNCTION_GEOMETRY.md)
 - [Project settings and development workflow](Docs/PROJECT_SETUP.md)
 - [Unity / Codex integration and compatibility fixes](Docs/UNITY_INTEGRATION.md)
 - [Instructions for coding agents](AGENTS.md)

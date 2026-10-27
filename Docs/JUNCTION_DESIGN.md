@@ -2,7 +2,7 @@
 
 Decyzja użytkownika z 2026-10-27: plan ma wspierać możliwie szeroki zakres rzeczywistych układów, w szczególności polskich skrzyżowań. Wybrano **automatyczne propozycje z pełną ręczną korektą**, oparte na jednym modelu wlotów, powierzchni i przejazdów. Gotowe T, X i ronda będą szablonami startowymi tego modelu.
 
-Użytkownik polecił teraz aktualizację dokumentacji i commit obecnego stanu. Rozpoczęcie implementacji kolejnego kroku wymaga następnego polecenia „idziemy dalej”. Ta decyzja nie oznacza, że poniższe funkcje już działają.
+Decyzję i prototyp zapisano w `4f406506`. Po poleceniu „idziemy dalej” wykonano E7.2: [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md). E7.2 czeka na odbiór; następny jest E7.3. Dalsze punkty tej decyzji nie oznaczają ukończenia całego E7.
 
 ## Stan zastany i zachowanie wykonanej pracy
 
@@ -10,7 +10,7 @@ E1–E6 są zaakceptowane. Prototyp T z E7.1 jest checkpointem: ma trzy stałe k
 
 Zachowujemy graf pasów, jawne `JunctionMovement`, stabilne ID, Enabled i ręczne decyzje, konflikty, historię, walidację oraz kompilację niezależną od renderera. Uogólnienia wymagają model wlotów, generator powierzchni i reguły przebudowy połączonych dróg. Nie mnożymy osobnych sztywnych implementacji T/X/5-wlotów.
 
-**Znany brak:** wloty mają pobocza jako elementy przekroju, ale wnętrze obecnego T jest pełnym asfaltem z linią obrysu. Sama linia ani zmiana jej koloru nie tworzą pobocza. Naprawa powierzchni i jej ciągłości jest obowiązkowym zadaniem najbliższego E7.2, a nie kosmetyką odłożoną do E12.
+**Brak prototypu uzupełniony w E7.2:** osobny region pobocza zastąpił samą linię obrysu jako jego reprezentację. Jezdnia, linie i pobocze mają odrębne grupy geometrii, z ciągłością narożników względem przekrojów wlotów. To wykonany fundament, nie ukończenie wysp lub innych rodzajów boków skrzyżowania.
 
 ## Co użytkownik ma móc zbudować
 
@@ -46,7 +46,7 @@ Zmiana wlotu lub wyspy regeneruje lokalnie zależne dane. Ręczne nadpisanie poz
 
 ## Backend geometrii i przyszła symulacja
 
-Do sprawdzenia w E7.2: [Clipper2](https://github.com/AngusJohnson/Clipper2) do operacji logicznych/odsunięć oraz [LibTessDotNet](https://github.com/speps/LibTessDotNet) lub równoważny backend do triangulacji konturów z otworami. Wybór wersji i licencji oraz test zgodności z Unity/.NET nastąpi przy implementacji. Nie zainstalowano ich w ramach zmiany planu.
+Zweryfikowane i przypięte w E7.2: [Clipper2](https://github.com/AngusJohnson/Clipper2) do operacji logicznych/odsunięć oraz [LibTessDotNet](https://github.com/speps/LibTessDotNet) lub równoważny backend do triangulacji konturów z otworami. Rewizje, licencje, lokalny wariant double i wyniki testów są w [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md). Dołączono wyłącznie źródła bibliotek C# i assembly bez zależności od Unity; backend nie używa triangulatora Clipper2.
 
 Backend należy ukryć za adapterem. Punkty wielokątów przeliczać w lokalnym układzie z ustaloną precyzją; oryginalne splajny, stacje, pochodzenie danych i układ CRS pozostają niezależne. Kwantyzacja geometrii pomocniczej nie zmienia całej mapy w siatkę kafelków ani nie zastępuje dokładności danych źródłowych. Walidować wklęsłe obrysy, otwory, styki, małe krawędzie i odległe współrzędne.
 
@@ -57,8 +57,8 @@ Obecny snapshot i graf nadal są podstawą przyszłego backendu. Gabaryty pojazd
 ## Zmieniona kolejność
 
 - **E7.1:** istniejący prototyp T jako checkpoint; zachowujemy użyteczną implementację i testy.
-- **E7.2 — następny krok po poleceniu użytkownika:** uogólnienie modelu wlotów, regiony powierzchni, ciągłość poboczy, backend geometrii z otworami i migracja v5.
-- **E7.3:** ręczna edycja ukośnych i nieregularnych węzłów, pięciu i większej liczby dróg, małych wjazdów oraz podłączonych wlotów.
+- **E7.2 — wykonany, do odbioru:** uogólnienie modelu wlotów, regiony powierzchni, ciągłość poboczy, backend geometrii z otworami i migracja v5.
+- **E7.3 — następny po akceptacji:** ręczna edycja ukośnych i nieregularnych węzłów, pięciu i większej liczby dróg, małych wjazdów oraz podłączonych wlotów.
 - **E7.4:** automatyczne propozycje T/X i przecięć na istniejących drogach; podział/przycięcie/remapping używają tych samych usług.
 - **E7.5:** wyspy, kanalizacja ruchu, powierzchnie wyłączone i wydzielone przejazdy.
 - **E7.6:** szablony na wspólnym modelu, stabilizacja regeneracji i diagnostyki, referencyjne testy całego E7.
