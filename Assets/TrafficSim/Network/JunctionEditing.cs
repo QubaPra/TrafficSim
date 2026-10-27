@@ -45,7 +45,7 @@ namespace TrafficSim.Network
         {
             var old=source.Corners.FirstOrDefault(c=>c.FromArm==from&&c.ToArm==to);var corners=source.Corners.Where(c=>c.FromArm!=from||c.ToArm!=to);
             if(!reset)corners=corners.Append(new JunctionCorner(from,to,first??old?.First??default,second??old?.Second??default));
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,corners);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,corners,source.Islands);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan MoveApproach(MapDocument map,Junction source,int index,WorldPoint point,bool direction)
@@ -78,13 +78,13 @@ namespace TrafficSim.Network
             var turn=Vector3d.Dot(incoming,outgoing)>Math.Cos(Math.PI/6)?JunctionTurn.Straight:incoming.X*outgoing.Z-incoming.Z*outgoing.X>0?JunctionTurn.Left:JunctionTurn.Right;
             var a=new LaneEndpoint(from.Id,fromLane,RoadEnd.Start);var b=new LaneEndpoint(to.Id,toLane,RoadEnd.Start);
             var movement=old?.WithEnabled(true)??new JunctionMovement(EntityId.New(),a,b,turn,DefaultPath(map,a,b),true,true);
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Where(m=>old==null||m.Id!=old.Id).Append(movement),source.Corners);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Where(m=>old==null||m.Id!=old.Id).Append(movement),source.Corners,source.Islands);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan SetPath(MapDocument map,Junction source,EntityId id,ReferenceAlignment path,bool automatic=false)
         {
             var movement=source.Movements.Single(m=>m.Id==id);var changed=movement.WithPath(automatic?DefaultPath(map,movement.From,movement.To):path,!automatic);
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==id?changed:m),source.Corners);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==id?changed:m),source.Corners,source.Islands);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan InsertPathKnot(MapDocument map,Junction source,EntityId id)
@@ -97,10 +97,43 @@ namespace TrafficSim.Network
             if(segment==path.Segments.Count-1&&kind==ControlKind.Control2){var d=CurveMath.Derivative(last,1).Normalized;point=(d*-Math.Max(0.2,Vector3d.Dot(Vector3d.Between(point,last.End),d))).AddTo(last.End);}
             return SetPath(map,source,id,AlignmentEditing.Move(path,segment,kind,new WorldPoint(point.X,source.Centre.Y,point.Z),TangentMode.Aligned));
         }
-        public static JunctionEditPlan Rebuild(MapDocument map,Junction source,JunctionSettings settings,IReadOnlyList<EntityId> armIds=null,Junction authoring=null,WorldPoint? centre=null)
+        public static JunctionEditPlan SetIsland(MapDocument map,Junction source,JunctionIsland island,EntityId? remove=null)
+        {
+            var list=source.Islands.Where(i=>i.Id!=(island?.Id??remove)).ToList();if(island!=null)list.Add(island);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,list);
+            return Rebuild(map,source,source.Settings,authoring:author,resolveIslandConflicts:true);
+        }
+        public static JunctionEditPlan MoveIslandVertex(MapDocument map,Junction source,EntityId island,int vertex,WorldPoint point)
+        {
+            var value=source.Islands.Single(i=>i.Id==island);var points=value.Contour.ToArray();if(vertex<0||vertex>=points.Length)throw new ArgumentOutOfRangeException(nameof(vertex));
+            var d=Vector3d.Between(source.Centre,point);double a=source.Settings.YawDegrees*Math.PI/180;points[vertex]=new Point2d(Math.Cos(a)*d.X+Math.Sin(a)*d.Z,-Math.Sin(a)*d.X+Math.Cos(a)*d.Z);
+            return SetIsland(map,source,value.With(contour:points));
+        }
+        public static JunctionEditPlan MoveIsland(MapDocument map,Junction source,EntityId id,WorldPoint point)
+        {
+            var island=source.Islands.Single(i=>i.Id==id);var d=Vector3d.Between(source.Centre,point);double a=source.Settings.YawDegrees*Math.PI/180;
+            double dx=Math.Cos(a)*d.X+Math.Sin(a)*d.Z-island.Contour.Average(p=>p.X),dz=-Math.Sin(a)*d.X+Math.Cos(a)*d.Z-island.Contour.Average(p=>p.Y);
+            return SetIsland(map,source,island.With(contour:island.Contour.Select(p=>new Point2d(p.X+dx,p.Y+dz))));
+        }
+        public static JunctionEditPlan RouteAroundIslands(MapDocument map,Junction source,EntityId movementId)
+        {
+            var movement=source.Movements.Single(m=>m.Id==movementId);var roads=source.Arms.ToDictionary(id=>id,id=>(Road)map.Entities[id]);var shape=JunctionGeometry.Build(source,roads,false);
+            var from=new RoadEndpointEditing.EndFrame(roads[movement.From.RoadId],RoadEnd.Start);var to=new RoadEndpointEditing.EndFrame(roads[movement.To.RoadId],RoadEnd.Start);
+            var start=from.Port(movement.From.LaneId);var end=to.Port(movement.To.LaneId);var incoming=from.Tangent*-1;var outgoing=to.Tangent;var direction=Vector3d.Between(start,end).Normalized;var right=new Vector3d(direction.Z,0,-direction.X);var middle=CurveMath.Lerp(start,end,0.5);
+            foreach(double offset in new[]{3.0,5,8,12,18,25,35,50})foreach(int sign in new[]{-1,1})foreach(double scale in new[]{1.0,0.75,1.25})
+            {
+                var p=(right*(offset*sign)).AddTo(middle);double a=Vector3d.Between(start,p).Length/3*scale,b=Vector3d.Between(p,end).Length/3*scale;
+                var path=new ReferenceAlignment(new[]{AlignmentSegment.Bezier(start,(incoming*a).AddTo(start),(direction*-a).AddTo(p),p),AlignmentSegment.Bezier(p,(direction*b).AddTo(p),(outgoing*-b).AddTo(end),end)});
+                var candidate=movement.WithPath(path,true).WithEnabled(true);if(!shape.PathFits(source,candidate))continue;
+                var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==movementId?candidate:m),source.Corners,source.Islands);
+                return Rebuild(map,source,source.Settings,authoring:author);
+            }
+            throw new ArgumentException("Brak bezpiecznego prostego objazdu. Przesuń wyspę, powiększ plac lub popraw tor ręcznymi punktami.");
+        }
+        public static JunctionEditPlan Rebuild(MapDocument map,Junction source,JunctionSettings settings,IReadOnlyList<EntityId> armIds=null,Junction authoring=null,WorldPoint? centre=null,bool resolveIslandConflicts=false)
         {
             if(!map.Entities.TryGetValue(source.Id,out var current)||!ReferenceEquals(current,source))throw new InvalidOperationException("Nieaktualne skrzyżowanie.");
-            var proposal=JunctionGenerator.Create(map,centre??source.Centre,settings,authoring??source,armIds:armIds,deferPlacement:true);
+            var proposal=JunctionGenerator.Create(map,centre??source.Centre,settings,authoring??source,armIds:armIds,deferPlacement:true,resolveIslandConflicts:resolveIslandConflicts);
             if(!proposal.Valid)throw new ArgumentException(proposal.Error);
             var removed=source.Arms.Except(proposal.Junction.Arms).ToHashSet();var upserts=proposal.Roads.ToDictionary(r=>r.Id,r=>(MapEntity)r);var junctions=new Dictionary<EntityId,Junction>{{source.Id,proposal.Junction}};var deletes=new HashSet<EntityId>(removed);
             var geometries=new Dictionary<EntityId,JunctionGeometry>{{source.Id,proposal.Geometry}};
@@ -179,7 +212,8 @@ namespace TrafficSim.Network
                 upserts[rule.Id]=new SpeedLimit(rule.Id,next.Id,rule.LaneId,b.StationAtParameter(a.ParameterAtStation(rule.StationMetres)),rule.MetresPerSecond);
             }
             foreach(var j in junctions.Values)upserts[j.Id]=j;
-            var plan=new JunctionEditPlan(map,proposal.Junction,upserts.Values,deletes,$"Przebudowano węzły: {junctions.Count}, odcinki: {upserts.Values.OfType<Road>().Count()}. Usunięte wloty: {removed.Count}, zależne obiekty: {deletes.Count-removed.Count}. Ctrl+Z cofa całość.",geometries);
+            int blocked=source.Movements.Count(m=>m.Enabled&&proposal.Junction.Movements.Any(n=>n.Id==m.Id&&!n.Enabled));
+            var plan=new JunctionEditPlan(map,proposal.Junction,upserts.Values,deletes,$"Przebudowano węzły: {junctions.Count}, odcinki: {upserts.Values.OfType<Road>().Count()}. "+(blocked>0?$"Wyspa zablokowała {blocked} przejazdów; popraw ich tory i włącz je ręcznie. ":"")+$"Usunięte wloty: {removed.Count}, zależne obiekty: {deletes.Count-removed.Count}. Ctrl+Z cofa całość.",geometries);
             var final=plan.Apply(map,map.Revision);
             foreach(var road in upserts.Values.OfType<Road>()){var g=RoadGeometry.Build(road);if(!map.Area.Contains(g.Bounds.Min)||!map.Area.Contains(g.Bounds.Max))throw new ArgumentException("Przebudowana nawierzchnia wychodzi poza mapę.");}
             foreach(var j in junctions.Values)

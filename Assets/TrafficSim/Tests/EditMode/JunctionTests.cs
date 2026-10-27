@@ -77,7 +77,7 @@ namespace TrafficSim.Tests
         public void ExternalRoadCanConnectToOuterPortsWhileInnerPortsAndOwnedGeometryAreProtected()
         {
             var p=Create();var map=Publish(p);var arm=p.Roads[1];var profile=RoadProfiles.Create(0).Instantiate();
-            var road=profile.Apply(RoadAuthoring.Segment(EntityId.New(),"External",AlignmentSegment.Line(new WorldPoint(48,0,0),new WorldPoint(120,0,0)),profile.Lanes,0,0));
+            var road=profile.Apply(RoadAuthoring.Segment(EntityId.New(),"External",AlignmentSegment.Line(arm.Alignment.Segments.Last().End,new WorldPoint(120,0,0)),profile.Lanes,0,0));
             var links=new RoadPorts(p.Roads.Append(road)).Connections(Array.Empty<LaneConnection>(),new[]{road.Id}.ToHashSet()).ToArray();Assert.That(links.Length,Is.EqualTo(2));
             var extended=map.WithEntities(map.Entities.Values.Append(road).Concat(links),2);Assert.That(NetworkCompiler.Compile(extended).ErrorCount,Is.Zero);
             Assert.Throws<ArgumentException>(()=>RoadEndpointEditing.CheckAvailable(extended,road.Id,RoadEnd.End,new LaneEndpoint(arm.Id,arm.Lanes.First(l=>l.IsMotorLane).Id,RoadEnd.Start)));

@@ -6,7 +6,7 @@ using TrafficSim.Geometry;
 
 namespace TrafficSim.Network
 {
-    public enum JunctionSurfaceKind { Carriageway, Shoulder }
+    public enum JunctionSurfaceKind { Carriageway, Shoulder, RaisedIsland, TraversableIsland, PaintedIsland }
     public sealed class JunctionCornerShape
     {
         public EntityId FromArm { get; }
@@ -32,15 +32,21 @@ namespace TrafficSim.Network
         public IReadOnlyList<JunctionSurface> Surfaces { get; }
         public IReadOnlyList<JunctionCornerShape> Corners { get; }
         public IReadOnlyDictionary<EntityId,AlignmentTable> Paths { get; }
+        public IReadOnlyList<JunctionIslandGeometry> Islands { get; }
+        public IReadOnlyDictionary<EntityId,VehicleAccess> MovementAccess { get; }
+        private readonly IReadOnlyList<Point2d> carriagewayOutline;
+        private readonly IReadOnlyDictionary<EntityId,VehicleAccess> laneAccess;
         public Bounds3 Bounds { get; }
-        private JunctionGeometry(WorldPoint origin,Point2d[] outline,List<List<Point2d>> lines,IReadOnlyList<IReadOnlyList<Point2d>> outer,IReadOnlyList<IReadOnlyList<Point2d>> core,Dictionary<EntityId,AlignmentTable> paths,List<JunctionCornerShape> corners)
+        private JunctionGeometry(WorldPoint origin,Point2d[] outline,List<List<Point2d>> lines,IReadOnlyList<IReadOnlyList<Point2d>> outer,IReadOnlyList<IReadOnlyList<Point2d>> core,Dictionary<EntityId,AlignmentTable> paths,List<JunctionCornerShape> corners,IReadOnlyList<JunctionIslandGeometry> islands,Dictionary<EntityId,VehicleAccess> access,Dictionary<EntityId,VehicleAccess> common,Point2d[] baseCarriageway)
         {
             Outline=Array.AsReadOnly(outer[0].Select(p=>new WorldPoint(origin.X+p.X,origin.Y,origin.Z+p.Y)).ToArray());
             var mesh=PolygonBackend.Triangulate(outer);Vertices=Array.AsReadOnly(mesh.Vertices.Select(p=>new WorldPoint(origin.X+p.X,origin.Y,origin.Z+p.Y)).ToArray());Triangles=mesh.Triangles;
             EdgeLines=Array.AsReadOnly(lines.Select(l=>(IReadOnlyList<WorldPoint>)Array.AsReadOnly(l.Select(p=>new WorldPoint(origin.X+p.X,origin.Y,origin.Z+p.Y)).ToArray())).ToArray());
-            Surfaces=Array.AsReadOnly(new[]{new JunctionSurface(JunctionSurfaceKind.Carriageway,core,origin),new JunctionSurface(JunctionSurfaceKind.Shoulder,PolygonBackend.Combine(outer,core,PolygonOperation.Difference),origin)});
+            var holes=islands.Select(i=>i.Contour).ToArray();var driveable=holes.Length==0?core:PolygonBackend.Combine(core,holes,PolygonOperation.Difference);
+            Surfaces=Array.AsReadOnly(new[]{new JunctionSurface(JunctionSurfaceKind.Carriageway,driveable,origin),new JunctionSurface(JunctionSurfaceKind.Shoulder,PolygonBackend.Combine(outer,core,PolygonOperation.Difference),origin)}.Concat(islands.Select(i=>new JunctionSurface(i.Island.Kind==JunctionIslandKind.Raised?JunctionSurfaceKind.RaisedIsland:i.Island.Kind==JunctionIslandKind.Traversable?JunctionSurfaceKind.TraversableIsland:JunctionSurfaceKind.PaintedIsland,new[]{i.Contour},new WorldPoint(origin.X,origin.Y+(i.Island.Kind==JunctionIslandKind.Painted?0:i.Island.Height),origin.Z)))).ToArray());
             Paths=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,AlignmentTable>(paths);
             Corners=corners.AsReadOnly();
+            Islands=islands;MovementAccess=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,VehicleAccess>(access);laneAccess=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,VehicleAccess>(common);carriagewayOutline=Array.AsReadOnly(baseCarriageway);
             Bounds=new Bounds3(new WorldPoint(Outline.Min(p=>p.X),origin.Y,Outline.Min(p=>p.Z)),new WorldPoint(Outline.Max(p=>p.X),origin.Y,Outline.Max(p=>p.Z)));
         }
         private static (Point2d[] outline,List<List<Point2d>> lines,List<JunctionCornerShape> corners) Boundary(Junction junction,IReadOnlyDictionary<EntityId,Road> roads,bool shoulders)
@@ -103,14 +109,24 @@ namespace TrafficSim.Network
             if(outer.Count!=1||core.Count!=1)throw new ArgumentException("Wloty nie tworzą jednego poprawnego obszaru.");
             var outside=PolygonBackend.Combine(core,outer,PolygonOperation.Difference);
             if(outside.Sum(p=>Math.Abs(PlanarPolygons.Area(p)))>0.01)throw new ArgumentException("Pobocza przecinają jezdnię. Zmień przekroje lub ustawienie wlotów.");
-            var paths=new Dictionary<EntityId,AlignmentTable>();var origin=junction.Centre;
+            var islands=junction.Islands.Select(i=>new JunctionIslandGeometry(i,junction.Settings)).ToArray();
+            for(int i=0;i<islands.Length;i++)
+            {
+                var contour=islands[i].Contour;var outsideIsland=PolygonBackend.Combine(new[]{contour},core,PolygonOperation.Difference);
+                if(outsideIsland.Sum(p=>Math.Abs(PlanarPolygons.Area(p)))>0.000001||contour.Any(p=>!LassoGeometry.Contains(coreBoundary.outline,p)))throw new ArgumentException("Wyspa musi w całości leżeć wewnątrz jezdni skrzyżowania.");
+                for(int k=0;k<i;k++)if(PolygonBackend.Combine(new[]{contour},new[]{islands[k].Contour},PolygonOperation.Intersection).Sum(p=>Math.Abs(PlanarPolygons.Area(p)))>0.000001)throw new ArgumentException("Kontury wysp nie mogą się nakładać.");
+            }
+            var paths=new Dictionary<EntityId,AlignmentTable>();var access=new Dictionary<EntityId,VehicleAccess>();var common=new Dictionary<EntityId,VehicleAccess>();var origin=junction.Centre;
             foreach(var movement in junction.Movements)
             {
                 for(int i=1;i<movement.Path.Segments.Count;i++)if(Vector3d.Dot(CurveMath.Derivative(movement.Path.Segments[i-1],1).Normalized,CurveMath.Derivative(movement.Path.Segments[i],0).Normalized)<0.999)
                     throw new ArgumentException("Wewnętrzne punkty toru wymagają zgodnych stycznych.");
                 var a=new RoadEndpointEditing.EndFrame(roads[movement.From.RoadId],movement.From.End);var b=new RoadEndpointEditing.EndFrame(roads[movement.To.RoadId],movement.To.End);
                 var axis=AlignmentTable.Build(movement.Path,tolerance:new GeometryToleranceProfile(0.02,1));
+                common[movement.Id]=roads[movement.From.RoadId].Lanes.First(l=>l.Id==movement.From.LaneId).Access&roads[movement.To.RoadId].Lanes.First(l=>l.Id==movement.To.LaneId).Access;
+                access[movement.Id]=JunctionIslandRules.PathAccess(junction,axis,islands,common[movement.Id]);
                 if(!validatePaths){paths.Add(movement.Id,axis);continue;}
+                if(movement.Enabled&&access[movement.Id]==VehicleAccess.None)throw new ArgumentException("Tor lub obwiednia pojazdu przecina wyspę/obszar wyłączony. Popraw tor albo wyłącz przejazd.");
                 if(Vector3d.Between(axis.PointAt(0),a.Port(movement.From.LaneId)).Length>0.001||Vector3d.Between(axis.PointAt(movement.Path.Segments.Count),b.Port(movement.To.LaneId)).Length>0.001||
                     Vector3d.Dot(axis.AxisDerivative(0).Normalized,a.Tangent*-1)<0.999||Vector3d.Dot(axis.AxisDerivative(movement.Path.Segments.Count).Normalized,b.Tangent)<0.999)
                     throw new ArgumentException("Ruch nie pasuje do pozycji lub stycznych wlotu.");
@@ -124,16 +140,23 @@ namespace TrafficSim.Network
                 }
                 paths.Add(movement.Id,axis);
             }
-            return new JunctionGeometry(origin,outerBoundary.outline,coreBoundary.lines,outer,core,paths,coreBoundary.corners);
+            return new JunctionGeometry(origin,outerBoundary.outline,coreBoundary.lines,outer,core,paths,coreBoundary.corners,Array.AsReadOnly(islands),access,common,coreBoundary.outline);
+        }
+        public VehicleAccess IslandAccess(Junction junction,JunctionMovement movement)
+        {
+            if(Islands.Count==0)return laneAccess.TryGetValue(movement.Id,out var mask)?mask:VehicleAccess.All;
+            var axis=Paths.TryGetValue(movement.Id,out var old)&&ReferenceEquals(old.Alignment,movement.Path)?old:AlignmentTable.Build(movement.Path,tolerance:new GeometryToleranceProfile(0.02,1));
+            return JunctionIslandRules.PathAccess(junction,axis,Islands,laneAccess.TryGetValue(movement.Id,out var access)?access:VehicleAccess.All);
         }
         public bool PathFits(Junction junction,JunctionMovement movement)
         {
             try
             {
-                var axis=AlignmentTable.Build(movement.Path,tolerance:new GeometryToleranceProfile(0.02,1));var core=Surfaces.First(s=>s.Kind==JunctionSurfaceKind.Carriageway).Contours;
+                if(IslandAccess(junction,movement)==VehicleAccess.None)return false;
+                var axis=AlignmentTable.Build(movement.Path,tolerance:new GeometryToleranceProfile(0.02,1));
                 foreach(var sample in axis.Samples)
                 {
-                    var point=new Point2d(sample.Point.X-junction.Centre.X,sample.Point.Z-junction.Centre.Z);if(!core.Any(c=>PlanarPolygons.ContainsOrNear(c,point,0.005)))return false;
+                    var point=new Point2d(sample.Point.X-junction.Centre.X,sample.Point.Z-junction.Centre.Z);if(!PlanarPolygons.ContainsOrNear(carriagewayOutline,point,0.005))return false;
                     int index=Math.Min((int)sample.Parameter,movement.Path.Segments.Count-1);double t=sample.Parameter-index;var s=movement.Path.Segments[index];var d=CurveMath.Derivative(s,t);var dd=CurveMath.SecondDerivative(s,t);double speed=d.HorizontalLength;
                     if(speed<0.01||Math.Abs(d.X*dd.Z-d.Z*dd.X)/(speed*speed*speed)>1.0/6)return false;
                 }

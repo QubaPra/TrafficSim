@@ -10,8 +10,8 @@ using EntityId=TrafficSim.Core.EntityId;
 
 namespace TrafficSim.Rendering
 {
-    public enum JunctionControlMode { Approaches, Corners, Movement }
-    public enum JunctionHandleKind { ApproachPosition, ApproachDirection, CornerFirst, CornerSecond, PathControl, LaneEntry, LaneExit }
+    public enum JunctionControlMode { Approaches, Corners, Movement, Islands }
+    public enum JunctionHandleKind { ApproachPosition, ApproachDirection, CornerFirst, CornerSecond, PathControl, LaneEntry, LaneExit, IslandVertex, IslandCentre }
     public sealed class JunctionEditHandle
     {
         public EntityId Id { get; }=EntityId.New();
@@ -25,9 +25,10 @@ namespace TrafficSim.Rendering
         public ControlKind Control { get; }
         public WorldPoint Point { get; }
         public EntityId Lane { get; }
+        public EntityId Island { get; }
         internal GameObject View;
-        public JunctionEditHandle(EntityId owner,JunctionHandleKind kind,WorldPoint point,int approach=0,EntityId from=default,EntityId to=default,EntityId movement=default,int segment=0,ControlKind control=ControlKind.Control1,EntityId lane=default)
-        {Owner=owner;Kind=kind;Point=point;Approach=approach;FromArm=from;ToArm=to;Movement=movement;Segment=segment;Control=control;Lane=lane;}
+        public JunctionEditHandle(EntityId owner,JunctionHandleKind kind,WorldPoint point,int approach=0,EntityId from=default,EntityId to=default,EntityId movement=default,int segment=0,ControlKind control=ControlKind.Control1,EntityId lane=default,EntityId island=default)
+        {Owner=owner;Kind=kind;Point=point;Approach=approach;FromArm=from;ToArm=to;Movement=movement;Segment=segment;Control=control;Lane=lane;Island=island;}
     }
     internal sealed class JunctionControls : IDisposable
     {
@@ -57,6 +58,12 @@ namespace TrafficSim.Rendering
                         var path=junction.Movements.FirstOrDefault(m=>m.Id==movement)?.Path;
                         if(path!=null)for(int i=0;i<path.Segments.Count;i++)
                         {var s=path.Segments[i];if(s.Kind==SegmentKind.CubicBezier){Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.PathControl,s.Control1,movement:movement.Value,segment:i,control:ControlKind.Control1));Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.PathControl,s.Control2,movement:movement.Value,segment:i,control:ControlKind.Control2));}if(i+1<path.Segments.Count)Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.PathControl,s.End,movement:movement.Value,segment:i,control:ControlKind.End));}
+                    }
+                    if(mode==JunctionControlMode.Islands)foreach(var island in junction.Islands)
+                    {
+                        WorldPoint At(double x,double z){var p=junction.Settings.Transform(junction.Centre,x,z);return new WorldPoint(p.X,p.Y+(island.Kind==JunctionIslandKind.Painted?0:island.Height),p.Z);}
+                        for(int i=0;i<island.Contour.Count;i++){var p=island.Contour[i];Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.IslandVertex,At(p.X,p.Y),segment:i,island:island.Id));}
+                        Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.IslandCentre,At(island.Contour.Average(p=>p.X),island.Contour.Average(p=>p.Y)),island:island.Id));
                     }
                     if(mode==JunctionControlMode.Movement)foreach(var id in junction.Arms)
                     {

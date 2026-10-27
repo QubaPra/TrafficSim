@@ -42,7 +42,7 @@
                 <ui:DoubleField name="buildLength" label="Długość [m]" value="50" class="number" tooltip="Pozioma odległość między punktami; krzywa może być dłuższa od tej cięciwy." />
                 <ui:Label name="buildDiagnostics" class="help" />
             </ui:VisualElement>
-            <ui:Button name="junctionToggle" text="Skrzyżowanie T" tooltip="Parametry nowego lub zaznaczonego T i dozwolone przejazdy." focusable="false" />
+            <ui:Button name="junctionToggle" text="Skrzyżowanie" tooltip="Wloty, narożniki, wyspy i przejazdy nowego lub zaznaczonego węzła." focusable="false" />
             <ui:VisualElement name="junctionPanel" class="hidden" />
             <ui:Button name="networkToggle" text="Sieć i diagnostyka" tooltip="Kompilacja grafu pasów i sprawdzenie szkicu lub gotowości sieci do przyszłej symulacji." focusable="false" />
             <ui:VisualElement name="networkPanel" class="hidden">

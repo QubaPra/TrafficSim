@@ -140,6 +140,16 @@ namespace TrafficSim.App
         public bool AddJunctionMovement(EntityId from,EntityId to)=>EditJunction(j=>JunctionEditing.AddMovement(app.Document,j,from,to),"Połącz pasy wewnątrz węzła");
         public bool ResetJunctionPath(EntityId id)=>EditJunction(j=>JunctionEditing.SetPath(app.Document,j,id,null,true),"Przywróć automatyczny tor");
         public bool InsertJunctionPathPoint(EntityId id)=>EditJunction(j=>JunctionEditing.InsertPathKnot(app.Document,j,id),"Dodaj punkt toru");
+        public bool CompactJunction()=>EditJunction(j=>JunctionEditing.Rebuild(app.Document,j,j.Settings.WithApproaches(j.Settings.Approaches.Select(a=>a.With(length:JunctionApproach.SocketLength)))),"Skróć wloty do przekrojów przyłączeniowych");
+        public bool SetJunctionIsland(JunctionIsland island)=>EditJunction(j=>JunctionEditing.SetIsland(app.Document,j,island),"Zmień wyspę i dostępne przejazdy");
+        public bool RemoveJunctionIsland(EntityId id)=>EditJunction(j=>JunctionEditing.SetIsland(app.Document,j,null,id),"Usuń wyspę");
+        public bool RouteJunctionMovementAroundIslands(EntityId id)=>EditJunction(j=>JunctionEditing.RouteAroundIslands(app.Document,j,id),"Poprowadź i włącz tor omijający wyspy");
+        public bool InsertJunctionIslandVertex(EntityId id,int index)=>EditJunction(j=>
+        {
+            var island=j.Islands.Single(i=>i.Id==id);var points=island.Contour.ToList();var a=points[index];var b=points[(index+1)%points.Count];points.Insert(index+1,new Point2d((a.X+b.X)/2,(a.Y+b.Y)/2));return JunctionEditing.SetIsland(app.Document,j,island.With(contour:points));
+        },"Dodaj punkt konturu wyspy");
+        public bool RemoveJunctionIslandVertex(EntityId id,int index)=>EditJunction(j=>
+        {var island=j.Islands.Single(i=>i.Id==id);return JunctionEditing.SetIsland(app.Document,j,island.With(contour:island.Contour.Where((_,i)=>i!=index)));},"Usuń punkt konturu wyspy");
         private bool PublishJunctionEdit(JunctionEditPlan plan,string description)
         {
             if(!ReferenceEquals(plan.Source,app.Document))throw new InvalidOperationException("Mapa zmieniła się. Ponów edycję.");
@@ -425,6 +435,8 @@ namespace TrafficSim.App
                     {var target=rendering.PickJunctionExit(source.Id,viewport.ScreenPointer);if(target==null)throw new ArgumentException("Najedź na niebieski zaczep pasa wyjeżdżającego.");junctionControlPlan=JunctionEditing.AddMovement(baseDocument,source,h.Lane,target.Lane);}
                     else junctionControlPlan=h.Kind==JunctionHandleKind.ApproachPosition||h.Kind==JunctionHandleKind.ApproachDirection?
                         JunctionEditing.MoveApproach(baseDocument,source,h.Approach,point,h.Kind==JunctionHandleKind.ApproachDirection):
+                        h.Kind==JunctionHandleKind.IslandVertex?JunctionEditing.MoveIslandVertex(baseDocument,source,h.Island,h.Segment,point):
+                        h.Kind==JunctionHandleKind.IslandCentre?JunctionEditing.MoveIsland(baseDocument,source,h.Island,point):
                         h.Kind==JunctionHandleKind.CornerFirst||h.Kind==JunctionHandleKind.CornerSecond?JunctionEditing.MoveCornerControl(baseDocument,source,h.FromArm,h.ToArm,h.Kind==JunctionHandleKind.CornerFirst,point):
                         JunctionEditing.MovePathControl(baseDocument,source,h.Movement,h.Segment,h.Control,point);
                     rendering.ShowJunctionEditPreview(junctionControlPlan);PreviewDiagnostic=junctionControlPlan.Summary;

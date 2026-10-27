@@ -109,7 +109,7 @@ namespace TrafficSim.Tests
             var text=System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath,"TrafficSim/Tests/Fixtures/map-v6.json"));var map=MapJson.Deserialize(text);var j=map.Entities.Values.OfType<Junction>().Single();
             Assert.That(j.Corners,Is.Empty);Assert.That(j.Movements.All(m=>!m.ManualPath&&!m.ManualConnection),Is.True);
             foreach(var movement in j.Movements)Assert.That(text,Does.Contain(movement.Id.ToString()));
-            string json=MapJson.Serialize(map);Assert.That(json,Does.Contain("\"schemaVersion\":7"));Assert.That(MapJson.Serialize(MapJson.Deserialize(json)),Is.EqualTo(json));Assert.That(NetworkCompiler.Compile(map).ErrorCount,Is.Zero);
+            string json=MapJson.Serialize(map);Assert.That(json,Does.Contain("\"schemaVersion\":"+MapJson.CurrentSchemaVersion));Assert.That(MapJson.Serialize(MapJson.Deserialize(json)),Is.EqualTo(json));Assert.That(NetworkCompiler.Compile(map).ErrorCount,Is.Zero);
         }
         [Test]
         public void ConflictingConstraintsAndInvalidControlMovesLeaveTheMapUnchanged()

@@ -93,7 +93,7 @@ namespace TrafficSim.Network
             if(crossings.Count==0)return null;
             crossings=crossings.OrderBy(c=>c.Point.X).ThenBy(c=>c.Point.Z).ToList();
             ArgumentException failure=null;
-            foreach(double radius in new[]{18.0,24,32,44,60,80,100})
+            foreach(double radius in new[]{10.0,12,14,18,24,32,44,60,80,100})
             {
                 cancellation.ThrowIfCancellationRequested();try{return Build(source,roads,Axis,crossings,radius,cancellation);}catch(ArgumentException e){failure=e;}
             }
@@ -122,7 +122,7 @@ namespace TrafficSim.Network
                 cancellation.ThrowIfCancellationRequested();var approaches=new List<JunctionApproach>();var own=new List<Branch>();
                 foreach(var hit in crossing.Stations.OrderBy(p=>p.Key))
                 {
-                    var road=roads[hit.Key];var table=axis(road.Id);double distance=Math.Max(radius,crossing.Existing?.Settings.Approaches.Max(a=>a.Distance)??0)+10;
+                    var road=roads[hit.Key];var table=axis(road.Id);double distance=Math.Max(radius,crossing.Existing?.Settings.Approaches.Max(a=>a.Distance)??0)+JunctionApproach.SocketLength;
                     foreach(bool before in new[]{true,false})
                     {
                         if(before?hit.Value<=0.01:hit.Value>=table.Length-0.01)continue;
@@ -138,9 +138,9 @@ namespace TrafficSim.Network
                         // Align the generated carriageway axis to the actual motor-lane centre,
                         // including asymmetric shoulders and edge-anchored source roads.
                         int first=road.Lanes.ToList().FindIndex(l=>l.IsMotorLane),last=road.Lanes.ToList().FindLastIndex(l=>l.IsMotorLane);double shift=(section.Boundaries[first]+section.Boundaries[last+1])/2;
-                        var right=new Vector3d(table.AxisDerivative(parameter).Normalized.Z,0,-table.AxisDerivative(parameter).Normalized.X);var outer=(right*shift).AddTo(at);var start=(tangent*-10).AddTo(outer);
+                        var right=new Vector3d(table.AxisDerivative(parameter).Normalized.Z,0,-table.AxisDerivative(parameter).Normalized.X);var outer=(right*shift).AddTo(at);var start=(tangent*-JunctionApproach.SocketLength).AddTo(outer);
                         double yaw=crossing.Existing?.Settings.YawDegrees??0,angle=Math.Atan2(tangent.Z,tangent.X)-yaw*Math.PI/180;var delta=Vector3d.Between(crossing.Point,start);double ca=Math.Cos(yaw*Math.PI/180),sa=Math.Sin(yaw*Math.PI/180);
-                        var approach=new JunctionApproach(angle*180/Math.PI,radius,10,incoming,motor.Length-incoming,width,Width(ordered[0]),Width(ordered.Last()),ca*delta.X+sa*delta.Z-Math.Cos(angle)*radius,-sa*delta.X+ca*delta.Z-Math.Sin(angle)*radius);
+                        var approach=new JunctionApproach(angle*180/Math.PI,radius,JunctionApproach.SocketLength,incoming,motor.Length-incoming,width,Width(ordered[0]),Width(ordered.Last()),ca*delta.X+sa*delta.Z-Math.Cos(angle)*radius,-sa*delta.X+ca*delta.Z-Math.Sin(angle)*radius);
                         var branch=new Branch{Crossing=crossing,Road=road,Axis=table,Before=before,Cut=cut,Approach=approach};own.Add(branch);approaches.Add(approach);
                     }
                 }
@@ -152,7 +152,7 @@ namespace TrafficSim.Network
                     var branch=own[i];int n=(previous?.Arms.Count??0)+i;branch.Arm=arms[n].Id;var original=(branch.Before?branch.Road.Lanes.Reverse():branch.Road.Lanes).ToArray();
                     arms[n]=arms[n].With(lanes:arms[n].Lanes.Select((l,k)=>new Lane(l.Id,l.Direction,Math.Abs((original[k].WidthMetres.Value??-1)-l.WidthMetres.Value.Value)<0.001?original[k].WidthMetres:l.WidthMetres,l.Kind,original[k].Access,l.RightMarking,l.Turns,null,original[k].Carriageway)));
                 }
-                var lookup=arms.ToDictionary(r=>r.Id);var junction=new Junction(proposal.Junction.Id,proposal.Junction.Centre,settings,armIds,proposal.Junction.Movements.Where(m=>(lookup[m.From.RoadId].Lanes.First(l=>l.Id==m.From.LaneId).Access&lookup[m.To.RoadId].Lanes.First(l=>l.Id==m.To.LaneId).Access)!=VehicleAccess.None),proposal.Junction.Corners);
+                var lookup=arms.ToDictionary(r=>r.Id);var junction=new Junction(proposal.Junction.Id,proposal.Junction.Centre,settings,armIds,proposal.Junction.Movements.Where(m=>(lookup[m.From.RoadId].Lanes.First(l=>l.Id==m.From.LaneId).Access&lookup[m.To.RoadId].Lanes.First(l=>l.Id==m.To.LaneId).Access)!=VehicleAccess.None),proposal.Junction.Corners,proposal.Junction.Islands);
                 JunctionRules.ValidateReferences(junction,lookup);junctions.Add(junction);generated.AddRange(arms);geometries.Add(junction.Id,proposal.Geometry);branches.AddRange(own);
             }
             var pieces=new Dictionary<EntityId,List<Piece>>();var remaps=new List<RoadStationRemap>();

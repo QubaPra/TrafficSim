@@ -1,6 +1,6 @@
 # E7.4 — automatyczne skrzyżowania podczas budowania
 
-Stan: zaimplementowany, do odbioru użytkownika przed commitem. E7.3 zaakceptowano i zapisano w `d646e3e`. Ten etap używa wspólnego modelu [Junction](JUNCTION_EDITING.md), bez osobnych klas gotowców T/X i bez zmiany formatu mapy v7.
+Stan: zaakceptowany, commit `1591744`. E7.3 zaakceptowano i zapisano w `d646e3e`. Ten etap używa wspólnego modelu [Junction](JUNCTION_EDITING.md), bez osobnych klas gotowców T/X. W E7.5 uzupełniono [kompaktowe zaczepy i wyspy](JUNCTION_ISLANDS.md); obecny format mapy to v8.
 
 ## Obsługa i odbiór ręczny
 
@@ -10,7 +10,7 @@ Stan: zaimplementowany, do odbioru użytkownika przed commitem. E7.3 zaakceptowa
 4. Jedna długa droga może przeciąć kilka istniejących dróg. Powstaje jeden zatwierdzany plan wszystkich skrzyżowań. Sprawdź Ctrl+Z/Y: cofnięcie przywraca całe wcześniejsze drogi i usuwa całą nową operację. Zbyt bliskie przecięcia dają czerwony podgląd i powód, bez częściowej zmiany mapy.
 5. Przeprowadź drogę na Y=8 nad drogą na Y=0. Nie powinien powstać wspólny węzeł. Następnie zaznacz zwykłe automatyczne skrzyżowanie i sprawdź ręczną edycję jego wlotów, narożników i torów z E7.3.
 
-Potrzebne jest miejsce na powierzchnię środka, prosty wlot długości 10 m oraz co najmniej 1 m pozostałego odcinka zewnętrznego. Dla prostego X 1+1 punkt przecięcia powinien więc leżeć przynajmniej około 29 m od końców; ostry kąt lub szeroka droga mogą wymagać więcej. Po utworzeniu skrzyżowania aktualny rysowany ciąg kończy się i narzędzie przechodzi do Wybierz. Dalszą drogę można kontynuować z zewnętrznego zaczepu przez C.
+Potrzebne jest miejsce na powierzchnię środka, krótki przekrój zaczepów 0,25 m oraz co najmniej 1 m pozostałego odcinka zewnętrznego. E7.5 zastępuje wcześniejsze obowiązkowe 10 m wlotu i rozpoczyna dobór placu od 10 m zamiast 18 m. Proste X 1+1 przechodzi test na drogach długości 48 m; ostry kąt lub szeroka droga nadal mogą wymagać więcej. Po utworzeniu skrzyżowania aktualny rysowany ciąg kończy się i narzędzie przechodzi do Wybierz. Dalszą drogę można kontynuować z zewnętrznego zaczepu przez C.
 
 Pełna propozycja liczy się w istniejącym workerze podglądu; podczas oczekiwania wyświetlana jest geometria robocza. Zatwierdzenie czeka na aktualny, poprawny wynik. Esc i zmiana dokumentu anulują oczekującą operację. Nie dobudowuje się kolejnych skrzyżowań przy samym przeciąganiu uchwytów starych dróg; automatyka tego kroku jest w ścieżce budowania prostej/krzywej.
 
@@ -18,7 +18,7 @@ Pełna propozycja liczy się w istniejącym workerze podglądu; podczas oczekiwa
 
 `AutomaticJunctions.Propose` pracuje wyłącznie na danych. Indeks szerokiej fazy ogranicza wyszukiwanie do sąsiadów zmienianych dróg. Przecięcia próbek osi są doprecyzowane na oryginalnych krzywych, a wysokości porównuje się osobno. Zbieżne wykrycia przy granicach próbek są grupowane; prawdziwe powtórne przecięcie tej samej drogi w jednym miejscu jest odrzucane jako niejednoznaczne.
 
-Plan dobiera ograniczony zestaw rozmiarów węzła (18–100 m). Dla każdego rozmiaru wyznacza cięcia, kierunki i przekroje wlotów, a następnie używa `JunctionGenerator`. Wlot jest dopasowany do środka rzeczywistych pasów ruchu i stycznej oryginalnej drogi, również przy asymetrycznych poboczach lub kotwicy osi przy krawędzi. Zachowane części są dokładnymi podkrzywymi; ich odległe końce pozostają na wcześniejszych pozycjach. Wycięty środek zastępuje wspólna powierzchnia, wloty i jawne przejazdy pasów.
+Plan dobiera ograniczony zestaw rozmiarów węzła (po korekcie E7.5: 10–100 m). Dla każdego rozmiaru wyznacza cięcia, kierunki i przekroje wlotów, a następnie używa `JunctionGenerator`. Wlot jest dopasowany do środka rzeczywistych pasów ruchu i stycznej oryginalnej drogi, również przy asymetrycznych poboczach lub kotwicy osi przy krawędzi. Zachowane części są dokładnymi podkrzywymi; ich odległe końce pozostają na wcześniejszych pozycjach. Wycięty środek zastępuje wspólna powierzchnia, krótkie przekroje przyłączeniowe i jawne przejazdy pasów.
 
 `RoadTopologyEditing.Restrict` i `SliceRelations` są wspólne dla ręcznego podziału i automatyki. Odtwarzają ograniczone profile szerokości, wysokości i relacje pasów. Pierwsza zachowana część utrzymuje ID źródłowej drogi i pasów; dalsze mają nowe ID. `JunctionEditPlan.Remapping` podaje przedziały źródłowe, docelowe drogi, mapowanie pasów i stacji. Reguły na zachowanych częściach utrzymują ID, wartość i pochodzenie pomiaru, a zewnętrzne połączenia aktualizują referencje z zachowaniem ID. Nowe połączenia wlotów wynikają z dopasowanych zaczepów całych grup pasów.
 

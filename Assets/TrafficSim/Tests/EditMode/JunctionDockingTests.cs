@@ -32,7 +32,8 @@ namespace TrafficSim.Tests
             var own=Socket(map,a.Junction,1,LaneDirection.AlongAlignment);var target=Socket(map,b.Junction,0,LaneDirection.AgainstAlignment);
             var plan=JunctionDocking.Move(map,a.Junction,own,default,target);var result=Connect(map,plan);
             Assert.That(result.Entities.Values.OfType<Road>().Count(),Is.EqualTo(6));Assert.That(result.Entities.Values.OfType<LaneConnection>().Count(),Is.EqualTo(lanes*2));
-            Assert.That(plan.Junction.Centre,Is.EqualTo(a.Junction.Centre));Assert.That(plan.Junction.Settings.Approaches[1].Length,Is.EqualTo(64).Within(1e-7));
+            double expected=b.Junction.Centre.X-a.Junction.Centre.X-a.Junction.Settings.Approaches[1].Distance-b.Junction.Settings.Approaches[0].Distance-b.Junction.Settings.Approaches[0].Length;
+            Assert.That(plan.Junction.Centre,Is.EqualTo(a.Junction.Centre));Assert.That(plan.Junction.Settings.Approaches[1].Length,Is.EqualTo(expected).Within(1e-7));
             foreach(var movement in plan.Junction.Movements)Assert.That(movement.Path,Is.SameAs(a.Junction.Movements.Single(m=>m.Id==movement.Id).Path));
             var compiled=NetworkCompiler.Compile(result);Assert.That(compiled.ErrorCount,Is.Zero);Assert.That(compiled.Snapshot.CanReach(own.LaneId,target.LaneId),Is.True);
             string json=MapJson.Serialize(result);Assert.That(NetworkCompiler.Compile(MapJson.Deserialize(json)).Snapshot.Fingerprint,Is.EqualTo(compiled.Snapshot.Fingerprint));

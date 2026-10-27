@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 7;
+        public const int CurrentSchemaVersion = 8;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -102,6 +102,7 @@ namespace TrafficSim.Persistence
                 Id=j.Id.ToString(),Centre=ToDto(j.Centre),Radius=j.Settings.Radius,ApproachLength=j.Settings.ApproachLength,LaneWidth=j.Settings.LaneWidth,LanesPerDirection=j.Settings.LanesPerDirection,YawDegrees=j.Settings.YawDegrees,
                 Approaches=j.Settings.Approaches.Select(a=>new ApproachDto{Angle=a.AngleDegrees,Distance=a.Distance,Length=a.Length,Incoming=a.Incoming,Outgoing=a.Outgoing,Width=a.LaneWidth,Left=a.LeftShoulder,Right=a.RightShoulder,OffsetX=a.OffsetX,OffsetZ=a.OffsetZ}).ToArray(),
                 Corners=j.Corners.Select(c=>new CornerDto{From=c.FromArm.ToString(),To=c.ToArm.ToString(),FirstX=c.First.X,FirstZ=c.First.Y,SecondX=c.Second.X,SecondZ=c.Second.Y}).ToArray(),
+                Islands=j.Islands.Select(i=>new IslandDto{Id=i.Id.ToString(),Kind=i.Kind.ToString(),Height=i.Height,Access=(int)i.Access,Contour=i.Contour.Select(p=>ToDto(new WorldPoint(p.X,0,p.Y))).ToArray()}).ToArray(),
                 Arms=j.Arms.Select(a=>a.ToString()).ToArray(),Movements=j.Movements.Select(m=>new MovementDto{Id=m.Id.ToString(),From=ToDto(m.From),To=ToDto(m.To),Turn=m.Turn.ToString(),Enabled=m.Enabled,
                     ManualConnection=m.ManualConnection,ManualPath=m.ManualPath,
                     Path=m.Path.Segments.Select(s=>new SegmentDto{Kind=s.Kind.ToString(),Start=ToDto(s.Start),Control1=ToDto(s.Control1),Control2=ToDto(s.Control2),End=ToDto(s.End)}).ToArray()}).ToArray()
@@ -178,7 +179,8 @@ namespace TrafficSim.Persistence
                     Required(j.Approaches).Select(a=>{Required(a);return new JunctionApproach(a.Angle,a.Distance,a.Length,a.Incoming,a.Outgoing,a.Width,a.Left,a.Right,a.OffsetX,a.OffsetZ);}));
                 entities.Add(new Junction(EntityId.Parse(j.Id),centre,settings,Required(j.Arms).Select(EntityId.Parse),Required(j.Movements).Select(m=>
                 {Required(m);return new JunctionMovement(EntityId.Parse(m.Id),FromDto(m.From),FromDto(m.To),ParseEnum<JunctionTurn>(m.Turn),new ReferenceAlignment(Required(m.Path).Select(FromDto)),m.Enabled,m.ManualConnection,m.ManualPath);}),
-                    Required(j.Corners).Select(c=>{Required(c);return new JunctionCorner(EntityId.Parse(c.From),EntityId.Parse(c.To),new Point2d(c.FirstX,c.FirstZ),new Point2d(c.SecondX,c.SecondZ));})));
+                    Required(j.Corners).Select(c=>{Required(c);return new JunctionCorner(EntityId.Parse(c.From),EntityId.Parse(c.To),new Point2d(c.FirstX,c.FirstZ),new Point2d(c.SecondX,c.SecondZ));}),
+                    Required(j.Islands).Select(i=>{Required(i);return new JunctionIsland(EntityId.Parse(i.Id),ParseEnum<JunctionIslandKind>(i.Kind),Required(i.Contour).Select(p=>{var v=FromDto(p);if(v.Y!=0)throw new InvalidDataException("Island contour must be local X/Z.");return new Point2d(v.X,v.Z);}),i.Height,(VehicleAccess)i.Access);})));
             }
             return new MapDocument(EntityId.Parse(dto.Id), dto.Name,
                 new MapCoordinates(coordinates.ProjectedCrs, FromDto(coordinates.ProjectedOriginMetres), coordinates.VerticalDatum), entities, dto.Revision,
@@ -246,6 +248,12 @@ namespace TrafficSim.Persistence
                 foreach(var j in dto.Junctions??throw new InvalidDataException("Missing junctions."))
                 {if(j.Corners!=null)throw new InvalidDataException("V6 cannot declare V7 corners.");j.Corners=Array.Empty<CornerDto>();}
                 dto.SchemaVersion=7;
+            }
+            if(dto.SchemaVersion==7)
+            {
+                foreach(var j in dto.Junctions??throw new InvalidDataException("Missing junctions."))
+                {if(j.Islands!=null)throw new InvalidDataException("V7 cannot declare V8 islands.");j.Islands=Array.Empty<IslandDto>();}
+                dto.SchemaVersion=8;
             }
             switch (dto.SchemaVersion)
             {

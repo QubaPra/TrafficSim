@@ -31,7 +31,7 @@ namespace TrafficSim.Network
                 if(exit==otherExit||(own.Access&other.Access)==VehicleAccess.None)throw new ArgumentException("Połącz wyjście z wejściem o zgodnym dostępie.");
                 var desired=tf.Tangent*(target.End==RoadEnd.End?-1:1);var delta=Vector3d.Between(picked,destination);
                 double along=Vector3d.Dot(delta,frame.Tangent),side=Vector3d.Dot(delta,frame.Right);double length=settings.Approaches[index].Length+along;
-                if(Vector3d.Dot(frame.Tangent,desired)>1-1e-10&&Math.Abs(side)<0.001&&Math.Abs(delta.Y)<0.001&&length>=10&&length<=500)
+                if(Vector3d.Dot(frame.Tangent,desired)>1-1e-10&&Math.Abs(side)<0.001&&Math.Abs(delta.Y)<0.001&&length>=JunctionApproach.SocketLength&&length<=500)
                     settings=settings.WithApproach(index,settings.Approaches[index].With(length:length));
                 else
                 {

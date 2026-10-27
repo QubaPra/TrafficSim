@@ -99,7 +99,7 @@ namespace TrafficSim.Network
                     {
                         int x=Endpoint(move.From),y=Endpoint(move.To);var compiled=new CompiledJunctionMovement(junction.Id,move,geometry.Paths[move.Id]);movements.Add(compiled);
                         used.Add((move.From.RoadId,move.From.LaneId,move.From.End));used.Add((move.To.RoadId,move.To.LaneId,move.To.End));
-                        edges.Add(new NetworkEdge(x,y,NetworkEdgeKind.Junction,move.Id,lanes[nodes[x].Lane].Access&lanes[nodes[y].Lane].Access,compiled.LengthMetres));
+                        edges.Add(new NetworkEdge(x,y,NetworkEdgeKind.Junction,move.Id,geometry.MovementAccess[move.Id],compiled.LengthMetres));
                     }
                     conflicts.AddRange(JunctionConflicts.Build(junction,geometry));
                 }
@@ -143,6 +143,8 @@ namespace TrafficSim.Network
                 writer.Write(speeds.Count);foreach(var s in speeds){writer.Write(s.Id.ToString());writer.Write(s.Lane);writer.Write(s.Station);writer.Write(s.MetresPerSecond.Value.HasValue);if(s.MetresPerSecond.Value.HasValue)writer.Write(s.MetresPerSecond.Value.Value);writer.Write((int)s.MetresPerSecond.Status);writer.Write(s.MetresPerSecond.Source??"");}
                 writer.Write(movements.Count);foreach(var m in movements){writer.Write(m.JunctionId.ToString());writer.Write(m.Id.ToString());writer.Write((int)m.Turn);writer.Write(m.Geometry.Count);for(int i=0;i<m.Geometry.Count;i++){var p=m.Geometry[i];writer.Write(p.X);writer.Write(p.Y);writer.Write(p.Z);writer.Write(m.Distances[i]);}}
                 writer.Write(conflicts.Count);foreach(var c in conflicts){writer.Write(c.Junction.ToString());writer.Write(c.First.ToString());writer.Write(c.Second.ToString());writer.Write((int)c.Kind);writer.Write(c.Bounds.Min.X);writer.Write(c.Bounds.Min.Z);writer.Write(c.Bounds.Max.X);writer.Write(c.Bounds.Max.Z);writer.Write(c.FirstFrom);writer.Write(c.FirstTo);writer.Write(c.SecondFrom);writer.Write(c.SecondTo);}
+                var islands=map.Entities.Values.OfType<Junction>().OrderBy(j=>j.Id).SelectMany(j=>j.Islands.OrderBy(i=>i.Id).Select(i=>new CompiledJunctionIsland(j,i))).ToArray();writer.Write(islands.Length);
+                foreach(var island in islands){writer.Write(island.JunctionId.ToString());writer.Write(island.Id.ToString());writer.Write((int)island.Kind);writer.Write((int)island.Access);writer.Write(island.Height);writer.Write(island.Contour.Count);foreach(var p in island.Contour){writer.Write(p.X);writer.Write(p.Y);writer.Write(p.Z);}}
                 writer.Flush();using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(stream.ToArray())).Replace("-","").ToLowerInvariant();
             }
         }

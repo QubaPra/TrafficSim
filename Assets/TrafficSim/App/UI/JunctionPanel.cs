@@ -18,6 +18,8 @@ namespace TrafficSim.App
         private bool expandedMovements;
         private bool geometryLocked;
         private int cornerIndex;
+        private EntityId? islandId;
+        private int islandVertex;
         private readonly System.Collections.Generic.HashSet<int> expandedApproaches=new System.Collections.Generic.HashSet<int>();
         public JunctionPanel(VisualElement document,RoadEditingTool tool)
         {
@@ -47,12 +49,12 @@ namespace TrafficSim.App
             }
             void Number(VisualElement parent,string key,string label,double value,Action<double> change,string tip)
             {
-                var field=new DoubleField(label){name=key,isDelayed=true,tooltip=tip};field.AddToClassList("number");field.SetValueWithoutNotify(value);field.SetEnabled(!geometryLocked);parent.Add(field);
+                var field=new DoubleField(label){name=key,isDelayed=true,tooltip=tip,formatString="0.###"};field.AddToClassList("number");field.SetValueWithoutNotify(value);field.SetEnabled(!geometryLocked);parent.Add(field);
                 field.RegisterValueChangedCallback(e=>{try{change(e.newValue);}catch(ArgumentException error){tool.ReportStatus(error.Message);displayed=null;Refresh();}});
             }
             Number(root,"junctionYaw","Obrót [°]",displayed.YawDegrees,v=>Apply(displayed.WithGlobal(yaw:v)),"Obrót całego skrzyżowania; kąty wlotów są niezależne.");
             Number(root,"junctionHeight","Poziom Y [m]",displayed.Height,v=>Apply(displayed.WithGlobal(height:v)),"Wspólna płaska wysokość powierzchni. Podłączone drogi dopasowują się do wlotów; sprzeczne ograniczenia blokują zmianę.");
-            var mode=new DropdownField("Uchwyty",new System.Collections.Generic.List<string>{"Wloty","Narożniki i obrys","Tor przejazdu"},(int)tool.JunctionControlsMode){name="junctionControlsMode"};mode.AddToClassList("number");root.Add(mode);
+            var mode=new DropdownField("Uchwyty",new System.Collections.Generic.List<string>{"Wloty","Narożniki i obrys","Tor przejazdu","Wyspy"},(int)tool.JunctionControlsMode){name="junctionControlsMode"};mode.AddToClassList("number");root.Add(mode);
             mode.RegisterValueChangedCallback(_=>{tool.JunctionControlsMode=(JunctionControlMode)mode.index;displayed=null;Refresh();});
             for(int i=0;tool.JunctionControlsMode==JunctionControlMode.Approaches&&i<displayed.Approaches.Count;i++)
             {
@@ -62,7 +64,7 @@ namespace TrafficSim.App
                 void Change(JunctionApproach a)=>Apply(displayed.WithApproach(index,a));
                 Number(body,$"approachAngle{index}","Kąt [°]",approach.AngleDegrees,v=>Change(approach.With(angle:v)),"Kierunek pojedynczego wlotu względem obrotu całego skrzyżowania.");
                 Number(body,$"approachDistance{index}","Odległość [m]",approach.Distance,v=>Change(approach.With(distance:v)),"Odległość wewnętrznego końca wlotu od środka.");
-                Number(body,$"approachLength{index}","Długość [m]",approach.Length,v=>Change(approach.With(length:v)),"Długość wlotu do zewnętrznych zaczepów.");
+                if(approach.Length>JunctionApproach.SocketLength)Number(body,$"approachLength{index}","Przedłużenie [m]",approach.Length,v=>Change(approach.With(length:v)),"Starszy lub celowo wydłużony wlot. Zwykłe dojazdy buduj jako osobne krzywe; 0,25 m to krótki przekrój zaczepów.");
                 Number(body,$"approachOffsetX{index}","Przesuń X [m]",approach.OffsetX,v=>Change(approach.With(offsetX:v)),"Lokalne przesunięcie wlotu względem jego pozycji radialnej.");
                 Number(body,$"approachOffsetZ{index}","Przesuń Z [m]",approach.OffsetZ,v=>Change(approach.With(offsetZ:v)),"Pozycję i kierunek można też zmieniać uchwytami na mapie.");
                 void Count(string key,string label,int value,bool incoming)
@@ -78,6 +80,7 @@ namespace TrafficSim.App
             }
             if(selected!=null&&tool.JunctionControlsMode==JunctionControlMode.Approaches)
             {
+                if(selected.Settings.Approaches.Any(a=>a.Length>JunctionApproach.SocketLength))root.Add(new Button(()=>tool.CompactJunction()){name="compactJunction",text="Skróć wloty do krawędzi placu",focusable=false,tooltip="Skraca dawne proste dojazdy do przekrojów zaczepów 0,25 m, dopasowując połączone drogi. Pozycje narożników placu pozostają bez zmian. Ctrl+Z cofa całość."});
                 var angles=displayed.Approaches.Select(a=>a.AngleDegrees).OrderBy(a=>a).ToArray();int gap=Enumerable.Range(0,angles.Length).OrderByDescending(i=>(i+1==angles.Length?angles[0]+360:angles[i+1])-angles[i]).First();
                 double next=(angles[gap]+((gap+1==angles.Length?angles[0]+360:angles[gap+1])-angles[gap])/2)%360;
                 var angle=new DoubleField("Nowy kąt [°]"){name="newApproachAngle",isDelayed=true,value=next};angle.AddToClassList("number");root.Add(angle);
@@ -86,6 +89,49 @@ namespace TrafficSim.App
                 root.Add(new Button(()=>{try{tool.AddJunctionApproach(new JunctionApproach(angle.value,distance:distance.value),true);}catch(ArgumentException e){tool.ReportStatus(e.Message);}displayed=null;Refresh();}){name="addSpreadJunctionApproach",text="Dodaj i rozsuń wloty",focusable=false,tooltip="Powiększa odległości wszystkich wlotów, aż zmieszczą się narożniki i zakręty. Dopasowuje podłączone drogi, zachowuje kąty i ręczne poprawki. Całą zmianę cofniesz Ctrl+Z."});
             }
             var map=tool.GetComponent<RoadEditorApplication>().Document;
+            if(selected!=null&&tool.JunctionControlsMode==JunctionControlMode.Islands)
+            {
+                var names=new System.Collections.Generic.List<string>{"Wyniesiona","Przejezdna","Oznakowana"};
+                var kind=new DropdownField("Nowa wyspa",names,0){name="newIslandKind"};kind.AddToClassList("number");root.Add(kind);
+                var shape=new DropdownField("Kontur",new System.Collections.Generic.List<string>{"Prostokąt","Trójkąt"},0){name="newIslandShape"};shape.AddToClassList("number");root.Add(shape);
+                var width=new DoubleField("Szerokość [m]"){name="newIslandWidth",value=3,isDelayed=true};width.AddToClassList("number");root.Add(width);
+                var length=new DoubleField("Długość [m]"){name="newIslandLength",value=5,isDelayed=true};length.AddToClassList("number");root.Add(length);
+                root.Add(new Button(()=>
+                {
+                    try
+                    {
+                        double x=Measurements.Positive(width.value,"width")/2,z=Measurements.Positive(length.value,"length")/2;
+                        var points=shape.index==0?new[]{new Point2d(-x,-z),new Point2d(x,-z),new Point2d(x,z),new Point2d(-x,z)}:new[]{new Point2d(-x,-z),new Point2d(x,-z),new Point2d(0,z)};
+                        var island=new JunctionIsland(EntityId.New(),(JunctionIslandKind)kind.index,points,kind.index==1?0.04:0.15);
+                        if(tool.SetJunctionIsland(island)){islandId=island.Id;islandVertex=0;}displayed=null;Refresh();
+                    }catch(ArgumentException e){tool.ReportStatus(e.Message);}
+                }){name="addJunctionIsland",text="Dodaj wyspę na środku",focusable=false,tooltip="Przenieś wyspę środkowym uchwytem, a jej narożniki osobnymi punktami. Tory przecinające obwiednią wyspę zostaną wyłączone; popraw je w kategorii Tor przejazdu i włącz ręcznie."});
+                if(selected.Islands.Count>0)
+                {
+                    int index=Math.Max(0,selected.Islands.ToList().FindIndex(i=>i.Id==islandId));var island=selected.Islands[index];islandId=island.Id;
+                    var choice=new DropdownField("Wyspa",selected.Islands.Select((i,n)=>$"{n+1} · {names[(int)i.Kind]}").ToList(),index){name="editedIsland"};choice.AddToClassList("number");root.Add(choice);
+                    choice.RegisterValueChangedCallback(_=>{islandId=selected.Islands[choice.index].Id;islandVertex=0;displayed=null;Refresh();});
+                    void Change(JunctionIsland value){tool.SetJunctionIsland(value);displayed=null;Refresh();}
+                    var type=new DropdownField("Rodzaj",names,(int)island.Kind){name="islandKind"};type.AddToClassList("number");root.Add(type);type.RegisterValueChangedCallback(_=>Change(island.With(kind:(JunctionIslandKind)type.index,access:type.index==1&&island.Access==VehicleAccess.None?VehicleAccess.Emergency:island.Access)));
+                    double cx=island.Contour.Average(p=>p.X),cz=island.Contour.Average(p=>p.Y);
+                    Number(root,"islandX","Środek X [m]",cx,v=>Change(island.With(contour:island.Contour.Select(p=>new Point2d(p.X+v-cx,p.Y)))),"Lokalne osie skrzyżowania.");
+                    Number(root,"islandZ","Środek Z [m]",cz,v=>Change(island.With(contour:island.Contour.Select(p=>new Point2d(p.X,p.Y+v-cz)))),"Można też przeciągnąć środkowy uchwyt.");
+                    if(island.Kind!=JunctionIslandKind.Painted)Number(root,"islandHeight","Wysokość [m]",island.Height,v=>Change(island.With(height:v)),"Rzeczywista wysokość nawierzchni wyspy nad jezdnią.");
+                    if(island.Kind==JunctionIslandKind.Traversable)foreach(var flag in new[]{VehicleAccess.Cars,VehicleAccess.Heavy,VehicleAccess.Buses,VehicleAccess.Emergency,VehicleAccess.Bicycles})
+                    {
+                        var bit=flag;var toggle=new Toggle(bit==VehicleAccess.Cars?"Samochody":bit==VehicleAccess.Heavy?"Ciężarowe":bit==VehicleAccess.Buses?"Autobusy":bit==VehicleAccess.Emergency?"Uprzywilejowane":"Rowery"){value=(island.Access&bit)!=0,focusable=false};root.Add(toggle);
+                        toggle.RegisterValueChangedCallback(e=>Change(island.With(access:e.newValue?island.Access|bit:island.Access&~bit)));
+                    }
+                    islandVertex=Math.Min(islandVertex,island.Contour.Count-1);var vertex=new DropdownField("Punkt konturu",Enumerable.Range(1,island.Contour.Count).Select(n=>n.ToString()).ToList(),islandVertex){name="islandVertex"};vertex.AddToClassList("number");root.Add(vertex);
+                    vertex.RegisterValueChangedCallback(_=>{islandVertex=vertex.index;displayed=null;Refresh();});int pointIndex=islandVertex;var point=island.Contour[pointIndex];
+                    void Point(Point2d p){var points=island.Contour.ToArray();points[pointIndex]=p;Change(island.With(contour:points));}
+                    Number(root,"islandVertexX","Punkt X [m]",point.X,v=>Point(new Point2d(v,point.Y)),"Można też przeciągać punkty wyspy na mapie. Alt: ruch bez siatki.");
+                    Number(root,"islandVertexZ","Punkt Z [m]",point.Y,v=>Point(new Point2d(point.X,v)),"Niepoprawny kontur zostanie odrzucony.");
+                    root.Add(new Button(()=>{tool.InsertJunctionIslandVertex(island.Id,pointIndex);displayed=null;Refresh();}){name="insertIslandVertex",text="Wstaw punkt na krawędzi",focusable=false});
+                    var remove=new Button(()=>{tool.RemoveJunctionIslandVertex(island.Id,pointIndex);displayed=null;Refresh();}){name="removeIslandVertex",text="Usuń punkt konturu",focusable=false};remove.SetEnabled(island.Contour.Count>3);root.Add(remove);
+                    root.Add(new Button(()=>{tool.RemoveJunctionIsland(island.Id);displayed=null;Refresh();}){name="removeJunctionIsland",text="Usuń wyspę",focusable=false,tooltip="Nie włącza samoczynnie wcześniej zablokowanych przejazdów."});
+                }
+            }
             if(selected!=null&&tool.JunctionControlsMode==JunctionControlMode.Corners)
             {
                 var corners=JunctionGeometry.AutomaticCorners(selected,selected.Arms.ToDictionary(id=>id,id=>(Road)map.Entities[id]));cornerIndex=Math.Min(cornerIndex,corners.Count-1);
@@ -108,6 +154,7 @@ namespace TrafficSim.App
                     choice.RegisterValueChangedCallback(_=>{tool.EditedJunctionMovement=selected.Movements[choice.index].Id;displayed=null;Refresh();});
                     root.Add(new Label(movement.ManualPath?"Tor ręczny · różowe uchwyty":"Tor automatyczny · przeciągnięcie tworzy nadpisanie"){tooltip="Końce pozostają na pasach. Skrajne uchwyty zachowują styczne; punkt wewnętrzny pozwala zmienić przebieg."});
                     root.Add(new Button(()=>{tool.InsertJunctionPathPoint(movement.Id);displayed=null;Refresh();}){name="insertMovementPoint",text="Dodaj punkt toru",focusable=false});
+                    if(selected.Islands.Count>0)root.Add(new Button(()=>{tool.RouteJunctionMovementAroundIslands(movement.Id);displayed=null;Refresh();}){name="routeAroundIslands",text="Proponuj objazd wysp i włącz",focusable=false,tooltip="Próbuje prostego objazdu z dwoma segmentami i sprawdza obwiednię pojazdu. Wynik jest ręcznym torem do dalszej korekty; brak miejsca nie zmienia mapy."});
                     root.Add(new Button(()=>{tool.ResetJunctionPath(movement.Id);displayed=null;Refresh();}){name="resetMovementPath",text="Przywróć automatyczny tor",focusable=false});
                 }
                 var entries=selected.Arms.SelectMany((id,i)=>((Road)map.Entities[id]).Lanes.Where(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment).Select((l,n)=>(lane:l.Id,label:$"Wlot {i+1} · pas {n+1}"))).ToArray();
