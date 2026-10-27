@@ -17,6 +17,7 @@ namespace TrafficSim.Network
         public bool Exit { get; }
         public PortState State { get; internal set; }=PortState.Open;
         public RoadPort Peer { get; internal set; }
+        public bool IsJunctionPort { get; internal set; }
         internal RoadPort(Road road,Lane lane,RoadEnd end,WorldPoint point,Vector3d tangent,double width)
         {Endpoint=new LaneEndpoint(road.Id,lane.Id,end);Point=point;Travel=tangent*(lane.Direction==LaneDirection.AlongAlignment?1:-1);Exit=(lane.Direction==LaneDirection.AlongAlignment)==(end==RoadEnd.End);Access=lane.Access;Width=width;}
     }
@@ -24,7 +25,7 @@ namespace TrafficSim.Network
     public sealed class RoadPorts
     {
         public IReadOnlyList<RoadPort> Ports { get; }
-        public RoadPorts(IEnumerable<Road> roads,Func<Road,AlignmentTable> getAxis=null,double tolerance=0.2,IEnumerable<LaneConnection> preferred=null)
+        public RoadPorts(IEnumerable<Road> roads,Func<Road,AlignmentTable> getAxis=null,double tolerance=0.2,IEnumerable<LaneConnection> preferred=null,IEnumerable<TJunction> junctions=null)
         {
             var ports=new List<RoadPort>();
             foreach(var road in roads.OrderBy(r=>r.Id))
@@ -39,6 +40,8 @@ namespace TrafficSim.Network
                 }
             }
             var buckets=new Dictionary<(long x,long y,long z),List<RoadPort>>();
+            foreach(var junction in junctions??Array.Empty<TJunction>())foreach(var port in ports.Where(p=>junction.Arms.Contains(p.Endpoint.RoadId)&&p.Endpoint.End==RoadEnd.Start))
+            {port.IsJunctionPort=true;if(junction.Movements.Any(m=>m.Enabled&&(Same(m.From,port.Endpoint)||Same(m.To,port.Endpoint))))port.State=PortState.Connected;}
             (long x,long y,long z) Cell(WorldPoint p)=>((long)Math.Floor(p.X/tolerance),(long)Math.Floor(p.Y/tolerance),(long)Math.Floor(p.Z/tolerance));
             foreach(var p in ports){var key=Cell(p.Point);if(!buckets.TryGetValue(key,out var list))buckets.Add(key,list=new List<RoadPort>());list.Add(p);}
             bool Compatible(RoadPort a,RoadPort b)=>a.Exit!=b.Exit&&(a.Access&b.Access)!=VehicleAccess.None&&Vector3d.Dot(a.Travel,b.Travel)>0.98;
@@ -46,17 +49,18 @@ namespace TrafficSim.Network
             foreach(var connection in (preferred??Array.Empty<LaneConnection>()).OrderBy(c=>c.Id))
             {
                 if(!byEnd.TryGetValue((connection.From.RoadId,connection.From.LaneId,connection.From.End),out var a)||!byEnd.TryGetValue((connection.To.RoadId,connection.To.LaneId,connection.To.End),out var b))continue;
-                if(a.Peer==null&&b.Peer==null&&Compatible(a,b)&&Vector3d.Between(a.Point,b.Point).Length<=tolerance)
+                if(!a.IsJunctionPort&&!b.IsJunctionPort&&a.Peer==null&&b.Peer==null&&Compatible(a,b)&&Vector3d.Between(a.Point,b.Point).Length<=tolerance)
                 {a.Peer=b;b.Peer=a;a.State=b.State=PortState.Connected;}
             }
             foreach(var port in ports)
             {
+                if(port.IsJunctionPort)continue;
                 var cell=Cell(port.Point);var nearby=new List<RoadPort>();
                 for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++)
                     if(buckets.TryGetValue((cell.x+x,cell.y+y,cell.z+z),out var list))nearby.AddRange(list.Where(p=>!ReferenceEquals(p,port)&&
                         (p.Endpoint.RoadId!=port.Endpoint.RoadId||p.Endpoint.End!=port.Endpoint.End)&&Vector3d.Between(p.Point,port.Point).Length<=tolerance));
                 if(port.Peer!=null)continue;
-                var matching=nearby.Where(p=>p.Peer==null&&Compatible(p,port))
+                var matching=nearby.Where(p=>!p.IsJunctionPort&&p.Peer==null&&Compatible(p,port))
                     .OrderBy(p=>Vector3d.Between(port.Point,p.Point).Length).ThenBy(p=>p.Endpoint.RoadId).ThenBy(p=>p.Endpoint.LaneId).FirstOrDefault();
                 if(matching!=null){port.Peer=matching;matching.Peer=port;port.State=matching.State=PortState.Connected;}
                 else if(nearby.Count>0)port.State=nearby.Any(p=>p.Peer!=null&&Compatible(p,port))?PortState.Occupied:nearby.All(p=>p.Exit==port.Exit)?PortState.WrongDirection:

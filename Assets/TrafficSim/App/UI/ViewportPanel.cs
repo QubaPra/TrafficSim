@@ -38,6 +38,7 @@ namespace TrafficSim.App
         private Button splitRoad,mergeRoads;
         private Label networkSummary,networkDetails;
         private NetworkCompilation shownCompilation;
+        private TJunctionPanel junctions;
         private void Start() { started = true; Bind(); }
         private void OnEnable() { if (started) Bind(); }
         private void OnDisable() { if (viewport) viewport.Panel = null; }
@@ -72,7 +73,7 @@ namespace TrafficSim.App
             void Expand(VisualElement element)
             {
                 element.ToggleInClassList("hidden");
-                root.Q<ScrollView>("sidebar").EnableInClassList("expanded", !settings.ClassListContains("hidden") || !properties.ClassListContains("hidden") || !root.Q("laneEditor").ClassListContains("hidden") || !root.Q("networkPanel").ClassListContains("hidden"));
+                root.Q<ScrollView>("sidebar").EnableInClassList("expanded", !settings.ClassListContains("hidden") || !properties.ClassListContains("hidden") || !root.Q("laneEditor").ClassListContains("hidden") || !root.Q("networkPanel").ClassListContains("hidden") || !root.Q("junctionPanel").ClassListContains("hidden"));
             }
             root.Q<Button>("settingsToggle").clicked += () => Expand(settings);
             root.Q<Button>("propertiesToggle").clicked += () => Expand(properties);
@@ -134,6 +135,7 @@ namespace TrafficSim.App
             undo.clicked += () => { if (application.History.CanUndo) application.History.Undo(); };
             redo.clicked += () => { if (application.History.CanRedo) application.History.Redo(); };
             profiles=new RoadProfilePanel(root,roads,viewport);
+            junctions=new TJunctionPanel(root,roads);
             selectionOverlay=new SelectionOverlay();root.Add(selectionOverlay);
         }
         private void ApplyArea()
@@ -150,7 +152,7 @@ namespace TrafficSim.App
             get
             {
                 var focus = root?.focusController?.focusedElement as VisualElement;
-                return focus != null && (width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true);
+                return focus != null && (width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true);
             }
         }
         public void ReleaseTextFocus() => root?.focusController?.focusedElement?.Blur();
@@ -167,6 +169,7 @@ namespace TrafficSim.App
             if (root == null || !application || application.History == null || Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + 0.1f;
             profiles?.Refresh();
+            junctions?.Refresh();
             splitRoad.SetEnabled(roads.Mode==RoadToolMode.Select&&roads.SelectedRoads.Count==1);
             mergeRoads.SetEnabled(roads.Mode==RoadToolMode.Select&&roads.SelectedRoads.Count==2);
             if(shownCompilation!=null&&application.CurrentCompilation==null){networkSummary.text="Mapa zmieniona · sprawdź sieć ponownie.";networkDetails.text="";shownCompilation=null;}
@@ -200,9 +203,11 @@ namespace TrafficSim.App
             selectTool.EnableInClassList("tool-selected", roads.Mode == RoadToolMode.Select);
             straightTool.EnableInClassList("tool-selected", roads.Mode == RoadToolMode.Straight);
             curveTool.EnableInClassList("tool-selected", roads.Mode == RoadToolMode.Curve);
-            modeName.text = "Tryb: " + (roads.Mode == RoadToolMode.Select ? "Wybierz" : roads.Mode == RoadToolMode.Straight ? "Prosta" : "Krzywa");
+            root.Q<Button>("junctionTool").EnableInClassList("tool-selected",roads.Mode==RoadToolMode.JunctionT);
+            modeName.text = "Tryb: " + (roads.Mode == RoadToolMode.Select ? "Wybierz" : roads.Mode == RoadToolMode.Straight ? "Prosta" : roads.Mode==RoadToolMode.Curve?"Krzywa":"Skrzyżowanie T");
             if (roads.Continuing) modeName.text += " · kontynuacja";
-            continueTool.SetEnabled(selected != null);
+            continueTool.SetEnabled(roads.Mode==RoadToolMode.Select&&(selected!=null||roads.SelectedJunction!=null));
+            continueTool.text=roads.SelectedJunction!=null?"Kontynuuj wlot skrzyżowania":"Kontynuuj zaznaczoną drogę";
             roadSnap.text = "Przyciąganie do dróg: " + (roads.Placement.RoadSnapping ? "włączone" : "wyłączone");
             tangentSnap.text = "Styczne: " + (roads.Placement.TangentSnapping ? "włączone" : "wyłączone");
             angleLock.text = roads.Placement.AngleLocked ? "Kąt zablokowany [K]" : "Blokuj kąt [K]";

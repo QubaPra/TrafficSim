@@ -33,6 +33,7 @@ namespace TrafficSim.Network
             {
                 cancellation.ThrowIfCancellationRequested();
                 proposed=create(cancellation).ToArray();
+                JunctionRules.ValidateRoadEdits(source,proposed);
                 foreach (var road in proposed)
                 {
                     cancellation.ThrowIfCancellationRequested();

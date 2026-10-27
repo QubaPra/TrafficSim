@@ -7,7 +7,7 @@ using TrafficSim.Geometry;
 
 namespace TrafficSim.Network
 {
-    public enum NetworkEdgeKind { Traverse, Continuation, LaneChange, Merge, Split }
+    public enum NetworkEdgeKind { Traverse, Continuation, LaneChange, Merge, Split, Junction }
     public enum NetworkSeverity { Info, Warning, Error }
     public sealed class NetworkIssue
     {
@@ -66,10 +66,27 @@ namespace TrafficSim.Network
         public readonly MeasuredValue MetresPerSecond;
         public CompiledSpeedLimit(EntityId id,int lane,double station,MeasuredValue value){Id=id;Lane=lane;Station=station;MetresPerSecond=value;}
     }
+    public sealed class CompiledJunctionMovement
+    {
+        public EntityId Id { get; }
+        public EntityId JunctionId { get; }
+        public JunctionTurn Turn { get; }
+        public IReadOnlyList<WorldPoint> Geometry { get; }
+        public IReadOnlyList<double> Distances { get; }
+        public double LengthMetres=>Distances[Distances.Count-1];
+        internal CompiledJunctionMovement(EntityId junction,JunctionMovement movement,AlignmentTable axis)
+        {Id=movement.Id;JunctionId=junction;Turn=movement.Turn;Geometry=Array.AsReadOnly(axis.Samples.Select(s=>s.Point).ToArray());Distances=Array.AsReadOnly(axis.Samples.Select(s=>s.SpatialDistance).ToArray());}
+        public WorldPoint PointAt(double progress)
+        {
+            double distance=Math.Max(0,Math.Min(1,progress))*LengthMetres;int lo=0,hi=Distances.Count-1;
+            while(lo+1<hi){int mid=(lo+hi)/2;if(Distances[mid]<=distance)lo=mid;else hi=mid;}
+            return CurveMath.Lerp(Geometry[lo],Geometry[hi],(distance-Distances[lo])/(Distances[hi]-Distances[lo]));
+        }
+    }
     /// <summary>Immutable CSR graph. Contains no scenes, mutable authoring collections or Unity references.</summary>
     public sealed class NetworkSnapshot
     {
-        public const int CompilerVersion=1;
+        public const int CompilerVersion=2;
         public EntityId MapId { get; }
         public MapCoordinates Coordinates { get; }
         public long SourceRevision { get; }
@@ -80,8 +97,10 @@ namespace TrafficSim.Network
         public IReadOnlyList<int> Offsets { get; }
         public IReadOnlyList<CompiledSpeedLimit> SpeedLimits { get; }
         public IReadOnlyDictionary<EntityId,int> LaneIndices { get; }
-        internal NetworkSnapshot(MapDocument map,CompiledLane[] lanes,NetworkNode[] nodes,NetworkEdge[] edges,int[] offsets,CompiledSpeedLimit[] speeds,string fingerprint)
-        {MapId=map.Id;Coordinates=map.Coordinates;SourceRevision=map.Revision;Lanes=Array.AsReadOnly(lanes);Nodes=Array.AsReadOnly(nodes);Edges=Array.AsReadOnly(edges);Offsets=Array.AsReadOnly(offsets);SpeedLimits=Array.AsReadOnly(speeds);Fingerprint=fingerprint;LaneIndices=new ReadOnlyDictionary<EntityId,int>(lanes.Select((l,i)=>(l,i)).ToDictionary(p=>p.l.LaneId,p=>p.i));}
+        public IReadOnlyDictionary<EntityId,CompiledJunctionMovement> JunctionMovements { get; }
+        public IReadOnlyList<JunctionConflict> JunctionConflicts { get; }
+        internal NetworkSnapshot(MapDocument map,CompiledLane[] lanes,NetworkNode[] nodes,NetworkEdge[] edges,int[] offsets,CompiledSpeedLimit[] speeds,string fingerprint,CompiledJunctionMovement[] movements,JunctionConflict[] conflicts)
+        {MapId=map.Id;Coordinates=map.Coordinates;SourceRevision=map.Revision;Lanes=Array.AsReadOnly(lanes);Nodes=Array.AsReadOnly(nodes);Edges=Array.AsReadOnly(edges);Offsets=Array.AsReadOnly(offsets);SpeedLimits=Array.AsReadOnly(speeds);Fingerprint=fingerprint;LaneIndices=new ReadOnlyDictionary<EntityId,int>(lanes.Select((l,i)=>(l,i)).ToDictionary(p=>p.l.LaneId,p=>p.i));JunctionMovements=new ReadOnlyDictionary<EntityId,CompiledJunctionMovement>(movements.ToDictionary(m=>m.Id));JunctionConflicts=Array.AsReadOnly(conflicts);}
         public IReadOnlyList<int> FindPath(int from,int to,VehicleAccess vehicle=VehicleAccess.Cars)
         {
             if(from<0||from>=Nodes.Count||to<0||to>=Nodes.Count)throw new ArgumentOutOfRangeException();
@@ -102,6 +121,7 @@ namespace TrafficSim.Network
         {
             if(edgeIndex<0||edgeIndex>=Edges.Count||Measurements.Finite(progress,nameof(progress))<0||progress>1)throw new ArgumentOutOfRangeException();
             var edge=Edges[edgeIndex];var a=Nodes[edge.From];var b=Nodes[edge.To];
+            if(edge.Kind==NetworkEdgeKind.Junction)return JunctionMovements[edge.Source].PointAt(progress);
             if(edge.Kind==NetworkEdgeKind.Continuation)return CurveMath.Lerp(a.Point,b.Point,progress);
             double station=a.Station+(b.Station-a.Station)*progress;
             return CurveMath.Lerp(PointOnLane(a.Lane,station),PointOnLane(b.Lane,station),progress);

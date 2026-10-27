@@ -33,6 +33,9 @@ namespace TrafficSim.Rendering
         private readonly Camera camera;
         private readonly Material asphalt, marking, handleMaterial, structureMaterial;
         private readonly Dictionary<EntityId, RoadView> views = new Dictionary<EntityId, RoadView>();
+        private readonly Dictionary<EntityId,JunctionView> junctionViews=new Dictionary<EntityId,JunctionView>();
+        private JunctionView junctionPreview;
+        public bool ShowJunctionPaths { get; set; }=true;
         private readonly List<RoadHandle> handles = new List<RoadHandle>();
         private readonly Mesh handleMesh;
         private readonly LineRenderer controlLine, previewLine, snapMarker, snapDirection, heightRuler;
@@ -71,7 +74,8 @@ namespace TrafficSim.Rendering
         {
             var nextGroup=new HashSet<EntityId>(group??(selection.HasValue?new[]{selection.Value}:Array.Empty<EntityId>()));
             bool groupChanged=!selectedGroup.SetEquals(nextGroup);selectedGroup.Clear();selectedGroup.UnionWith(nextGroup);
-            if (!ReferenceEquals(displayedDocument, document))
+            bool dataChanged=!ReferenceEquals(displayedDocument,document);
+            if (dataChanged)
             {
             foreach (var id in views.Keys.Where(id => !document.Entities.TryGetValue(id, out var e) || !(e is Road)).ToArray()) { views[id].Dispose(); views.Remove(id); }
             Diagnostic = null;
@@ -82,23 +86,33 @@ namespace TrafficSim.Rendering
                 try { views.Add(road.Id, new RoadView(road, RoadGeometry.Build(road), root, frame, picker, asphalt, marking, structureMaterial, true)); }
                 catch (ArgumentException e) { Diagnostic = road.Name + ": " + e.Message; }
             }
-            portSnapshot=new RoadPorts(views.Values.Select(v=>v.Road),r=>views[r.Id].Geometry.Axis,preferred:document.Entities.Values.OfType<LaneConnection>());
+            foreach(var id in junctionViews.Keys.Where(id=>!document.Entities.ContainsKey(id)).ToArray()){junctionViews[id].Dispose();junctionViews.Remove(id);}
+            var roadData=views.Values.ToDictionary(v=>v.Road.Id,v=>v.Road);
+            foreach(var junction in document.Entities.Values.OfType<TJunction>())
+            {
+                if(junctionViews.TryGetValue(junction.Id,out var old)&&ReferenceEquals(old.Junction,junction))continue;
+                old?.Dispose();junctionViews.Remove(junction.Id);
+                try{junctionViews.Add(junction.Id,new JunctionView(junction,JunctionGeometry.Build(junction,roadData),root,frame,picker,asphalt,marking,handleMaterial,true));}
+                catch(ArgumentException e){Diagnostic=e.Message;}
+            }
+            portSnapshot=new RoadPorts(views.Values.Select(v=>v.Road),r=>views[r.Id].Geometry.Axis,preferred:document.Entities.Values.OfType<LaneConnection>(),junctions:document.Entities.Values.OfType<TJunction>());
             portOverlay.Set(portSnapshot);
             displayedDocument = document;
             }
             Road selectedData = selection.HasValue && document.Entities.TryGetValue(selection.Value, out var value) ? value as Road : null;
-            if (groupChanged || selected != selection || !ReferenceEquals(selectedRoad, selectedData))
+            if (dataChanged || groupChanged || selected != selection || !ReferenceEquals(selectedRoad, selectedData))
             {
                 portOverlay.Set(portSnapshot);
                 selected = selection; selectedRoad = selectedData; RebuildHandles();
-                foreach (var pair in views) pair.Value.Tint(selectedGroup.Contains(pair.Key) ? new Color(1, 1.55f, 1.9f) : Color.white);
+                foreach (var pair in views) pair.Value.Tint(selectedGroup.Contains(pair.Key)||document.Entities.Values.OfType<TJunction>().Any(j=>selectedGroup.Contains(j.Id)&&j.Arms.Contains(pair.Key)) ? new Color(1, 1.55f, 1.9f) : Color.white);
+                foreach(var pair in junctionViews)pair.Value.Tint(selectedGroup.Contains(pair.Key)?new Color(1,1.55f,1.9f):Color.white);
             }
         }
         public RoadHandle FindHandle(EntityId id) => handles.FirstOrDefault(h => h.TargetId == id);
         public RoadPort PickPort(Vector2 screen,bool filterHeight,double height,double tolerance)
         {
             if(portSnapshot==null)return null;
-            return portSnapshot.Ports.Where(p=>(p.State!=PortState.Connected||selectedGroup.Contains(p.Endpoint.RoadId))&&(!filterHeight||Math.Abs(p.Point.Y-height)<=tolerance))
+            return portSnapshot.Ports.Where(p=>!p.IsJunctionPort&&(p.State!=PortState.Connected||selectedGroup.Contains(p.Endpoint.RoadId))&&(!filterHeight||Math.Abs(p.Point.Y-height)<=tolerance))
                 .Select(p=>(port:p,screen:camera.WorldToScreenPoint(frame.ToLocal(p.Point)+Vector3.up*0.22f)))
                 .Where(p=>p.screen.z>0&&((Vector2)p.screen-screen).sqrMagnitude<=49)
                 .OrderBy(p=>((Vector2)p.screen-screen).sqrMagnitude).ThenByDescending(p=>selectedGroup.Contains(p.port.Endpoint.RoadId)).ThenBy(p=>p.port.Endpoint.RoadId)
@@ -122,6 +136,13 @@ namespace TrafficSim.Rendering
                     if(LassoGeometry.IntersectsTriangle(shape,new Point2d(pa.x,pa.y),new Point2d(pb.x,pb.y),new Point2d(pc.x,pc.y))) {selectedRoads.Add(pair.Key);break;}
                 }
             }
+            foreach(var junction in junctionViews.Values)
+            {
+                if(filterHeight&&Math.Abs(junction.Junction.Centre.Y-height)>tolerance)continue;
+                var outline=junction.Geometry.Outline.Select(p=>camera.WorldToScreenPoint(frame.ToLocal(p))).ToArray();var tris=junction.Geometry.Triangles;
+                for(int i=0;i<tris.Count;i+=3)
+                    if(LassoGeometry.IntersectsTriangle(shape,new Point2d(outline[tris[i]].x,outline[tris[i]].y),new Point2d(outline[tris[i+1]].x,outline[tris[i+1]].y),new Point2d(outline[tris[i+2]].x,outline[tris[i+2]].y))){selectedRoads.Add(junction.Junction.Id);break;}
+            }
             return selectedRoads.OrderBy(id=>id).ToArray();
         }
         public void Update()
@@ -143,6 +164,7 @@ namespace TrafficSim.Rendering
             }
             controlLine.enabled = previews.Count == 0 && !ShowLanePorts;
             portOverlay.Draw(ShowLanePorts,selectedGroup);
+            foreach(var pair in junctionViews)pair.Value.SetPaths(ShowJunctionPaths&&selectedGroup.Contains(pair.Key));
             controlLine.widthMultiplier = radius * 0.12f; previewLine.widthMultiplier = radius * 0.18f;
             UpdateSnapMarker(radius);
             UpdateHeightRuler(radius);
@@ -153,6 +175,7 @@ namespace TrafficSim.Rendering
             if (!heightRuler) return;
             heightRuler.positionCount = 0;
             if (selectedRoad == null || !views.TryGetValue(selectedRoad.Id, out var view)) return;
+            if(displayedDocument!=null&&JunctionRules.Owner(displayedDocument,selectedRoad.Id)!=null)return;
             double parameter = selectedRoad.Alignment.Segments.Count * 0.5;
             var point = view.Geometry.Axis.PointAt(parameter); SelectedHeightMetres = point.Y;
             if (Math.Abs(point.Y) < 0.1) return;
@@ -206,7 +229,14 @@ namespace TrafficSim.Rendering
                 if (views.TryGetValue(item.road.Id, out var original)) original.Visible(false);
             }
             var roads=views.Values.Where(v=>!proposed.ContainsKey(v.Road.Id)).Select(v=>v.Road).Concat(proposed.Values.Select(p=>p.road));
-            portOverlay.Set(new RoadPorts(roads,r=>proposed.TryGetValue(r.Id,out var preview)?preview.geometry.Axis:views[r.Id].Geometry.Axis,preferred:displayedDocument?.Entities.Values.OfType<LaneConnection>()));
+            portOverlay.Set(new RoadPorts(roads,r=>proposed.TryGetValue(r.Id,out var preview)?preview.geometry.Axis:views[r.Id].Geometry.Axis,preferred:displayedDocument?.Entities.Values.OfType<LaneConnection>(),junctions:displayedDocument?.Entities.Values.OfType<TJunction>()));
+        }
+        public void ShowJunctionPreview(TJunctionProposal proposal)
+        {
+            ShowPreviews(proposal.Roads.Select(r=>(r,RoadGeometry.Build(r,validateGeometry:false))),proposal.Valid?new Color(0.1f,0.75f,0.25f):new Color(1,0.12f,0.08f));
+            var all=views.Values.Where(v=>!proposal.Roads.Any(r=>r.Id==v.Road.Id)).Select(v=>v.Road).Concat(proposal.Roads).ToArray();
+            portOverlay.Set(new RoadPorts(all,preferred:displayedDocument?.Entities.Values.OfType<LaneConnection>(),junctions:(displayedDocument?.Entities.Values.OfType<TJunction>()??Array.Empty<TJunction>()).Where(j=>j.Id!=proposal.Junction.Id).Append(proposal.Junction)));
+            if(proposal.Geometry!=null){junctionPreview=new JunctionView(proposal.Junction,proposal.Geometry,root,frame,picker,asphalt,marking,handleMaterial,false);junctionPreview.Tint(proposal.Valid?new Color(0.1f,0.75f,0.25f):new Color(1,0.12f,0.08f),true);}
         }
         public void ShowInvalid(IEnumerable<WorldPoint> points)
             => ShowGuide(points, new Color(1, 0.2f, 0.15f));
@@ -240,6 +270,7 @@ namespace TrafficSim.Rendering
         public void ClearPreview()
         {
             foreach (var preview in previews) preview.Dispose(); previews.Clear();
+            junctionPreview?.Dispose();junctionPreview=null;
             if (previewLine) previewLine.positionCount = 0;
             guidePoints = null;
             foreach (var view in views.Values) view.Visible(true);
@@ -248,6 +279,7 @@ namespace TrafficSim.Rendering
         private void Rebase()
         {
             foreach (var view in views.Values) view.Rebase(); foreach (var preview in previews) preview.Rebase();
+            foreach(var view in junctionViews.Values)view.Rebase();junctionPreview?.Rebase();
             if (guidePoints != null && previewLine) previewLine.SetPositions(guidePoints.Select(frame.ToLocal).ToArray());
             // Preserve target IDs while repositioning existing control views.
             controlLine.positionCount = handles.Count;
@@ -259,6 +291,7 @@ namespace TrafficSim.Rendering
             disposed = true;
             frame.OriginChanged -= Rebase; ClearPreview();
             foreach (var view in views.Values) view.Dispose();
+            foreach(var view in junctionViews.Values)view.Dispose();
             foreach (var handle in handles) { picker.Remove(handle.TargetId); Release(handle.View); }
             Release(handleMesh);
             if (controlLine) Release(controlLine.gameObject);

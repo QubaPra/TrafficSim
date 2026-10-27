@@ -16,6 +16,7 @@ namespace TrafficSim.Persistence
         [DataMember(Name = "connections", IsRequired = true, Order = 7)] public ConnectionDto[] Connections;
         [DataMember(Name = "speedLimits", IsRequired = true, Order = 8)] public SpeedLimitDto[] SpeedLimits;
         [DataMember(Name = "area", Order = 9)] public AreaDto Area;
+        [DataMember(Name = "junctions",Order=10)] public JunctionDto[] Junctions;
     }
     [DataContract]
     internal sealed class AreaDto
@@ -133,5 +134,28 @@ namespace TrafficSim.Persistence
         [DataMember(Name = "laneId")] public string LaneId;
         [DataMember(Name = "stationMetres", IsRequired = true)] public double StationMetres;
         [DataMember(Name = "metresPerSecond", IsRequired = true)] public ValueDto MetresPerSecond;
+    }
+    [DataContract]
+    internal sealed class JunctionDto
+    {
+        [DataMember(Name="id",IsRequired=true)] public string Id;
+        [DataMember(Name="centre",IsRequired=true)] public PointDto Centre;
+        [DataMember(Name="radius",IsRequired=true)] public double Radius;
+        [DataMember(Name="approachLength",IsRequired=true)] public double ApproachLength;
+        [DataMember(Name="laneWidth",IsRequired=true)] public double LaneWidth;
+        [DataMember(Name="lanesPerDirection",IsRequired=true)] public int LanesPerDirection;
+        [DataMember(Name="yawDegrees",IsRequired=true)] public double YawDegrees;
+        [DataMember(Name="arms",IsRequired=true)] public string[] Arms;
+        [DataMember(Name="movements",IsRequired=true)] public MovementDto[] Movements;
+    }
+    [DataContract]
+    internal sealed class MovementDto
+    {
+        [DataMember(Name="id",IsRequired=true)] public string Id;
+        [DataMember(Name="from",IsRequired=true)] public EndpointDto From;
+        [DataMember(Name="to",IsRequired=true)] public EndpointDto To;
+        [DataMember(Name="turn",IsRequired=true)] public string Turn;
+        [DataMember(Name="enabled",IsRequired=true)] public bool Enabled;
+        [DataMember(Name="path",IsRequired=true)] public SegmentDto[] Path;
     }
 }

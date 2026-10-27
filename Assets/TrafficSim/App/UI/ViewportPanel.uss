@@ -56,6 +56,7 @@ Button.tool-selected:hover { background-color: #2288a9; }
 #laneEditor .number > Label { width: 100px; }
 Button:disabled { color: #78858b; background-color: #26353d; }
 .number { flex-direction: row; align-items: center; height: 30px; margin: 4px 0; flex-shrink: 0; }
+.number:disabled { opacity: 0.55; }
 .number > Label { width: 135px; flex-shrink: 0; color: #d4e2e7; }
 .number > .unity-base-field__input { flex-grow: 1; min-width: 0; }
 .number .unity-base-text-field__input { background-color: #101d24; color: #f3f7fa; border-width: 1px; border-color: #587381; padding: 5px; }

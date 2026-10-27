@@ -20,6 +20,7 @@ namespace TrafficSim.Network
                 if(!document.Entities.TryGetValue(pair.Key,out var entity)||!(entity is Road road))throw new ArgumentException("Zaznaczona droga już nie istnieje.");
                 updates.Add(pair.Key,RoadProfiles.PreserveEndpointPositions(road,new RoadProfileEdit(document,road,pair.Value).Updated));
             }
+            JunctionRules.ValidateOwnedEdits(document,updates.Values);
             var deleted=new HashSet<EntityId>();int connections=0,rules=0;
             foreach(var entity in document.Entities.Values)
             {

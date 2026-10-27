@@ -163,9 +163,13 @@ namespace TrafficSim.App
         public void SelectRoad(TrafficSim.Core.EntityId id, WorldPoint point)
         { SelectRoads(new[]{id},id,point,false); }
         public void SelectRoads(IEnumerable<TrafficSim.Core.EntityId> ids,TrafficSim.Core.EntityId? active=null,WorldPoint? point=null,bool record=true)
-        { application.History.Select(ids,active,point,record); SynchronizeSelection(); }
+        {
+            TrafficSim.Core.EntityId Resolve(TrafficSim.Core.EntityId id)=>JunctionRules.Owner(application.Document,id)?.Id??id;
+            application.History.Select(ids.Select(Resolve),active.HasValue?Resolve(active.Value):(TrafficSim.Core.EntityId?)null,point,record);SynchronizeSelection();
+        }
         public void SelectHit(PickHit? hit,WorldPoint point,bool record=true)
         {
+            if(hit.HasValue){var owner=JunctionRules.Owner(application.Document,hit.Value.OwnerId);if(owner!=null)hit=new PickHit(owner.Id,null,PickKind.Junction,hit.Value.Point,owner.Id);}
             SelectRoads(hit.HasValue?new[]{hit.Value.OwnerId}:Array.Empty<TrafficSim.Core.EntityId>(),hit?.OwnerId,point,record);
             selectionHit=hit;seenSelection=Selection;
         }

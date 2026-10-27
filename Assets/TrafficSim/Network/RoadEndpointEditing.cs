@@ -95,6 +95,7 @@ namespace TrafficSim.Network
         }
         public static void CheckAvailable(MapDocument document,EntityId own,RoadEnd ownEnd,LaneEndpoint target)
         {
+            if(target.End==RoadEnd.Start&&JunctionRules.Owner(document,target.RoadId)!=null)throw new ArgumentException("Wewnętrzne zaczepy T są połączone ruchami skrzyżowania. Użyj zewnętrznego końca wlotu.");
             var graph=new RoadPorts(document.Entities.Values.OfType<Road>(),preferred:document.Entities.Values.OfType<LaneConnection>());
             var port=graph.Ports.FirstOrDefault(p=>RoadPorts.Same(p.Endpoint,target));
             if(port?.Peer!=null && (port.Peer.Endpoint.RoadId!=own||port.Peer.Endpoint.End!=ownEnd))

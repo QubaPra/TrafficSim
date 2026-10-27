@@ -9,7 +9,7 @@ Desktop road-network editor, prepared for a future large-scale traffic simulator
 3. Open `Assets/TrafficSim/Scenes/RoadEditor.unity`.
 4. For scene/prefab merging on another computer, run `unity vcs merge-setup .` with Unity CLI installed.
 
-E1 provides the independent map document, versioned persistence and transactional undo/redo. E2 adds navigation, grid, picking, floating origin and map bounds. E3 adds road geometry, surfaces, elevation profiles and control-point editing. In RoadEditor Play mode, B toggles straight roads and N toggles a spline through successive clicks. Shift-click or Shift-lasso adds to the selection; Shift-drag of an end anchor moves its connected joint. Intersections and vehicles are not implemented yet. Standalone builds require an explicit user request.
+E1 provides the independent map document, versioned persistence and transactional undo/redo. E2 adds navigation, grid, picking, floating origin and map bounds. E3 adds road geometry, surfaces, elevation profiles and control-point editing. In RoadEditor Play mode, B toggles straight roads and N toggles a spline through successive clicks. Shift-click or Shift-lasso adds to the selection; Shift-drag of an end anchor moves its connected joint. Vehicles are not implemented yet. Standalone builds require an explicit user request.
 
 E4 adds C to continue a selected road, stable snapping with Tab cycling, Alt suppression, Shift angle steps and K/L locks. E5/E6 make lane sockets the default connection targets without Ctrl. Grid visibility (G) and snapping (H) use a 5 m step; H starts enabled. Preview validation uses immutable data: amber means pending, green means valid and red means rejected.
 
@@ -21,6 +21,10 @@ E5 adds the “Pasy i przekrój” panel: 12 profiles, per-lane settings, width 
 
 E6 adds “Podziel tutaj” / “Scal dwa” under road properties and “Sieć i diagnostyka” for draft/readiness checks. Its immutable, deterministic network snapshot provides a station-based lane graph, typed manoeuvres, geometry and reachability independently of Unity scenes. Split/merge preserve road rules and external lane references. Complex junction generation follows in E7.
 
+E7.1 provides the **T** prototype with three owned approaches, lane movements, conflict geometry and editable movement permissions. Connect external roads through the outer lane sockets or C. Its fixed angles/shared cross-section and geometry lock after attaching roads are temporary prototype limits. The junction interior currently lacks a separate shoulder surface. The current map format is v5 and migrates older maps without inventing junctions.
+
+The approved direction is a universal junction editor with automatic proposals and manual corrections. T/X and roundabouts will initialize the same editable model of independent approaches, surface regions, islands and lane paths. The next step is **E7.2: general approaches, outlines and continuous shoulder geometry**, followed by irregular manual junctions, automatic intersections and islands. Implementation is waiting for the user's next go-ahead; this checkpoint only records the prototype and updated roadmap.
+
 ## Documentation
 
 - [Implementation plan](Docs/PLAN_IMPLEMENTACJI.md)
@@ -30,6 +34,8 @@ E6 adds “Podziel tutaj” / “Scal dwa” under road properties and “Sieć 
 - [E4 snapping, continuation and preview controls](Docs/ROAD_BUILDING.md)
 - [E5 lane profiles and manual verification](Docs/LANES_AND_PROFILES.md)
 - [E6 topology, compiler and manual verification](Docs/NETWORK_TOPOLOGY.md)
+- [E7.1 T junctions and manual verification](Docs/T_JUNCTIONS.md)
+- [Approved junction design and next steps](Docs/JUNCTION_DESIGN.md)
 - [Project settings and development workflow](Docs/PROJECT_SETUP.md)
 - [Unity / Codex integration and compatibility fixes](Docs/UNITY_INTEGRATION.md)
 - [Instructions for coding agents](AGENTS.md)

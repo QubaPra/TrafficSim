@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E6 zaakceptowane; E7.1 w realizacji.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E6 zaakceptowane; prototyp E7.1 (T) zachowany jako checkpoint. Zatwierdzono uniwersalny edytor skrzyżowań: automatyka i ręczne korekty. E7 pozostaje otwarty; implementacja E7.2 ruszy dopiero po poleceniu użytkownika „idziemy dalej”.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -16,8 +16,8 @@ Aktywna lista etapów:
 - [x] E4 — narzędzie budowy, przyciąganie i podgląd poprawności (zaakceptowany po poprawkach wizualnych).
 - [x] E5 — przekroje, pasy i ich edycja (zaakceptowany).
 - [x] E6 — topologia i kompilacja sieci (zaakceptowany).
-- [ ] E7 — skrzyżowania.
-- [ ] E8 — ronda i złożone połączenia.
+- [ ] E7 — uniwersalne skrzyżowania: niezależne wloty, obrys i pobocza, edycja ręczna, automatyka i wyspy.
+- [ ] E8 — ronda i złożone połączenia zbudowane z tego samego modelu.
 - [ ] E9 — wysokości, mosty i wiadukty.
 - [ ] E10 — znaki, przejścia i sygnalizacja.
 - [ ] E11 — źródła, ujścia i kotwice pomiarów.
@@ -40,8 +40,10 @@ Zakres wersji 1.0:
 - Swobodne drogi oparte na splajnach, opcjonalna drobna siatka i przyciąganie do istniejącej sieci.
 - Drogi jedno- i dwukierunkowe, osobna konfiguracja pasów i szerokości, także przekroje asymetryczne.
 - Dodawanie, usuwanie, łączenie i rozdzielanie pasów, pasy włączenia, wyłączenia i skrętu.
-- Automatyczne tworzenie skrzyżowań dla obsługiwanych konfiguracji oraz ręczne łączenie pasów dla pozostałych poprawnych układów.
-- Parametryczne skrzyżowania, ronda jedno- i wielopasowe, możliwość podłączenia istniejących dróg.
+- Automatyczna propozycja skrzyżowania oraz ręczna edycja wlotów, obrysu, narożników i przejazdów między pasami.
+- Ukośne T, nieregularne skrzyżowania cztero-/pięciowlotowe i większe poprawne układy, asymetryczne drogi oraz mały wjazd wewnętrzny przy szerokiej drodze głównej.
+- Gotowe T/X i ronda jako szablony inicjalizujące wspólny edytowalny model; niezależna konfiguracja każdego wlotu i podłączanie istniejących dróg.
+- Rzeczywiste powierzchnie poboczy, chodników i dróg rowerowych oraz wyspy wyniesione, przejezdne i obszary wyłączone z ruchu.
 - Edytowalne przejścia dla pieszych, linie zatrzymania, ograniczenia prędkości, pierwszeństwo, STOP i sygnalizacja.
 - Punkty lub odcinki źródeł i ujść ruchu, bez generowania pojazdów.
 - Mosty, wiadukty i płynne najazdy obsługiwane między innymi przez Page Up / Page Down.
@@ -55,6 +57,8 @@ Zakres wersji 1.0:
 Poza obecną wersją: jadące samochody, piesi jako agenci, pomiary przepustowości, modele kierowców, pełny import OSM/OpenDRIVE, pobieranie map z internetu, realistyczna zabudowa, fizyka zderzeń, multiplayer i edytor terenu. Obecna wersja przygotowuje i sprawdza granice integracji tych funkcji.
 
 „Kompletny” nie oznacza automatycznego rozwiązania każdej możliwej geometrii. Aplikacja jasno pokazuje obsługiwane przypadki, umożliwia ręczne połączenia i bezpiecznie odrzuca układy geometrycznie niewykonalne. Wielopoziomowy węzeł można zbudować z ramp, dróg i skrzyżowań; specjalistyczne szablony każdego rodzaju węzła nie są warunkiem 1.0.
+
+Zatwierdzona decyzja: [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md). Celem jest odtworzenie zdecydowanej większości spotykanych układów przy użyciu wspólnych narzędzi. Nietypowy przypadek może wymagać ręcznej pracy lub kompozycji kilku węzłów. Nazwa szablonu nie ogranicza liczby wlotów ani ich kątów. Obecne ograniczenia prototypu T — trzy stałe kierunki, wspólny przekrój i blokada geometrii po podłączeniu — są przejściowe, nie są docelowym kontraktem produktu.
 
 ## 2. Ustalenia technologiczne
 
@@ -77,6 +81,8 @@ Poza obecną wersją: jadące samochody, piesi jako agenci, pomiary przepustowo�
 Unity 6.7 jest w fazie beta [S1]. Obecny zestaw to edytor `6000.7.0b5`, URP/Core RP `17.7.0` i Pipeline `0.9.1-exp.1`, z opisaną lokalną poprawką Core RP. Wersje są zapisane w projekcie. Aktualizacja Unity lub pakietu jest osobnym zadaniem z weryfikacją dotkniętych funkcji. Przed wydaniem 1.0 ponownie ocenić przejście na stabilne wydanie 6.7, jeśli jest dostępne. Nowe zależności dodawać dopiero wtedy, gdy implementowana funkcja rzeczywiście z nich korzysta.
 
 Pakiety firm trzecich do triangulacji lub geometrii wybierać po eksperymencie na trudnych przypadkach. Odizolować je adapterem i zapisać wersję oraz warunki użycia. Nie uzależniać grafu dróg od konkretnego generatora siatki.
+
+W E7.2 sprawdzić Clipper2 do operacji logicznych i odsunięć wielokątów oraz LibTessDotNet lub równoważny backend do triangulacji wielu konturów z otworami. Dobór, zgodność, wersje, licencje i tolerancje wymagają weryfikacji w implementacji; ta aktualizacja planu nie dodaje zależności. Prosty algorytm obrysu T i triangulacja prostego wielokąta nie stanowią docelowego rozwiązania dla wysp. Operacje pomocnicze wykonuje się w lokalnym układzie z jawną precyzją; autorstwo splajnów i dane pomiarowe pozostają w double, niezależnie od kwantyzacji backendu geometrii.
 
 ## 3. Architektura i kierunek zależności
 
@@ -173,9 +179,11 @@ Każdy moduł ma własny asmdef; testy osobne assemblies. Zależności tylko w u
 | `LaneTransition` | Początek/koniec pasa, taper, rozdzielenie lub scalenie, dozwolone powiązania |
 | `LanePort` | Koniec pasa, orientacja, wysokość, szerokość, identyfikator właściciela |
 | `LaneConnection` | Jawne połączenie portów lub ruch przez węzeł, geometria i ograniczenia |
-| `Junction` | Wloty, obszar, ruchy skrętne, reguły, linie zatrzymania, referencja generatora |
-| `ConflictZone` | Nakładające się obszary przejazdu, uczestniczące ruchy i relacje pierwszeństwa |
-| `Roundabout` | Parametry wyspy i jezdni, wloty; wynikowo zwykłe pasy, połączenia i węzły |
+| `Junction` | Lista niezależnych wlotów, obrys z otworami, regiony powierzchni, ruchy i ręczne nadpisania; szablon jest metadanymi inicjalizacji |
+| `JunctionApproach` | Referencja rzeczywistej drogi i miejsca przycięcia, pozycja i styczna, indywidualny przekrój oraz porty pasów |
+| `SurfaceRegion` / `Boundary` | Jezdnia, pobocze, chodnik, droga rowerowa, krawężnik, wyspa lub oznakowanie; geometria, wysokość i uprawnienia są osobnymi właściwościami |
+| `ConflictZone` | Nakładające się obszary ruchu i uczestniczące przejazdy; reguły rozstrzygania mają odrębne powiązania |
+| `Roundabout` | Szablon wyspy, jezdni obwiedniowej i wlotów; wynikowo zwykłe pasy, lokalne włączenia/wyłączenia i węzły |
 | `Crosswalk` | Obszar przejścia, końce, powiązane pasy, konflikty i sterowanie |
 | `TrafficRule` | Rodzaj reguły, kierunek, zakres, warunki, wartość i źródło |
 | `SignalController` | Grupy ruchów, programy, fazy, czasy i przejścia międzyfazowe |
@@ -205,6 +213,18 @@ Znak graficzny i reguła ruchu są osobnymi elementami. Przestawienie modelu zna
 Wartość może mieć status: określona ręcznie, zaimportowana, wywnioskowana, domyślna, nieznana. Tam, gdzie to potrzebne, przechowywać pochodzenie na poziomie właściwości, nie tylko całej drogi. Przykład: liczba pasów pochodzi z OSM, szerokość jest domyślna, sygnalizacja pochodzi z pomiaru terenowego.
 
 Nie zastępować brakującej wartości zerem. Dla przyszłego eksportu do symulacji powstaje raport przyjętych założeń. Niektóre braki blokują kompilację trybu badawczego, inne wymagają jawnego profilu wartości domyślnych. Zapis szkicu jest zawsze możliwy.
+
+### 4.5. Wspólny model skrzyżowań i powierzchni
+
+- Wloty mają niezależne kąty, pozycje, styczne, liczbę i rodzaje pasów, szerokości, pobocza i pozostałe elementy przekroju. Obrót całego szablonu nie zastępuje edycji kąta pojedynczego wlotu.
+- Graf powiązań pasów, krzywe przejazdów, powierzchnie oraz oznakowanie/reguły są odrębnymi danymi. Ręcznie narysowana nawierzchnia sama nie tworzy przejazdu; poprawny graf nie legalizuje toru przez fizyczną wyspę.
+- Obrys może być wklęsły i zawierać otwory. Każda krawędź ma własny sposób zakończenia, wyokrąglenie i rodzaj pobocza/krawężnika; nie narzucać jednego promienia całemu węzłowi.
+- Pobocze jest pasem powierzchni o szerokości i typie odziedziczonym z drogi. Linia krawędziowa jest oznakowaniem granicy jezdni i pobocza, nie zastępuje tego pasa. Geometria musi prawidłowo kończyć pobocze przy odgałęzieniach i nie prowadzić go przez tory ruchu.
+- Wyspa wyniesiona, powierzchnia wyłączona z ruchu i przejezdny pierścień mają różną semantykę. Wymuszają właściwy przebieg pasów i walidację dostępnej przestrzeni; nie są samą dekoracją na asfalcie.
+- Generator proponuje obrys, narożniki i przejazdy. Użytkownik może edytować je niezależnie oraz wrócić do automatyki dla wybranego elementu, z podglądem skutków. Zachowane, poprawne nadpisania nie znikają przy regeneracji.
+- Zmiana podłączonego wlotu obejmuje lokalną przebudowę dróg, portów, powierzchni, przejazdów, reguł i kotwic. Tymczasowa blokada prototypu T zostanie zastąpiona walidowaną transakcją i pełnym undo/redo.
+- Liczba wlotów nie jest zakodowana w nazwie typu. Złożone, przesunięte układy mogą składać się z kilku powiązanych węzłów; nie wymuszać jednego wielkiego obszaru dla każdej grupy pobliskich dróg.
+- Migracja obecnego v5 zachowuje ID, wloty, krzywe przejazdów, stany Enabled i reguły. Nie zastępować istniejących map świeżo wygenerowanym domyślnym T. Nowy schemat wprowadzić jawnie, gdy zmieni się rzeczywisty kontrakt danych.
 
 ## 5. Przepływ każdej operacji budowania
 
@@ -329,7 +349,7 @@ Odbiór: da się utworzyć 1->2, 3->2, wydzielony pas skrętu i pas włączenia.
 
 ### E6 — topologia, porty i kompilacja pierwszej sieci
 
-E5 zaakceptowano i zapisano w `0b4c0a5d`. E6 wykorzystuje istniejące zaczepy i `LaneConnection`: nie dodaje drugiego sposobu łączenia. Wykonano deterministyczny snapshot CSR z geometrią i zakresem manewrów, konsumenta osiągalności bez sceny, diagnostykę oraz podział/scalanie z remappingiem reguł i połączeń. Dodano kontrolę szkicu/gotowości i ochronę zapisu wymagającego gotowej sieci. Interfejs plików pozostaje w E13. Zmiany E6 czekają na odbiór przed commitem. Szczegóły i ręczne sprawdzenie: [NETWORK_TOPOLOGY.md](NETWORK_TOPOLOGY.md).
+E5 zaakceptowano i zapisano w `0b4c0a5d`. E6 zaakceptowano i zapisano w `eb00fe8`. E6 wykorzystuje istniejące zaczepy i `LaneConnection`: nie dodaje drugiego sposobu łączenia. Wykonano deterministyczny snapshot CSR z geometrią i zakresem manewrów, konsumenta osiągalności bez sceny, diagnostykę oraz podział/scalanie z remappingiem reguł i połączeń. Dodano kontrolę szkicu/gotowości i ochronę zapisu wymagającego gotowej sieci. Interfejs plików pozostaje w E13. Szczegóły i ręczne sprawdzenie: [NETWORK_TOPOLOGY.md](NETWORK_TOPOLOGY.md).
 
 Aktualizacja wizji: łączenie istniejących dróg odbywa się przez zaczepy pasów. Snap do końca/węzła osi oraz osi nie konkuruje z nim. Dołączenie do wnętrza drogi wymaga topologii i geometrii skrzyżowania w E7. Shift dodaje kliknięcia i obrysy do wyboru, a Shift+przeciąganie kotwicy nadal przenosi wspólny węzeł. Zmienna wysokość jest pokazywana jako „—”, z zakresem w tooltipie. Nie wdrażamy poprzednich skrótów geometrycznych jako pozornych połączeń ruchu. Weryfikacja: 162 zaliczone przypadki testowe, kontrola w Play Mode i aktualna konsola bez błędów/ostrzeżeń; bez buildu.
 
@@ -347,43 +367,45 @@ Odbiór: testowy konsument bez sceny Unity potrafi odczytać skompilowaną sieć
 
 ### E7 — skrzyżowania automatyczne i parametryczne
 
-Zadania realizować w podanej kolejności:
+Zatwierdzono podejście **automatyka + pełna ręczna korekta na wspólnym modelu**. Nie budować osobnych, sztywnych modeli dla T, X i kolejnych liczb wlotów. Szczegóły decyzji, granice i status prototypu: [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md).
 
-1. Parametryczne skrzyżowanie T dla zgodnych dróg na wspólnej wysokości.
-2. Skrzyżowanie czterowlotowe, także pod kątem innym niż prosty.
-3. Utworzenie skrzyżowania przez przeciągnięcie drogi przez istniejącą drogę.
-4. Dołączenie końca do środka istniejącej drogi.
-5. Podłączenie do wolnego wlotu gotowego skrzyżowania.
-6. Dodawanie, usuwanie i przesuwanie wlotów; obsługa skrzyżowań z większą liczbą wlotów przez edytor ręczny.
+**E7.1 — checkpoint prototypu, wykonany.** Zachować obecne T, jego graf, stabilne ID, przejazdy, Enabled, konflikty, rendering, historię i zapis v5 jako punkt wyjścia. Poprzednia weryfikacja: 183 testy oraz Play Mode/Game View, bez buildu. [T_JUNCTIONS.md](T_JUNCTIONS.md) opisuje stan działającego prototypu. Pobocze w środku węzła nadal wymaga osobnej geometrii; obecny biały obrys jej nie zastępuje. Ten checkpoint nie oznacza ukończenia docelowego edytora skrzyżowań.
 
-Wspólny algorytm:
+Kolejne kroki, każdy z odbiorem użytkownika przed commitem:
 
-- Indeks przestrzenny wybiera kandydatów, dokładne przecięcia są liczone z kontrolowaną tolerancją i wysokością.
-- Kandydat obejmuje podział odcinków, przycięcie nawierzchni, obszar węzła i przemapowanie obiektów.
-- Obliczyć obrys skrzyżowania, narożniki i łuki połączeń. Polygon clipping i triangulacja muszą obsługiwać degeneracje albo zgłaszać czytelny błąd.
-- Generować propozycje ruchów między zgodnymi pasami; uwzględnić promienie, przebieg i klasę pojazdów.
-- Rozszerzyć istniejące przeciąganie zaczepów pasów o ruchy wewnątrz skrzyżowania, usuwanie i blokowanie automatycznego połączenia; zachować obecny sposób łączenia końców dróg.
-- Wyliczać strefy konfliktów z obszarów zajmowanych przez pojazdy, a nie tylko z przecięcia linii środkowych. Uwzględniać konflikty scalenia i przecięcia przejść.
-- Rozdzielić konflikt geometryczny i zasady jego rozstrzygania; pierwszeństwo nie wynika wyłącznie z kąta skrętu.
-- Regenerować lokalnie, zachowując ręczne ustawienia tam, gdzie pozostają poprawne.
-- Obsłużyć kilka przecięć w jednej operacji: całość atomowo albo jednoznaczne odrzucenie.
-- Odrzucać prawie nakładające się wloty, brak miejsca na łuki i nieobsługiwane degeneracje bez uszkodzenia mapy.
+1. **E7.2 — uniwersalne wloty, obrys i pobocza (następna implementacja).**
+   - Uogólnić `TJunction` do wspólnego modelu o zmiennej liczbie wlotów, z niezależnym kątem, pozycją, styczną i przekrojem każdego z nich. Zachować działający szablon T jako pierwszego konsumenta tego modelu i migrację istniejących map.
+   - Rozdzielić nawierzchnię jezdni, powierzchnie poboczy i pozostałe regiony od białych linii. Naprawić ciągłość rzeczywistego pobocza przez narożniki i styki; domyślnie zachować pobocza wynikające z dróg.
+   - Wprowadzić backend operacji na wielokątach i triangulacji z otworami za adapterem, z testami precyzji i trudnych konturów. Nie zmieniać surowych splajnów ani grafu w format konkretnej biblioteki.
+   - Odbiór: dawny T działa na nowym modelu bez utraty ID/przejazdów; można ustawić ukośny wlot i inne przekroje, a pobocze ma szerokość i powierzchnię, nie samą linię. Podgląd oraz undo/redo obejmują pełną zmianę.
+2. **E7.3 — ręczna edycja nieregularnych węzłów.**
+   - Dodawać, usuwać, przesuwać i obracać wloty; obsłużyć nieregularne pięć dróg i większe geometrycznie poprawne układy, a także mały wjazd do drogi głównej.
+   - Edytować obrys i narożniki oraz podpięcia pasów X–Y i krzywe przejazdów. Przebudowywać połączone drogi lokalnie, zachowując stabilne ID, reguły i ręczne nadpisania.
+   - Odbiór: ukośne T, asymetryczny węzeł pięciowlotowy i małe odgałęzienie powstają bez tworzenia nowego typu gotowca. Po edycji podłączonego wlotu nie ma rozerwań, a historia odtwarza całą operację.
+3. **E7.4 — automatyka na istniejącej sieci.**
+   - Tworzyć propozycje T/X i skośnych skrzyżowań po przecięciu dróg lub dołączeniu końca do środka drogi. Obsłużyć dołączenie do wolnego miejsca istniejącego węzła.
+   - Wykonać cięcia, przycięcia i remapping pasów/reguł, wspólną powierzchnię oraz propozycję przejazdów tą samą usługą co edycja ręczna. Respektować wysokość i nie tworzyć połączenia pod wiaduktem.
+   - Odbiór: automatyczne układy można dalej ręcznie poprawiać. Kilka przecięć jednej operacji jest kompletną transakcją albo zostaje odrzucone z jednoznacznym powodem; mapa nie jest częściowo zmieniona.
+4. **E7.5 — wyspy i kanalizacja ruchu.**
+   - Dodawać edytowalne kontury wysp i otwory w powierzchni jezdni. Rozdzielić wyspę wyniesioną, przejezdną i obszar wyłączony oznakowaniem.
+   - Umożliwić pas omijający, wydzielony prawoskręt i rozdzielone wloty; przejazdy oraz obwiednie pojazdów muszą respektować dostępne powierzchnie.
+   - Odbiór: wyspa pośrodku węzła i wysepka prowadząca prawoskręt mają faktyczną geometrię i wpływ na dozwolone tory, można je zapisać, skompilować i cofnąć. Detale przejść i sterowania pozostają w E10.
+5. **E7.6 — szablony, regeneracja i stabilizacja wspólnego edytora.**
+   - Uzupełnić szybkie szablony T, X i typowych wjazdów jako ustawienia początkowe, zawsze odblokowane do dalszej edycji na wspólnym modelu.
+   - Domknąć regenerację z podłączonymi drogami, zachowanie ręcznych krzywych i blokad przejazdów, czytelną diagnostykę, deterministyczny zapis oraz wydajność lokalnego podglądu.
+   - Odbiór: testy referencyjne obejmują kąty, różne liczby i szerokości pasów, zmianę liczby wlotów, zapis/migrację, wysokości, brak miejsca i ręczne nadpisania. Cały E7 zamknąć dopiero po tych sprawdzeniach.
 
-Odbiór: skrzyżowania T, X, ukośne, asymetryczne i pięciowlotowe można zapisać i skompilować. Automatyka T/X działa bez ręcznych napraw w zestawie referencyjnym. Ręczne połączenia przetrwają poprawną zmianę geometrii. Skrzyżowanie pod mostem nie tworzy połączenia z mostem.
+W każdym kroku geometria, ruchy i reguły pozostają osobne. Konflikty wyliczać z zajmowanych obszarów i jawnych gabarytów, nie tylko z przecięć osi. Pierwszeństwo nie wynika z kąta skrętu ani wielkości drogi; jego edytor jest w E10. Niemożliwe zakręty, samoprzecięcia i zbyt ciasne wloty zgłaszają błąd, zamiast po cichu zmieniać projekt użytkownika. Zestaw odbioru stopniowo rozszerzać wraz z implementowanymi krokami, bez budowania rozbudowanych układów ręcznie przez agenta.
 
 ### E8 — ronda i bardziej złożone połączenia
 
-Zadania:
+E8 wykorzystuje wloty, regiony, wyspy, ręczne przejazdy i regenerację z E7. Rondo tworzy jezdnię obwiedniową z pasami i lokalnymi włączeniami/wyłączeniami. Nie zastępuje obwiedni skrótami łączącymi każdy wjazd z wyjazdem.
 
-- Generator ronda z promieniem wyspy, szerokością jezdni, liczbą pasów i edytowalnymi wlotami.
-- Najpierw rondo jednopasowe, następnie wielopasowe z jawnymi połączeniami i zakazami zmian pasa.
-- Podłączenie istniejących dróg i przekształcenie wybranego skrzyżowania w rondo, jeśli analiza geometrii na to pozwala.
-- Wyspy i obszary wyłączone z ruchu jako geometria, nie niewidoczne reguły.
-- Wielopasowy wlot i wylot, pas omijający rondo i niezależna łącznica jako kompozycja podstawowych elementów.
-- Rondo jest generatorem standardowego modelu pasów i węzłów, nie osobnym światem logiki.
-- Ronda turbinowe można odwzorować ręcznie, jeżeli model połączeń i geometrii to obsługuje; dedykowany automatyczny generator nie jest obowiązkowy w 1.0.
+- **E8.1:** rondo jednopasowe, edytowalna wyspa centralna i ewentualny przejezdny pierścień, niezależnie rozmieszczone wloty. Pierścień i wyspa mają różne uprawnienia i wysokości.
+- **E8.2:** ronda wielopasowe, asymetryczne wloty i wyloty, jawne zmiany pasów oraz ich blokady, poszerzenia i wydzielony pas omijający.
+- **E8.3:** podłączanie istniejących dróg i przekształcanie węzła w rondo z pełnym podglądem/remappingiem; nieregularny obrys, ręczne korekty i kompozycje kilku lokalnych węzłów. Układy turbinowe odwzorowywać wspólnymi narzędziami, jeśli model je obsługuje; wyspecjalizowany generator nie jest warunkiem 1.0.
 
-Odbiór: rondo jedno- i dwupasowe ma spójne kierunki, wszystkie dozwolone wyjazdy są jawne, brak automatycznego „teleportu” między pasami. Przesunięcie wlotu aktualizuje geometrię i konflikty.
+Odbiór: rondo jedno- i dwupasowe z nierównymi kątami wlotów zachowuje kierunki, rzeczywistą długość obwiedni i wszystkie dozwolone ruchy. Zmiana wyspy/wlotu aktualizuje powiązane regiony i konflikty, zachowuje ręczne korekty i undo/redo. Brak torów przechodzących przez nieprzejezdną wyspę. Przyszłe pierwszeństwo włączania jest konfigurowane jako reguła, a nie wnioskowane z geometrii generatora.
 
 ### E9 — wysokości, mosty i wiadukty
 
@@ -409,6 +431,7 @@ Zadania:
 - Wskazywanie zakresu reguły: droga/pas, kierunek i przedział. Rozstrzyganie nakładających się reguł według jawnej polityki.
 - Automatyczne lub ręczne linie zatrzymania, poprawnie zakotwiczone po zmianie kształtu wlotu.
 - Przejścia przez jeden lub kilka pasów, opcjonalne azyle, połączenia do przyszłego grafu pieszego.
+- Korzystać z regionów i wysp E7/E8: azyl, krawężnik, przejezdny pierścień i malowana powierzchnia mają różne właściwości. Oznakowanie nie zastępuje fizycznej powierzchni ani jej dostępności.
 - Sygnały przypisane do ruchów i grup, a nie tylko do wizualnego słupa.
 - Edytor faz: grupy, czasy, fazy przejściowe i okresy międzyzielone; obsługa ruchów kolizyjnych dopuszczonych warunkowo jako odrębnej semantyki.
 - Kontrola przypadkowego jednoczesnego zezwolenia na kolidujące ruchy; ostrzeżenia dla celowo dopuszczonych konfliktów warunkowych.
@@ -435,6 +458,7 @@ Odbiór: po podziale drogi źródło i kotwica pomiaru pozostają na właściwym
 Zadania:
 
 - Pasek narzędzi, biblioteka szablonów z wyszukiwaniem i filtrowaniem, panel właściwości, diagnostyka i pomoc skrótów.
+- Biblioteka T/X/rond inicjalizuje wspólny edytor. Właściwości rozdzielić na wloty, regiony/krawędzie, przejazdy i reguły, z kontekstowymi uchwytami oraz tooltipami; szablon nie zamyka dalszej ręcznej edycji.
 - Zastąpić roboczy panel E2 przejrzystym UI gry: niewielki pasek z rozpoznawalnymi ikonami, zakładki/kategorie i kontekstowy panel właściwości. Opisy i skróty pokazywać w podpowiedziach po najechaniu, zamiast stale wyświetlać instrukcje i dublować każdy skrót przyciskiem. Biblioteka dróg ma miniatury. Rozbudowane ustawienia ujawniać stopniowo, zachowując czytelność i dostępność.
 - Jedno- i wielokrotny wybór, zaznaczenie obszarem, filtrowanie dróg/pasów/znaków/poziomów.
 - Przesuwanie, obracanie, duplikowanie fragmentu, kopiowanie parametrów i zapis własnego szablonu.
@@ -680,15 +704,18 @@ Testy generatywne stosować tam, gdzie badają niezmienniki, np. seria losowych 
 1. Odcinki proste, S-łuki i ciasne łuki.
 2. Droga dwukierunkowa z przekrojem asymetrycznym.
 3. Sekwencja 1->2->3->2 pasy, włączenie i wydzielony skręt.
-4. Skrzyżowanie T i X z różną liczbą pasów.
-5. Skrzyżowanie ukośne i pięciowlotowe.
-6. Rondo jedno- i dwupasowe z różnymi wlotami.
+4. T i X z niezależnymi przekrojami wlotów, różnymi liczbami pasów i ciągłymi poboczami o różnych szerokościach.
+5. Ukośne T, asymetryczny węzeł pięciowlotowy, mały wjazd wewnętrzny przy drodze głównej oraz ręcznie poprawiony narożnik/tor.
+6. Rondo jedno- i dwupasowe z nierównymi kątami wlotów, wyspą i przejezdnym pierścieniem; pomiar długości po obwiedni zamiast skrótu przez środek.
 7. Most, najazd i droga pod nim oraz celowo za mały prześwit.
 8. Przejścia, STOP, pierwszeństwo i sygnalizacja z programem.
 9. Kilka przecięć podczas jednej operacji budowania.
 10. Usunięcie/zmiana wlotu po ręcznej konfiguracji połączeń.
 11. Odległy obszar mapy i przesunięcie początku renderowania.
 12. Syntetyczny fragment georeferencyjny z nieznanymi właściwościami.
+13. Wyspa centralna i wysepka kanalizująca z pasem omijającym; tor lub obwiednia pojazdu próbujące wejść w region niedostępny.
+14. Zmiana kąta/szerokości podłączonego wlotu po ręcznej korekcie przejazdów, zachowanie nadpisań i pełne undo/redo.
+15. Obrys wklęsły z kilkoma otworami, stykami i małymi krawędziami; lokalne współrzędne daleko od początku i migracja prototypu v5 do wspólnego modelu.
 13. Duża sieć generowana deterministycznie do testu wydajności.
 
 ### 12.3. Robocze cele wydajności, do zatwierdzenia po E2–E4

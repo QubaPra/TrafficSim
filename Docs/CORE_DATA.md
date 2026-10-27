@@ -2,6 +2,10 @@
 
 Aktualizacja E6: [NETWORK_TOPOLOGY.md](NETWORK_TOPOLOGY.md) opisuje niezmienny snapshot sieci, remapping stacji/pasów przy podziale i scalaniu oraz rozdzielenie zapisu szkicu od kontroli gotowości. Opis poniżej dokumentuje pierwotny kontrakt rdzenia; E6 korzysta z tych samych transakcji i formatu mapy v4.
 
+Aktualizacja E7.1: format v5 dodaje skrzyżowania T, własność dróg wlotowych i jawne ruchy z krzywymi oraz stanem Enabled. Migracja v4→v5 zachowuje dane i dodaje pustą kolekcję skrzyżowań. `MapDocument` weryfikuje nowe referencje, globalną unikalność ID i wyłączną własność wlotów. Szczegóły: [T_JUNCTIONS.md](T_JUNCTIONS.md).
+
+Zatwierdzona dalsza architektura: [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md). Trzy stałe wloty prototypu v5 zostaną uogólnione; migracja musi zachować istniejące ID, przejazdy, Enabled i reguły. Powierzchnie z otworami, indywidualne przekroje i ręczne nadpisania są danymi autora, a T/X są szablonami inicjalizacji.
+
 E1 dostarcza model i usługi używane przez następne etapy. Scena `RoadEditor` ma jeden komponent `RoadEditorApplication`, który w `Awake` tworzy pustą sesję. Nie ładuje automatycznie mapy testowej. E2 — kamera, współrzędne i granice — opisano w [WORLD_VIEW.md](WORLD_VIEW.md); E3 — widoczne drogi i edycja osi — w [ROAD_GEOMETRY.md](ROAD_GEOMETRY.md). Nie ma jeszcze panelu zapisu.
 
 ## Granice i dane

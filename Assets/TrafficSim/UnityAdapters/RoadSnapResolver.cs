@@ -76,6 +76,7 @@ namespace TrafficSim.UnityAdapters
             return selector.Choose(candidates, radius, cycle);
             void Add(SnapKey key, WorldPoint point, WorldPoint axisPoint, Vector3d tangent, double parameter)
             {
+                if(!key.Road.IsEmpty&&JunctionRules.IsInner(document,key.Road,parameter))return;
                 if(accept!=null&&!accept(key))return;
                 if (filterHeight && Math.Abs(point.Y - activeHeight) > heightTolerance) return;
                 if (key.Kind != SnapKind.LanePort && start.HasValue && !constraints.Allows(start.Value, point)) return;

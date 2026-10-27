@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 4;
+        public const int CurrentSchemaVersion = 5;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -97,6 +97,12 @@ namespace TrafficSim.Persistence
             }).ToArray(),
             Connections = map.Entities.Values.OfType<LaneConnection>().OrderBy(c => c.Id).Select(c => new ConnectionDto
             { Id = c.Id.ToString(), From = ToDto(c.From), To = ToDto(c.To) }).ToArray(),
+            Junctions=map.Entities.Values.OfType<TJunction>().OrderBy(j=>j.Id).Select(j=>new JunctionDto
+            {
+                Id=j.Id.ToString(),Centre=ToDto(j.Centre),Radius=j.Settings.Radius,ApproachLength=j.Settings.ApproachLength,LaneWidth=j.Settings.LaneWidth,LanesPerDirection=j.Settings.LanesPerDirection,YawDegrees=j.Settings.YawDegrees,
+                Arms=j.Arms.Select(a=>a.ToString()).ToArray(),Movements=j.Movements.Select(m=>new MovementDto{Id=m.Id.ToString(),From=ToDto(m.From),To=ToDto(m.To),Turn=m.Turn.ToString(),Enabled=m.Enabled,
+                    Path=m.Path.Segments.Select(s=>new SegmentDto{Kind=s.Kind.ToString(),Start=ToDto(s.Start),Control1=ToDto(s.Control1),Control2=ToDto(s.Control2),End=ToDto(s.End)}).ToArray()}).ToArray()
+            }).ToArray(),
             SpeedLimits = map.Entities.Values.OfType<SpeedLimit>().OrderBy(r => r.Id).Select(r => new SpeedLimitDto
             {
                 Id = r.Id.ToString(), RoadId = r.RoadId.ToString(), LaneId = r.LaneId?.ToString(),
@@ -111,6 +117,12 @@ namespace TrafficSim.Persistence
         private static WorldPoint FromDto(PointDto p) { Required(p); return new WorldPoint(p.X, p.Y, p.Z); }
         private static MeasuredValue FromDto(ValueDto v) { Required(v); return new MeasuredValue(v.Value, ParseEnum<DataStatus>(v.Status), v.Source); }
         private static LaneEndpoint FromDto(EndpointDto e) { Required(e); return new LaneEndpoint(EntityId.Parse(e.RoadId), EntityId.Parse(e.LaneId), ParseEnum<RoadEnd>(e.End)); }
+        private static AlignmentSegment FromDto(SegmentDto s)
+        {
+            Required(s);var a=FromDto(s.Start);var b=FromDto(s.End);var c=FromDto(s.Control1);var d=FromDto(s.Control2);
+            if(ParseEnum<SegmentKind>(s.Kind)==SegmentKind.CubicBezier)return AlignmentSegment.Bezier(a,c,d,b);
+            if(!a.Equals(c)||!b.Equals(d))throw new InvalidDataException("A line has noncanonical controls.");return AlignmentSegment.Line(a,b);
+        }
         private static T ParseEnum<T>(string text) where T : struct, Enum
         {
             // Do not accept numeric enum spellings: the on-disk vocabulary is explicit.
@@ -156,6 +168,12 @@ namespace TrafficSim.Persistence
                 Required(r);
                 entities.Add(new SpeedLimit(EntityId.Parse(r.Id), EntityId.Parse(r.RoadId), r.LaneId == null ? (EntityId?)null : EntityId.Parse(r.LaneId),
                     r.StationMetres, FromDto(r.MetresPerSecond)));
+            }
+            foreach(var j in Required(dto.Junctions))
+            {
+                Required(j);var centre=FromDto(j.Centre);var settings=new TJunctionSettings(j.Radius,j.ApproachLength,j.LaneWidth,j.LanesPerDirection,j.YawDegrees,centre.Y);
+                entities.Add(new TJunction(EntityId.Parse(j.Id),centre,settings,Required(j.Arms).Select(EntityId.Parse),Required(j.Movements).Select(m=>
+                {Required(m);return new JunctionMovement(EntityId.Parse(m.Id),FromDto(m.From),FromDto(m.To),ParseEnum<JunctionTurn>(m.Turn),new ReferenceAlignment(Required(m.Path).Select(FromDto)),m.Enabled);} )));
             }
             return new MapDocument(EntityId.Parse(dto.Id), dto.Name,
                 new MapCoordinates(coordinates.ProjectedCrs, FromDto(coordinates.ProjectedOriginMetres), coordinates.VerticalDatum), entities, dto.Revision,
@@ -203,6 +221,11 @@ namespace TrafficSim.Persistence
                     }
                 }
                 dto.SchemaVersion=4;
+            }
+            if(dto.SchemaVersion==4)
+            {
+                if(dto.Junctions!=null)throw new InvalidDataException("V4 cannot declare V5 junctions.");
+                dto.Junctions=Array.Empty<JunctionDto>();dto.SchemaVersion=5;
             }
             switch (dto.SchemaVersion)
             {

@@ -45,6 +45,7 @@ namespace TrafficSim.Network
         public static RoadTopologyChange Split(MapDocument map,EntityId roadId,double station)
         {
             var source=Get(map,roadId);var axis=AlignmentTable.Build(source.Alignment,source.Elevation);
+            if(JunctionRules.Owner(map,roadId)!=null)throw new ArgumentException("Wlot T jest częścią skrzyżowania. Podziel drogę podłączoną do jego zewnętrznego końca.");
             if(station<1||station>axis.Length-1)throw new ArgumentException("Podział wymaga co najmniej 1 m po obu stronach.");
             if(source.Lanes.Any(l=>l.IsTrafficLane&&l.WidthAt(station,axis.Length)>1e-6&&l.WidthAt(station,axis.Length)<0.1))throw new ArgumentException("Podziel poza samym czubkiem zwężającego się pasa.");
             foreach(var r in map.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==roadId))if(r.StationMetres>axis.Length+1e-7)throw new ArgumentException("Najpierw popraw regułę leżącą poza drogą.");
@@ -109,6 +110,7 @@ namespace TrafficSim.Network
         public static RoadTopologyChange Merge(MapDocument map,EntityId firstId,EntityId secondId)
         {
             if(firstId==secondId)throw new ArgumentException("Wybierz dwa różne odcinki.");
+            if(JunctionRules.Owner(map,firstId)!=null||JunctionRules.Owner(map,secondId)!=null)throw new ArgumentException("Wlot T należy zachować jako część skrzyżowania.");
             var first=Get(map,firstId);var second=Get(map,secondId);var candidates=new List<(RoadEnd a,RoadEnd b,double distance)>();
             foreach(var rule in map.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==firstId||r.RoadId==secondId))
                 if(rule.StationMetres>AlignmentTable.Build(Get(map,rule.RoadId).Alignment,Get(map,rule.RoadId).Elevation).Length+1e-7)throw new ArgumentException("Najpierw popraw regułę leżącą poza drogą.");

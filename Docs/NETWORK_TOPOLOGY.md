@@ -1,6 +1,8 @@
 # E6 — topologia, podział/scalanie i kompilacja sieci
 
-E5 zaakceptowano i zapisano w commicie `0b4c0a5d`. E6 wykorzystuje jego zaczepy pasów, zapisane `LaneConnection`, relacje Merge/Split/LaneChange oraz wspólne ramy końców dróg. Nie tworzy drugiego sposobu łączenia. Stan E6: zaimplementowany, do odbioru użytkownika przed commitem.
+E5 zaakceptowano i zapisano w commicie `0b4c0a5d`, a E6 w `eb00fe8`. E6 wykorzystuje zaczepy pasów, zapisane `LaneConnection`, relacje Merge/Split/LaneChange oraz wspólne ramy końców dróg. Nie tworzy drugiego sposobu łączenia. Aktualizacja E7.1: [T_JUNCTIONS.md](T_JUNCTIONS.md) opisuje ruchy skrzyżowania w snapshotcie, wersję kompilatora 2 i mapy v5. Poniższy opis pozostaje kontraktem bazowym E6.
+
+Kierunek dalszego E7: [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md). Wspólny edytowalny model nieregularnych wlotów, regionów i wysp zachowa tę samą granicę kompilacji. Gotowe T/X i ronda mają korzystać z tych samych pasów i przejazdów; nie tworzą osobnej logiki ruchu.
 
 ## Obsługa i ręczny odbiór
 

@@ -72,13 +72,18 @@ namespace TrafficSim.Network
                         if((a.Access&b.Access)==VehicleAccess.None) throw new ArgumentException("Lane relation has no common vehicle access.");
                     }
                 }
-                if (!(entity is Road) && !(entity is LaneConnection) && !(entity is SpeedLimit))
+                if(entity is TJunction junction)foreach(var movement in junction.Movements)if(!ids.Add(movement.Id))throw new ArgumentException("Duplicate junction movement identity.");
+                if (!(entity is Road) && !(entity is LaneConnection) && !(entity is SpeedLimit) && !(entity is TJunction))
                     throw new ArgumentException("Unsupported map entity: " + entity.GetType().Name);
             }
+            var owned=new HashSet<EntityId>();var roads=entities.Values.OfType<Road>().ToDictionary(r=>r.Id);
+            foreach(var junction in entities.Values.OfType<TJunction>())
+            {foreach(var arm in junction.Arms)if(!owned.Add(arm))throw new ArgumentException("Road belongs to two junctions.");JunctionRules.ValidateReferences(junction,roads);}
             foreach (var entity in entities.Values)
             {
                 if (entity is LaneConnection connection)
                 {
+                    if(connection.From.End==RoadEnd.Start&&owned.Contains(connection.From.RoadId)||connection.To.End==RoadEnd.Start&&owned.Contains(connection.To.RoadId))throw new ArgumentException("Junction inner ports use explicit junction movements.");
                     var from = ResolveLane(entities, connection.From.RoadId, connection.From.LaneId);
                     var to = ResolveLane(entities, connection.To.RoadId, connection.To.LaneId);
                     bool fromExit = (from.Direction == LaneDirection.AlongAlignment) == (connection.From.End == RoadEnd.End);
