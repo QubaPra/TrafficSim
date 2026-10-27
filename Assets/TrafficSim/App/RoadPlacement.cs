@@ -76,7 +76,7 @@ namespace TrafficSim.App
             {
                 var road = (Road)document.Entities[roadId.Value];
                 bool endpoint = snap.Parameter == 0 || snap.Parameter == road.Alignment.Segments.Count;
-                if (endpoint && TangentSnapping) tangent = LanePortPlacement.Direction(snap.Tangent, snap.Parameter == 0, knots.Count == 0);
+                if (endpoint && TangentSnapping&&snap.Key.Kind!=SnapKind.RoadJoint) tangent = LanePortPlacement.Direction(snap.Tangent, snap.Parameter == 0, knots.Count == 0);
                 if (snap.Key.Kind == SnapKind.LanePort)
                 {
                     try { point = LanePortPlacement.AxisForPort(snap.Point, snap.Tangent, snap.Parameter == 0, road.Lanes.First(l => l.Id == snap.Key.Lane).Direction, profile.Lanes, knots.Count == 0,
@@ -89,10 +89,10 @@ namespace TrafficSim.App
                 double targetWidth=RoadCrossSection.At(road,targetAxis.StationAtParameter(snap.Parameter),targetAxis.Length).Width;
                 double ownLength=origin.HasValue?Math.Max(0.01,Vector3d.Between(origin.Value,point).HorizontalLength):100;
                 double ownWidth=profile.Lanes.Sum(l=>l.WidthAt(knots.Count==0?0:ownLength,ownLength));
-                Warning = snap.Key.Kind==SnapKind.Axis?"Dołączenie do wnętrza drogi utworzy skrzyżowanie, jeśli jest na nie miejsce.":Math.Abs(targetWidth-ownWidth) > 0.01 ?
+                Warning = snap.Key.Kind==SnapKind.Axis||snap.Key.Kind==SnapKind.RoadJoint?"Dołączenie do osi lub styku dróg utworzy skrzyżowanie, jeśli jest na nie miejsce.":Math.Abs(targetWidth-ownWidth) > 0.01 ?
                     "Połączą się dopasowane zaczepy; pozostałe pasy wymagają kontynuacji lub zwężenia." : null;
             }
-            Description = "Cel: " + (snap.Key.Kind == SnapKind.LanePort ? "zaczep pasa" : snap.Key.Kind == SnapKind.Axis ? "oś drogi" : snap.Key.Kind == SnapKind.StrokePoint ? "punkt ciągu" : "koniec / węzeł drogi") +
+            Description = "Cel: " + (snap.Key.Kind==SnapKind.RoadJoint?"styk dróg · skrzyżowanie":snap.Key.Kind == SnapKind.LanePort ? "zaczep pasa" : snap.Key.Kind == SnapKind.Axis ? "oś drogi" : snap.Key.Kind == SnapKind.StrokePoint ? "punkt ciągu" : "koniec / węzeł drogi") +
                 (resolver.CandidateCount > 1 ? " · Tab: następny" : "");
             rendering.ShowSnap(snap.Point, tangent, roadId);
             return new BuildAttachment(point, roadId, snap.Parameter, tangent, snap.Key.Lane.IsEmpty ? (EntityId?)null : snap.Key.Lane, snap.AxisPoint);

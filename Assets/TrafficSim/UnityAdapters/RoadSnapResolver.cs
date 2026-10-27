@@ -18,6 +18,8 @@ namespace TrafficSim.UnityAdapters
         private readonly List<PlacementSnap> candidates = new List<PlacementSnap>();
         private Vector2 cyclePosition;
         private bool cycled, previousPorts;
+        private MapDocument jointSource;
+        private readonly HashSet<(EntityId,int)> joints=new HashSet<(EntityId,int)>();
         public int CandidateCount => selector.CandidateCount;
         public RoadSnapResolver(Camera camera, WorldFrame frame) { this.camera = camera; this.frame = frame; }
         public void Reset() { selector.Reset(); cycled = false; }
@@ -26,6 +28,18 @@ namespace TrafficSim.UnityAdapters
             PlacementConstraints constraints, bool roadSnap, bool lanePorts, bool grid, bool cycle, bool filterHeight, double activeHeight, double heightTolerance, double radius = 12,Func<SnapKey,bool> accept=null,bool interiorAxisOnly=false)
         {
             candidates.Clear();
+            if(!ReferenceEquals(jointSource,document))
+            {
+                joints.Clear();var owned=document.Entities.Values.OfType<Junction>().SelectMany(j=>j.Arms).ToHashSet();
+                foreach(var link in document.Entities.Values.OfType<LaneConnection>())
+                {
+                    if(owned.Contains(link.From.RoadId)||owned.Contains(link.To.RoadId))continue;
+                    var a=getAxis(link.From.RoadId);var b=getAxis(link.To.RoadId);if(a==null||b==null)continue;
+                    int ai=link.From.End==RoadEnd.Start?0:a.Alignment.Segments.Count,bi=link.To.End==RoadEnd.Start?0:b.Alignment.Segments.Count;
+                    if(Vector3d.Between(a.PointAt(ai),b.PointAt(bi)).Length<=0.005){joints.Add((link.From.RoadId,ai));joints.Add((link.To.RoadId,bi));}
+                }
+                jointSource=document;
+            }
             if (previousPorts != lanePorts || (cycled && (screen - cyclePosition).magnitude > radius * 1.45)) Reset();
             previousPorts = lanePorts;
             if (cycle) { cyclePosition = screen; cycled = true; }
@@ -54,6 +68,7 @@ namespace TrafficSim.UnityAdapters
                     for (int i = 0; i <= road.Alignment.Segments.Count; i++)
                     {
                         var point = axis.PointAt(i); var tangent = axis.AxisDerivative(i).Normalized;
+                        if(joints.Contains((id,i)))Add(new SnapKey(SnapKind.RoadJoint,id,index:i),point,point,tangent,i);
                         Add(new SnapKey(SnapKind.RoadEnd, id, index: i), point, point, tangent, i);
                         if (!lanePorts || (i != 0 && i != road.Alignment.Segments.Count)) continue;
                         var section=RoadCrossSection.At(road,axis.StationAtParameter(i),axis.Length);

@@ -17,6 +17,18 @@ namespace TrafficSim.Tests
     public sealed class WorldSpaceTests
     {
         [Test]
+        public void OverlappingHandlesPickTheClosestScreenPositionRegardlessOfId()
+        {
+            var picker=new WorldPicker();var frame=new WorldFrame();var far=EntityId.Parse("00000000-0000-0000-0000-000000000001");var near=EntityId.Parse("00000000-0000-0000-0000-000000000002");
+            foreach(bool oblique in new[]{false,true})
+            {
+                picker.Clear();var ray=oblique?new Ray(new Vector3(0,10,-10),new Vector3(0,-1,1)):new Ray(new Vector3(0,10,0),Vector3.down);
+                picker.Register(far,far,null,PickKind.Handle,Bounds3.Around(default,5),_=>new WorldPoint(0,0,-1));
+                picker.Register(near,near,null,PickKind.Handle,Bounds3.Around(default,5),_=>new WorldPoint(0.1,0,0));
+                Assert.That(picker.TryPick(ray,frame,Bounds3.Around(default,200),0,1,false,out var hit),Is.True);Assert.That(hit.TargetId,Is.EqualTo(near));
+            }
+        }
+        [Test]
         public void RoadIndexMovesBoundsAndRemovesDeletedRoadsWithoutStaleCandidates()
         {
             var map = MapJson.Deserialize(File.ReadAllText(Path.Combine(Application.dataPath, "TrafficSim/Tests/Fixtures/map-v1.json")));

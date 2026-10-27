@@ -1,6 +1,6 @@
 # E7.5 — kompaktowe skrzyżowania, wyspy i tory omijające
 
-Stan: zaimplementowany, do odbioru przed commitem. Automatyka E7.4 jest zaakceptowana i zapisana w `1591744`. Ten etap obejmuje również zatwierdzoną zmianę kierunku: skrzyżowanie jest przede wszystkim placem z przekrojami pasów na krawędzi; nie narzuca długich prostych dróg dojazdowych.
+Stan: zaakceptowany, commit `fa689eb`. Automatyka E7.4 jest zaakceptowana i zapisana w `1591744`. Ten etap obejmuje również zatwierdzoną zmianę kierunku: skrzyżowanie jest przede wszystkim placem z przekrojami pasów na krawędzi; nie narzuca długich prostych dróg dojazdowych. Korekty kształtów i stabilizację E7.6 opisano w [JUNCTION_STABILIZATION.md](JUNCTION_STABILIZATION.md).
 
 ## Kompaktowe zaczepy zamiast obowiązkowych dojazdów
 
@@ -12,7 +12,7 @@ Automatyka próbuje odległości od 10 m zamiast zaczynać od 18 m i nie dodaje 
 
 ## Obsługa wysp
 
-1. Zaznacz skrzyżowanie i wybierz kategorię uchwytów **Wyspy**. Wybierz rodzaj, prostokąt lub trójkąt, szerokość i długość, następnie **Dodaj wyspę na środku**. Kontur można później dowolnie zmienić; początkowy prostokąt/trójkąt nie jest trwałym ograniczeniem kształtu.
+1. Zaznacz skrzyżowanie i wybierz kategorię uchwytów **Wyspy**. Wybierz rodzaj i kształt: **prostokąt, trójkąt, koło lub elipsę**. Ustaw szerokość/długość (dla koła średnicę), następnie **Dodaj wyspę na środku**. Kontur można później dowolnie zmienić; początkowy szablon nie jest trwałym ograniczeniem kształtu. Koła/elipsy dodano w korekcie E7.6.
 2. Przeciągnij środkowy uchwyt, aby przenieść całą wyspę, albo narożniki, aby zmienić jej kontur. H i Alt działają tak jak przy innych uchwytach. Pola środka i punktu podają lokalne X/Z względem skrzyżowania. Przy aktywnej siatce 5 m małe korekty wygodniej wykonywać z Alt.
 3. Wybierz punkt konturu w panelu. Możesz zmienić współrzędne, dodać punkt w połowie następnej krawędzi lub usunąć punkt (pozostają co najmniej trzy). Kontur może być wklęsły. Samoprzecięcie, wyjście poza jezdnię lub nakładanie na inną wyspę odrzucają operację.
 4. **Wyniesiona** ma podniesioną powierzchnię i boki. **Przejezdna** ma odmienną nawierzchnię oraz maskę dopuszczonych klas pojazdów (domyślnie uprzywilejowane); jej wysokość można zmienić. **Wyłączona oznakowaniem** pozostaje płaska i ma biały obrys oraz ukośne kreskowanie. To różne rodzaje danych i powierzchni, nie tylko różne kolory.

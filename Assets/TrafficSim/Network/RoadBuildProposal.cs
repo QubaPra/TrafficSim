@@ -26,6 +26,17 @@ namespace TrafficSim.Network
         public bool Valid => Error == null;
         private RoadBuildProposal(MapDocument source, List<(Road, RoadGeometry)> roads, string error, string warning,JunctionEditPlan junctions=null)
         { Source = source; Roads = roads.AsReadOnly(); Error = error; Warning = warning; Junctions=junctions; }
+        public static RoadBuildProposal JunctionEdit(MapDocument source,Func<JunctionEditPlan> edit,CancellationToken cancellation)
+        {
+            try
+            {
+                cancellation.ThrowIfCancellationRequested();var plan=edit();cancellation.ThrowIfCancellationRequested();
+                if(!ReferenceEquals(plan.Source,source))throw new InvalidOperationException("Podgląd dotyczy innej rewizji mapy.");
+                return new RoadBuildProposal(source,new List<(Road,RoadGeometry)>(),null,plan.Summary,plan);
+            }
+            catch(Exception e)when(e is ArgumentException||e is InvalidOperationException)
+            {return new RoadBuildProposal(source,new List<(Road,RoadGeometry)>(),e.Message,null);}
+        }
         public static RoadBuildProposal Evaluate(MapDocument source, Func<CancellationToken, IEnumerable<Road>> create, CancellationToken cancellation, string warning = null,Func<IEnumerable<Road>> fallback=null,bool automaticJunctions=false)
         {
             var results = new List<(Road road, RoadGeometry geometry)>();

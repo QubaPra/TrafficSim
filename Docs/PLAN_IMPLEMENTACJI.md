@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`. E7.5 i kompaktowe wloty zaakceptowane; następny E7.6 z korektami odbioru. Cały E7 pozostaje otwarty.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane. E7 zamknięty po odbiorze; kolejny etap E8.1.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -396,7 +396,10 @@ Kolejne kroki, każdy z odbiorem użytkownika przed commitem:
    - Dodawać edytowalne kontury wysp i otwory w powierzchni jezdni. Rozdzielić wyspę wyniesioną, przejezdną i obszar wyłączony oznakowaniem.
    - Umożliwić pas omijający, wydzielony prawoskręt i rozdzielone wloty; przejazdy oraz obwiednie pojazdów muszą respektować dostępne powierzchnie.
    - Odbiór: wyspa pośrodku węzła i wysepka prowadząca prawoskręt mają faktyczną geometrię i wpływ na dozwolone tory, można je zapisać, skompilować i cofnąć. Detale przejść i sterowania pozostają w E10.
-5. **E7.6 — szablony, regeneracja i stabilizacja wspólnego edytora.**
+5. **E7.6 — szablony, regeneracja i stabilizacja wspólnego edytora (zaakceptowany).**
+   - Stan: inicjalizacje T/X/wjazdu lokalnego na jednym modelu, koła i elipsy obok trójkątów/prostokątów wysp, osobny snap styku krzywych i lokalne złączenie zgodnego łańcucha na potrzeby cięcia. Złożony remapping zachowuje reguły, odniesienia i odległe końce. Uchwytami steruje istniejący worker ostatniego żądania, z oczekiwaniem na wynik po puszczeniu i anulowaniem. Picking nakładających się punktów wybiera najbliższy kursorowi. [Opis, obsługa i granice](JUNCTION_STABILIZATION.md).
+   - Przegląd architektury obejmuje nieregularne pięć wlotów i syntetyczny fixture georeferencyjny EPSG:2180. Nie dodano importera ani osobnego modelu X. Zapis v8 i kompilator v5 pozostają bez zmian. Pełne zamknięcie E7 nastąpi po odbiorze użytkownika; dalsze ronda należą do E8.
+   - Weryfikacja: 250 zaliczonych testów, kontrola myszy w Play Mode (szablon X, koło/elipsa/trójkąt, ostatnia pozycja po puszczeniu, anulowanie, styk dwóch krzywych, undo/redo i zapis). Aktualna kompilacja/konsola bez błędów i ostrzeżeń. Bez buildu Windows i bez commita przed odbiorem E7.6.
    - Uzupełnić szybkie szablony T, X i typowych wjazdów jako ustawienia początkowe, zawsze odblokowane do dalszej edycji na wspólnym modelu.
    - Domknąć regenerację z podłączonymi drogami, zachowanie ręcznych krzywych i blokad przejazdów, czytelną diagnostykę, deterministyczny zapis oraz wydajność lokalnego podglądu.
    - Odbiór: testy referencyjne obejmują kąty, różne liczby i szerokości pasów, zmianę liczby wlotów, zapis/migrację, wysokości, brak miejsca i ręczne nadpisania. Cały E7 zamknąć dopiero po tych sprawdzeniach.

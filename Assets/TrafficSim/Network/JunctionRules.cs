@@ -41,7 +41,7 @@ namespace TrafficSim.Network
         {
             foreach(var road in updates)
                 if(map.Entities.TryGetValue(road.Id,out var old)&&!ReferenceEquals(old,road)&&Owner(map,road.Id)!=null)
-                    throw new ArgumentException("Wlot należy do T. Edytuj parametry skrzyżowania; rozbudowę drogi rozpocznij od jego zewnętrznego zaczepu lub C.");
+                    throw new ArgumentException("Wlot należy do skrzyżowania. Edytuj parametry skrzyżowania; rozbudowę drogi rozpocznij od jego zewnętrznego zaczepu lub C.");
         }
         private static Bounds3 Bounds(Junction junction,bool approaches)
         {double size=junction.Settings.Approaches.Max(a=>a.Distance+Math.Abs(a.OffsetX)+Math.Abs(a.OffsetZ)+(approaches?a.Length:0))+junction.Settings.HalfWidth;var c=junction.Centre;return new Bounds3(new WorldPoint(c.X-size,c.Y-0.2,c.Z-size),new WorldPoint(c.X+size,c.Y+0.2,c.Z+size));}
@@ -50,7 +50,7 @@ namespace TrafficSim.Network
             if(previous!=null)
             {
                 if(!preserveAttachments&&(map.Entities.Values.OfType<LaneConnection>().Any(c=>previous.Arms.Contains(c.From.RoadId)||previous.Arms.Contains(c.To.RoadId))||map.Entities.Values.OfType<SpeedLimit>().Any(r=>previous.Arms.Contains(r.RoadId))))
-                    throw new ArgumentException("T ma podłączone drogi lub reguły. W tym kroku parametry geometrii można zmieniać przed ich podłączeniem.");
+                    throw new ArgumentException("Węzeł ma podłączone drogi lub reguły. Użyj edycji wlotów, która przebudowuje zależne połączenia w jednej transakcji.");
                 if(preserveAttachments)
                 {
                     var changed=roads.ToDictionary(r=>r.Id);
@@ -92,7 +92,7 @@ namespace TrafficSim.Network
                 var patch=JunctionGeometry.Build(junction,all);var surfaces=new List<(WorldPoint[] points,IReadOnlyList<int> triangles)>{(patch.Vertices.ToArray(),patch.Triangles)};
                 foreach(var arm in junction.Arms){var g=RoadGeometry.Build(all[arm]);surfaces.Add((g.Vertices.Select(v=>v.Position).ToArray(),g.SurfaceTriangles));}
                 foreach(var item in changed.Where(r=>!junction.Arms.Contains(r.road.Id)&&r.geometry.Bounds.Intersects(Bounds(junction,true))))
-                {var g=item.geometry;var points=g.Vertices.Select(v=>v.Position).ToArray();if(surfaces.Any(s=>JunctionGeometry.Overlap(points,g.SurfaceTriangles,s.points,s.triangles)))throw new ArgumentException("Droga przecina gotowe T. Użyj wolnego zewnętrznego zaczepu.");}
+                {var g=item.geometry;var points=g.Vertices.Select(v=>v.Position).ToArray();if(surfaces.Any(s=>JunctionGeometry.Overlap(points,g.SurfaceTriangles,s.points,s.triangles)))throw new ArgumentException("Droga przecina istniejący węzeł. Zakończ budowaną drogę wewnątrz placu lub użyj wolnego zewnętrznego zaczepu.");}
             }
         }
     }

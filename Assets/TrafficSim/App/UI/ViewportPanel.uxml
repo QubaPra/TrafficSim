@@ -8,7 +8,7 @@
                 <ui:Button name="selectTool" text="Wybierz" tooltip="Shift+klik lub Shift+obrys dodaje drogi do zaznaczenia. Przeciągnięcie kotwicy z Shift przesuwa wspólne połączenie. I wstawia węzeł osi, Delete usuwa zaznaczenie." focusable="false" />
                 <ui:Button name="straightTool" text="Prosta" tooltip="B · Początek i koniec prostej. Ponowne B wraca do wyboru." focusable="false" />
                 <ui:Button name="curveTool" text="Krzywa" tooltip="N · Klikaj kolejne punkty splajnu. Kliknięcie istniejącego punktu lub drogi kończy ciąg. Ponowne N albo Esc wraca do wyboru." focusable="false" />
-                <ui:Button name="junctionTool" text="T" tooltip="Wstaw parametryczne skrzyżowanie T w wolnym miejscu." focusable="false" />
+                <ui:Button name="junctionTool" text="Węzeł" tooltip="Wstaw edytowalny węzeł: szablon T, X lub wjazdu lokalnego." focusable="false" />
             </ui:VisualElement>
             <ui:Button name="continueTool" text="Kontynuuj zaznaczoną drogę" tooltip="C · Zaznacz drogę blisko jej końca. Nowy ciąg zacznie się dokładnie na tym końcu, z jego kierunkiem i wysokością." focusable="false" />
             <ui:Label name="previewBadge" text="Gotowy" class="preview-badge" />

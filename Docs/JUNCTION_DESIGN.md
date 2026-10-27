@@ -2,7 +2,7 @@
 
 Decyzja użytkownika z 2026-10-27: plan ma wspierać możliwie szeroki zakres rzeczywistych układów, w szczególności polskich skrzyżowań. Wybrano **automatyczne propozycje z pełną ręczną korektą**, oparte na jednym modelu wlotów, powierzchni i przejazdów. Gotowe T, X i ronda będą szablonami startowymi tego modelu.
 
-Decyzję i prototyp zapisano w `4f406506`. E7.2 jest zaakceptowany i zapisany w `1976b28b`: [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md). E7.3 jest zaakceptowany i zapisany w `d646e3e`: [JUNCTION_EDITING.md](JUNCTION_EDITING.md). E7.4 jest zaakceptowany i zapisany w `1591744`: [AUTOMATIC_JUNCTIONS.md](AUTOMATIC_JUNCTIONS.md). E7.5 i zatwierdzona korekta kompaktowych zaczepów są zaimplementowane, do odbioru: [JUNCTION_ISLANDS.md](JUNCTION_ISLANDS.md). Następny krok to stabilizacja E7.6. Dalsze punkty tej decyzji nie oznaczają ukończenia całego E7.
+Decyzję i prototyp zapisano w `4f406506`. E7.2 jest zaakceptowany i zapisany w `1976b28b`: [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md). E7.3 jest zaakceptowany i zapisany w `d646e3e`: [JUNCTION_EDITING.md](JUNCTION_EDITING.md). E7.4 jest zaakceptowany i zapisany w `1591744`: [AUTOMATIC_JUNCTIONS.md](AUTOMATIC_JUNCTIONS.md). E7.5 i kompaktowe zaczepy są zaakceptowane i zapisane w `fa689eb`: [JUNCTION_ISLANDS.md](JUNCTION_ISLANDS.md). E7.6 jest zaimplementowany i czeka na odbiór: [JUNCTION_STABILIZATION.md](JUNCTION_STABILIZATION.md). Następny krok po akceptacji to E8. Dalsze punkty tej decyzji nie oznaczają ukończenia całego E7.
 
 ## Stan zastany i zachowanie wykonanej pracy
 
@@ -60,8 +60,8 @@ Obecny snapshot i graf nadal są podstawą przyszłego backendu. Gabaryty pojazd
 - **E7.2 — zaakceptowany, commit `1976b28b`:** uogólnienie modelu wlotów, regiony powierzchni, ciągłość poboczy, backend geometrii z otworami i migracja v5.
 - **E7.3 — zaakceptowany:** ręczna edycja ukośnych i nieregularnych węzłów, pięciu i większej liczby dróg, małych wjazdów oraz podłączonych wlotów. Kategorie uchwytów, autorskie pary pasów i krzywe, lokalna transakcja podłączonych dróg, format v7.
 - **E7.4 — zaakceptowany:** automatyczne propozycje T/X i ukośnych przecięć podczas budowania; podział/przycięcie/remapping używają tych samych usług. Możliwe jest dołączenie końca nowej drogi do powierzchni istniejącego węzła. Ograniczenia przekrojów, wysokości i reguł w wycinanym środku opisano w instrukcji etapu.
-- **E7.5 — wykonany, do odbioru:** wyspy, kanalizacja ruchu, powierzchnie wyłączone i wydzielone tory. Nowe węzły mają przekroje zaczepów przy krawędzi placu zamiast długich prostych dojazdów. Wyspy respektują referencyjną obwiednię samochodu, a przejezdne regiony ograniczają klasy pojazdów w grafie; trudniejsze gabaryty pozostają do rozszerzenia przed symulacją.
-- **E7.6:** szablony na wspólnym modelu, stabilizacja regeneracji i diagnostyki, referencyjne testy całego E7.
+- **E7.5 — zaakceptowany, commit `fa689eb`:** wyspy, kanalizacja ruchu, powierzchnie wyłączone i wydzielone tory. Nowe węzły mają przekroje zaczepów przy krawędzi placu zamiast długich prostych dojazdów. Wyspy respektują referencyjną obwiednię samochodu, a przejezdne regiony ograniczają klasy pojazdów w grafie; trudniejsze gabaryty pozostają do rozszerzenia przed symulacją.
+- **E7.6 — wykonany, do odbioru:** szablony na wspólnym modelu, styki krzywych, okrągłe/eliptyczne wyspy, podgląd uchwytów w tle, stabilizacja regeneracji i diagnostyki, referencyjne testy całego E7. [Obsługa i ograniczenia](JUNCTION_STABILIZATION.md).
 - **E8:** ronda z tego samego modelu powierzchni i pasów, najpierw jedno-, następnie wielopasowe i nieregularne.
 
 Dokładne kryteria odbioru są w [PLAN_IMPLEMENTACJI.md](PLAN_IMPLEMENTACJI.md). Każdy krok podlega przeglądowi użytkownika; szablon czterowlotowy nie jest już następną samodzielną implementacją przed uogólnieniem fundamentu.

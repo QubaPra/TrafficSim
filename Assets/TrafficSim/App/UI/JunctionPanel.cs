@@ -41,7 +41,12 @@ namespace TrafficSim.App
         }
         private void Rebuild()
         {
-            root.Clear();root.Add(new Label(selected==null?"Szablon T · niezależne wloty":$"Skrzyżowanie · wloty {selected.Arms.Count} · przejazdy {selected.Movements.Count(m=>m.Enabled)}/{selected.Movements.Count}"){tooltip="Uchwyty edytują wybraną kategorię. H: siatka, Alt: swobodnie. Połączone drogi i reguły są przebudowywane atomowo; sprzeczne ograniczenia odrzucają zmianę."});
+            root.Clear();root.Add(new Label(selected==null?"Nowy węzeł · niezależne wloty":$"Skrzyżowanie · wloty {selected.Arms.Count} · przejazdy {selected.Movements.Count(m=>m.Enabled)}/{selected.Movements.Count}"){tooltip="Uchwyty edytują wybraną kategorię. H: siatka, Alt: swobodnie. Połączone drogi i reguły są przebudowywane atomowo; sprzeczne ograniczenia odrzucają zmianę."});
+            if(selected==null)
+            {
+                var preset=new DropdownField("Szablon",JunctionTemplates.Names.ToList(),tool.JunctionTemplateIndex){name="junctionTemplate",tooltip="Ustawienia początkowe nowego węzła. Wszystkie wloty można później niezależnie zmieniać."};preset.AddToClassList("number");root.Add(preset);
+                preset.RegisterValueChangedCallback(_=>{tool.SetJunctionTemplate(preset.index);displayed=null;Refresh();});
+            }
             void Apply(JunctionSettings settings)
             {
                 try{tool.SetJunctionSettings(settings);}catch(ArgumentException e){tool.ReportStatus(e.Message);}
@@ -93,16 +98,15 @@ namespace TrafficSim.App
             {
                 var names=new System.Collections.Generic.List<string>{"Wyniesiona","Przejezdna","Oznakowana"};
                 var kind=new DropdownField("Nowa wyspa",names,0){name="newIslandKind"};kind.AddToClassList("number");root.Add(kind);
-                var shape=new DropdownField("Kontur",new System.Collections.Generic.List<string>{"Prostokąt","Trójkąt"},0){name="newIslandShape"};shape.AddToClassList("number");root.Add(shape);
+                var shape=new DropdownField("Kontur",new System.Collections.Generic.List<string>{"Prostokąt","Trójkąt","Koło","Elipsa"},0){name="newIslandShape"};shape.AddToClassList("number");root.Add(shape);
                 var width=new DoubleField("Szerokość [m]"){name="newIslandWidth",value=3,isDelayed=true};width.AddToClassList("number");root.Add(width);
                 var length=new DoubleField("Długość [m]"){name="newIslandLength",value=5,isDelayed=true};length.AddToClassList("number");root.Add(length);
+                shape.RegisterValueChangedCallback(_=>{width.label=shape.index==2?"Średnica [m]":"Szerokość [m]";length.SetEnabled(shape.index!=2);});
                 root.Add(new Button(()=>
                 {
                     try
                     {
-                        double x=Measurements.Positive(width.value,"width")/2,z=Measurements.Positive(length.value,"length")/2;
-                        var points=shape.index==0?new[]{new Point2d(-x,-z),new Point2d(x,-z),new Point2d(x,z),new Point2d(-x,z)}:new[]{new Point2d(-x,-z),new Point2d(x,-z),new Point2d(0,z)};
-                        var island=new JunctionIsland(EntityId.New(),(JunctionIslandKind)kind.index,points,kind.index==1?0.04:0.15);
+                        var island=JunctionIsland.Create((JunctionIslandKind)kind.index,(JunctionIslandShape)shape.index,width.value,length.value);
                         if(tool.SetJunctionIsland(island)){islandId=island.Id;islandVertex=0;}displayed=null;Refresh();
                     }catch(ArgumentException e){tool.ReportStatus(e.Message);}
                 }){name="addJunctionIsland",text="Dodaj wyspę na środku",focusable=false,tooltip="Przenieś wyspę środkowym uchwytem, a jej narożniki osobnymi punktami. Tory przecinające obwiednią wyspę zostaną wyłączone; popraw je w kategorii Tor przejazdu i włącz ręcznie."});

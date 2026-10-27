@@ -7,6 +7,7 @@ using TrafficSim.Geometry;
 namespace TrafficSim.Network
 {
     public enum JunctionIslandKind { Raised, Traversable, Painted }
+    public enum JunctionIslandShape { Rectangle, Triangle, Circle, Ellipse }
     /// <summary>Authored contour in the junction's unrotated local X/Z frame, independent of rendering.</summary>
     public sealed class JunctionIsland
     {
@@ -15,6 +16,19 @@ namespace TrafficSim.Network
         public IReadOnlyList<Point2d> Contour { get; }
         public double Height { get; }
         public VehicleAccess Access { get; }
+        public static JunctionIsland Create(JunctionIslandKind kind,JunctionIslandShape shape,double width=3,double length=5)
+        {
+            if(!Enum.IsDefined(typeof(JunctionIslandShape),shape))throw new ArgumentException("Nieznany kształt wyspy.");
+            double x=Measurements.Positive(width,"width")/2,z=shape==JunctionIslandShape.Circle?x:Measurements.Positive(length,"length")/2;Point2d[] contour;
+            if(shape==JunctionIslandShape.Rectangle)contour=new[]{new Point2d(-x,-z),new Point2d(x,-z),new Point2d(x,z),new Point2d(-x,z)};
+            else if(shape==JunctionIslandShape.Triangle)contour=new[]{new Point2d(-x,-z),new Point2d(x,-z),new Point2d(0,z)};
+            else
+            {
+                int count=Math.Min(128,Math.Max(24,(int)Math.Ceiling(Math.PI/Math.Acos(1-Math.Min(0.02,Math.Max(x,z)*0.1)/Math.Max(x,z)))));count=(count+3)/4*4;
+                contour=Enumerable.Range(0,count).Select(i=>new Point2d(x*Math.Cos(2*Math.PI*i/count),z*Math.Sin(2*Math.PI*i/count))).ToArray();
+            }
+            return new JunctionIsland(EntityId.New(),kind,contour,kind==JunctionIslandKind.Traversable?0.04:0.15);
+        }
         public JunctionIsland(EntityId id,JunctionIslandKind kind,IEnumerable<Point2d> contour,double height=0.15,VehicleAccess access=VehicleAccess.Emergency)
         {
             if(id.IsEmpty||!Enum.IsDefined(typeof(JunctionIslandKind),kind))throw new ArgumentException("Niepoprawna wyspa.");

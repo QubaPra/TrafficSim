@@ -6,7 +6,7 @@ using TrafficSim.Geometry;
 
 namespace TrafficSim.Network
 {
-    public enum SnapKind { LanePort, RoadEnd, Axis, StrokePoint, Grid }
+    public enum SnapKind { LanePort, RoadEnd, Axis, StrokePoint, Grid, RoadJoint }
     public readonly struct SnapKey : IEquatable<SnapKey>
     {
         public readonly SnapKind Kind;
@@ -24,7 +24,7 @@ namespace TrafficSim.Network
         public readonly WorldPoint Point, AxisPoint;
         public readonly Vector3d Tangent;
         public readonly double Parameter, PixelDistance;
-        public int Priority => Key.Kind == SnapKind.LanePort ? 0 : Key.Kind == SnapKind.RoadEnd || Key.Kind == SnapKind.StrokePoint ? 1 : Key.Kind == SnapKind.Axis ? 2 : 3;
+        public int Priority => Key.Kind==SnapKind.RoadJoint?-1:Key.Kind == SnapKind.LanePort ? 0 : Key.Kind == SnapKind.RoadEnd || Key.Kind == SnapKind.StrokePoint ? 1 : Key.Kind == SnapKind.Axis ? 2 : 3;
         public bool IsRoad => !Key.Road.IsEmpty;
         public PlacementSnap(SnapKey key, WorldPoint point, WorldPoint axisPoint, Vector3d tangent, double parameter, double pixelDistance)
         { Key = key; Point = point; AxisPoint = axisPoint; Tangent = tangent; Parameter = parameter; PixelDistance = pixelDistance; }

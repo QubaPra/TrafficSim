@@ -261,6 +261,11 @@ namespace TrafficSim.Rendering
             var changed=plan.Upserts.OfType<Junction>().ToDictionary(j=>j.Id);var junctions=plan.Source.Entities.Values.OfType<Junction>().Where(j=>!changed.ContainsKey(j.Id)).Concat(changed.Values);
             portOverlay.Set(new RoadPorts(all.Values,junctions:junctions));
         }
+        public void MarkPreviewPending()
+        {
+            var color=new Color(1,0.65f,0.12f);foreach(var preview in previews)preview.PreviewTint(color);
+            foreach(var view in junctionEditPreviews)view.Tint(color,true);junctionPreview?.Tint(color,true);
+        }
         public void ShowInvalid(IEnumerable<WorldPoint> points)
             => ShowGuide(points, new Color(1, 0.2f, 0.15f));
         public void ShowPending(IEnumerable<WorldPoint> points)

@@ -31,7 +31,7 @@ namespace TrafficSim.Network
             public RoadTopologyEditing.Slice Slice;
             public double From,To;
         }
-        public static JunctionEditPlan Propose(MapDocument source,IReadOnlyList<Road> changed,CancellationToken cancellation=default)
+        public static JunctionEditPlan Propose(MapDocument source,IReadOnlyList<Road> changed,CancellationToken cancellation=default,bool normalizeSeams=true)
         {
             var roads=source.Entities.Values.OfType<Road>().ToDictionary(r=>r.Id);foreach(var road in changed)roads[road.Id]=road;
             var axes=new Dictionary<EntityId,AlignmentTable>();AlignmentTable Axis(EntityId id)
@@ -92,12 +92,68 @@ namespace TrafficSim.Network
             crossings.RemoveAll(c=>c.Existing==null&&c.Stations.Sum(s=>(s.Value>0.01?1:0)+(s.Value<Axis(s.Key).Length-0.01?1:0))<3);
             if(crossings.Count==0)return null;
             crossings=crossings.OrderBy(c=>c.Point.X).ThenBy(c=>c.Point.Z).ToList();
+            if(normalizeSeams)
+            {
+                var normalized=NormalizeSeams(source,working,changed,crossings,cancellation);if(normalized!=null)return normalized;
+            }
             ArgumentException failure=null;
             foreach(double radius in new[]{10.0,12,14,18,24,32,44,60,80,100})
             {
                 cancellation.ThrowIfCancellationRequested();try{return Build(source,roads,Axis,crossings,radius,cancellation);}catch(ArgumentException e){failure=e;}
             }
             throw new ArgumentException("Nie można utworzyć całego układu skrzyżowań. "+failure.Message,failure);
+        }
+        // A stroke is stored as several roads. A harmless C1 seam must not act as
+        // a hard boundary for junction clipping, nor leave a tiny orphan segment.
+        private static JunctionEditPlan NormalizeSeams(MapDocument source,MapDocument working,IReadOnlyList<Road> changed,List<Crossing> crossings,CancellationToken cancellation)
+        {
+            var current=working;var involved=crossings.Where(c=>c.Existing==null).SelectMany(c=>c.Stations.Keys).ToHashSet();var changedIds=changed.Select(r=>r.Id).ToHashSet();
+            var mappings=new List<RoadStationRemap>();bool joined=false;
+            for(int iteration=0;iteration<64;iteration++)
+            {
+                cancellation.ThrowIfCancellationRequested();RoadTopologyChange merge=null;EntityId first=default,second=default;
+                var owned=current.Entities.Values.OfType<Junction>().SelectMany(j=>j.Arms).ToHashSet();var tried=new HashSet<(EntityId,EntityId)>();
+                foreach(var link in current.Entities.Values.OfType<LaneConnection>().OrderBy(c=>c.Id))
+                {
+                    var a=link.From.RoadId;var b=link.To.RoadId;if(a==b||owned.Contains(a)||owned.Contains(b)||!involved.Contains(a)&&!involved.Contains(b))continue;
+                    var key=a.CompareTo(b)<0?(a,b):(b,a);if(!tried.Add(key))continue;var road=(Road)current.Entities[a];var frame=new RoadEndpointEditing.EndFrame(road,link.From.End);
+                    if(!crossings.Any(c=>c.Existing==null&&Vector3d.Between(c.Point,frame.Point).Length<18))continue;
+                    try{merge=RoadTopologyEditing.Merge(current,key.Item1,key.Item2);first=key.Item1;second=key.Item2;break;}catch(ArgumentException){/* Preserve branches and incompatible cross-sections. */}
+                }
+                if(merge==null)break;
+                foreach(var id in new[]{first,second})if(!mappings.Any(m=>m.TargetRoad==id))
+                {
+                    var road=(Road)current.Entities[id];double length=AlignmentTable.Build(road.Alignment,road.Elevation).Length;
+                    mappings.Add(new RoadStationRemap(id,id,0,length,road.Lanes.ToDictionary(l=>l.Id,l=>l.Id),s=>s));
+                }
+                mappings=mappings.Select(m=>
+                {
+                    var n=merge.Remapping.FirstOrDefault(r=>r.SourceRoad==m.TargetRoad);if(n==null)return m;
+                    return new RoadStationRemap(m.SourceRoad,n.TargetRoad,m.From,m.To,m.Lanes.ToDictionary(p=>p.Key,p=>n.Lanes[p.Value]),s=>n.MapStation(m.MapStation(s)));
+                }).ToList();
+                current=merge.Apply(current,current.Revision);involved.Remove(first);involved.Remove(second);var idAfter=merge.Upserts.OfType<Road>().Single().Id;involved.Add(idAfter);
+                changedIds.Remove(first);changedIds.Remove(second);changedIds.Add(idAfter);joined=true;
+            }
+            if(!joined)return null;
+            var plan=Propose(current,changedIds.Where(current.Entities.ContainsKey).Select(id=>(Road)current.Entities[id]).ToArray(),cancellation,false);
+            if(plan==null)throw new ArgumentException("Nie udało się zastąpić styku kompletnym skrzyżowaniem. Mapa pozostaje bez zmian.");
+            var final=plan.Apply(current,current.Revision);var remaps=new List<RoadStationRemap>(plan.Remapping.Where(m=>!mappings.Any(n=>n.TargetRoad==m.SourceRoad)));
+            foreach(var mapping in mappings)
+            {
+                var parts=plan.Remapping.Where(m=>m.SourceRoad==mapping.TargetRoad).ToArray();if(parts.Length==0){remaps.Add(mapping);continue;}
+                double begin=mapping.MapStation(mapping.From),end=mapping.MapStation(mapping.To);
+                foreach(var part in parts)
+                {
+                    double lo=Math.Max(Math.Min(begin,end),part.From),hi=Math.Min(Math.Max(begin,end),part.To);if(hi-lo<1e-7)continue;
+                    double Inverse(double target)
+                    {
+                        double a=mapping.From,b=mapping.To;for(int i=0;i<56;i++){double mid=(a+b)/2;if((mapping.MapStation(mid)<target)==(end>begin))a=mid;else b=mid;}return (a+b)/2;
+                    }
+                    double x=Inverse(lo),y=Inverse(hi);
+                    remaps.Add(new RoadStationRemap(mapping.SourceRoad,part.TargetRoad,Math.Min(x,y),Math.Max(x,y),mapping.Lanes.ToDictionary(p=>p.Key,p=>part.Lanes[p.Value]),s=>part.MapStation(mapping.MapStation(s))));
+                }
+            }
+            return new JunctionEditPlan(source,plan.Junction,final.Entities.Values.Where(e=>!source.Entities.TryGetValue(e.Id,out var old)||!ReferenceEquals(e,old)),source.Entities.Keys.Where(id=>!final.Entities.ContainsKey(id)),plan.Summary+" Usunięto techniczne styki krzywej w obszarze cięcia.",plan.Geometries.ToDictionary(p=>p.Key,p=>p.Value),remaps);
         }
         private static bool Hit(WorldPoint a,WorldPoint b,WorldPoint c,WorldPoint d,out double t,out double u)
         {

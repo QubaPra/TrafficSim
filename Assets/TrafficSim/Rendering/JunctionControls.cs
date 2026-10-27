@@ -27,6 +27,7 @@ namespace TrafficSim.Rendering
         public EntityId Lane { get; }
         public EntityId Island { get; }
         internal GameObject View;
+        internal float RegisteredRadius=-1;
         public JunctionEditHandle(EntityId owner,JunctionHandleKind kind,WorldPoint point,int approach=0,EntityId from=default,EntityId to=default,EntityId movement=default,int segment=0,ControlKind control=ControlKind.Control1,EntityId lane=default,EntityId island=default)
         {Owner=owner;Kind=kind;Point=point;Approach=approach;FromArm=from;ToArm=to;Movement=movement;Segment=segment;Control=control;Lane=lane;Island=island;}
     }
@@ -77,6 +78,7 @@ namespace TrafficSim.Rendering
             {
                 if(!h.View)continue;h.View.SetActive(visible||linking&&(h.Kind==JunctionHandleKind.LaneEntry||h.Kind==JunctionHandleKind.LaneExit));var point=new WorldPoint(h.Point.X,h.Point.Y+0.25,h.Point.Z);
                 h.View.transform.SetPositionAndRotation(frame.ToLocal(point),camera.transform.rotation);h.View.transform.localScale=Vector3.one*radius;
+                if(Math.Abs(h.RegisteredRadius-radius)<1e-6)continue;h.RegisteredRadius=radius;
                 picker.Register(h.Id,h.Owner,null,PickKind.Handle,Bounds3.Around(point,radius),ray=>
                 {
                     if(!h.View||!h.View.activeInHierarchy)return null;var plane=new Plane(camera.transform.forward,frame.ToLocal(point));
