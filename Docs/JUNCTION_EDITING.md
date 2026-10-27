@@ -1,6 +1,6 @@
 # E7.3 — ręczna edycja skrzyżowań i podłączonych dróg
 
-Stan: zaakceptowany po poprawkach wydajności i dodawania wlotów. E7.2 zapisano w `1976b28b`. Cały E7 pozostaje otwarty; następny krok po akceptacji to E7.4 — automatyka przecięć i odgałęzień na istniejącej sieci. Fundament powierzchni opisano w [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md), a docelowe podejście w [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md).
+Stan: zaakceptowany po poprawkach wydajności i dodawania wlotów, commit `d646e3e`. E7.2 zapisano w `1976b28b`. Cały E7 pozostaje otwarty; automatyka E7.4 została opisana w [AUTOMATIC_JUNCTIONS.md](AUTOMATIC_JUNCTIONS.md). Fundament powierzchni opisano w [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md), a docelowe podejście w [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md).
 
 ## Obsługa i odbiór ręczny
 

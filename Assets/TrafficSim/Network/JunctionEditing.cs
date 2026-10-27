@@ -13,9 +13,10 @@ namespace TrafficSim.Network
         public IReadOnlyList<MapEntity> Upserts { get; }
         public IReadOnlyList<EntityId> Deletes { get; }
         public IReadOnlyDictionary<EntityId,JunctionGeometry> Geometries { get; }
+        public IReadOnlyList<RoadStationRemap> Remapping { get; }
         public string Summary { get; }
-        internal JunctionEditPlan(MapDocument source,Junction junction,IEnumerable<MapEntity> upserts,IEnumerable<EntityId> deletes,string summary,Dictionary<EntityId,JunctionGeometry> geometries)
-        {Source=source;Junction=junction;Upserts=Array.AsReadOnly(upserts.OrderBy(e=>e.Id).ToArray());Deletes=Array.AsReadOnly(deletes.OrderBy(id=>id).ToArray());Summary=summary;Geometries=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,JunctionGeometry>(geometries);}
+        internal JunctionEditPlan(MapDocument source,Junction junction,IEnumerable<MapEntity> upserts,IEnumerable<EntityId> deletes,string summary,Dictionary<EntityId,JunctionGeometry> geometries,IEnumerable<RoadStationRemap> remapping=null)
+        {Source=source;Junction=junction;Upserts=Array.AsReadOnly(upserts.OrderBy(e=>e.Id).ToArray());Deletes=Array.AsReadOnly(deletes.OrderBy(id=>id).ToArray());Summary=summary;Geometries=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,JunctionGeometry>(geometries);Remapping=Array.AsReadOnly((remapping??Array.Empty<RoadStationRemap>()).ToArray());}
         public MapDocument Apply(MapDocument source,long revision)
         {if(!ReferenceEquals(source,Source))throw new InvalidOperationException("Mapa zmieniła się. Ponów edycję węzła.");var ids=Upserts.Select(e=>e.Id).ToHashSet();return source.WithEntities(source.Entities.Values.Where(e=>!Deletes.Contains(e.Id)&&!ids.Contains(e.Id)).Concat(Upserts),revision);}
     }

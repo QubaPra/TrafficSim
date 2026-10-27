@@ -366,7 +366,7 @@ namespace TrafficSim.App
                     var segment=AlignmentSegment.Bezier(start,((first?.Tangent??Vector3d.Between(start,finish).Normalized)*(Vector3d.Between(start,finish).HorizontalLength/3)).AddTo(start),
                         ((end?.Tangent??Vector3d.Between(start,finish).Normalized)*(-Vector3d.Between(start,finish).HorizontalLength/3)).AddTo(finish),finish);
                     return new[]{profile.Apply(RoadAuthoring.Segment(id,"Podgląd drogi",segment,lanes,a.Y,point.Y))};
-                });
+                },automaticJunctions:true);
         }
         private BuildAttachment? CopyTangent(BuildAttachment? value) => !value.HasValue ? null :
             new BuildAttachment(value.Value.Point, value.Value.RoadId, value.Value.Parameter, Placement.TangentSnapping ? value.Value.Tangent : null, value.Value.LaneId, value.Value.AnchorPoint);
@@ -539,11 +539,11 @@ namespace TrafficSim.App
                 else {var error=PreviewDiagnostic;Cancel();Status="Anulowano niedozwolone dopasowanie. "+error;}
             }
         }
-        private void RequestPreview(Func<CancellationToken, IEnumerable<Road>> create, WorldPoint[] fallback, string warning = null,Func<IEnumerable<Road>> fallbackRoads=null)
+        private void RequestPreview(Func<CancellationToken, IEnumerable<Road>> create, WorldPoint[] fallback, string warning = null,Func<IEnumerable<Road>> fallbackRoads=null,bool automaticJunctions=false)
         {
             candidates.Clear(); previewGeometry.Clear(); guide = fallback; shownGeneration = -1;
             var doc = baseDocument;
-            validator.Request(doc, ct => RoadBuildProposal.Evaluate(doc, create, ct, warning,fallbackRoads), Time.unscaledTimeAsDouble, CanValidateImmediately(fallback));
+            validator.Request(doc, ct => RoadBuildProposal.Evaluate(doc, create, ct, warning,fallbackRoads,automaticJunctions), Time.unscaledTimeAsDouble, !automaticJunctions&&CanValidateImmediately(fallback));
             if(validator.State==RoadPreviewState.Pending&&fallbackRoads!=null)
             {
                 try{rendering.ShowPreviews(fallbackRoads().Select(r=>(r,RoadGeometry.Build(r,new GeometryToleranceProfile(0.3,10,2048),validateGeometry:false))),new Color(1,0.65f,0.12f));}
@@ -599,7 +599,7 @@ namespace TrafficSim.App
                 else if (validator.State == RoadPreviewState.Valid)
                 {
                     foreach (var item in validator.Result.Roads) { candidates.Add(item.road.Id, item.road); previewGeometry.Add(item); }
-                    rendering.ShowPreviews(previewGeometry); PreviewDiagnostic = validator.Result.Warning ?? "Geometria poprawna.";
+                    if(validator.Result.Junctions!=null)rendering.ShowJunctionEditPreview(validator.Result.Junctions);else rendering.ShowPreviews(previewGeometry); PreviewDiagnostic = validator.Result.Warning ?? "Geometria poprawna.";
                     Status = dragHandle != null ? "Puść LPM, aby zatwierdzić przesunięcie; Esc anuluje." :
                         $"Długość {previewGeometry.Sum(r => r.geometry.Axis.Length):0.0} m · LPM: dodaj{(pendingBuildAttachment.HasValue ? " i zakończ" : "")}.";
                 }
@@ -645,6 +645,8 @@ namespace TrafficSim.App
         {
             try
             {
+                if(validator.Result?.Junctions!=null)
+                {var plan=validator.Result.Junctions;PublishJunctionEdit(plan,"Utwórz automatyczne skrzyżowania i podziel drogi");SetMode(RoadToolMode.Select);Status=plan.Summary;return;}
                 Publish(Mode == RoadToolMode.Curve ? "Dodaj punkt krzywej" : "Dodaj drogę");
                 var last = candidates[nextRoadId]; var geometry = previewGeometry.First(p => p.road.Id == nextRoadId).geometry;
                 viewport.SelectRoad(last.Id, geometry.Axis.PointAt(0.5));

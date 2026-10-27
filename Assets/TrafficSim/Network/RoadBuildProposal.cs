@@ -22,10 +22,11 @@ namespace TrafficSim.Network
         public IReadOnlyList<(Road road, RoadGeometry geometry)> Roads { get; }
         public string Error { get; }
         public string Warning { get; }
+        public JunctionEditPlan Junctions { get; }
         public bool Valid => Error == null;
-        private RoadBuildProposal(MapDocument source, List<(Road, RoadGeometry)> roads, string error, string warning)
-        { Source = source; Roads = roads.AsReadOnly(); Error = error; Warning = warning; }
-        public static RoadBuildProposal Evaluate(MapDocument source, Func<CancellationToken, IEnumerable<Road>> create, CancellationToken cancellation, string warning = null,Func<IEnumerable<Road>> fallback=null)
+        private RoadBuildProposal(MapDocument source, List<(Road, RoadGeometry)> roads, string error, string warning,JunctionEditPlan junctions=null)
+        { Source = source; Roads = roads.AsReadOnly(); Error = error; Warning = warning; Junctions=junctions; }
+        public static RoadBuildProposal Evaluate(MapDocument source, Func<CancellationToken, IEnumerable<Road>> create, CancellationToken cancellation, string warning = null,Func<IEnumerable<Road>> fallback=null,bool automaticJunctions=false)
         {
             var results = new List<(Road road, RoadGeometry geometry)>();
             Road[] proposed=null;
@@ -33,6 +34,11 @@ namespace TrafficSim.Network
             {
                 cancellation.ThrowIfCancellationRequested();
                 proposed=create(cancellation).ToArray();
+                if(automaticJunctions)
+                {
+                    var plan=AutomaticJunctions.Propose(source,proposed,cancellation);
+                    if(plan!=null)return new RoadBuildProposal(source,plan.Upserts.OfType<Road>().Select(r=>(r,RoadGeometry.Build(r,cancellation:cancellation))).ToList(),null,plan.Summary,plan);
+                }
                 JunctionRules.ValidateRoadEdits(source,proposed);
                 foreach (var road in proposed)
                 {

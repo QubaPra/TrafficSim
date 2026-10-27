@@ -2,6 +2,8 @@
 
 Aktualizacja E7.3: wspólna encja Junction obsługuje ręczne pary pasów i wielosegmentowe tory, a format v7 zapisuje ich autorstwo i narożniki. Wersja kompilatora wynosi 4; snapshot jest nadal niezależny od bibliotek wielokątów i renderingu. [Aktualny model, transakcje i migracja](JUNCTION_EDITING.md); [fundament wlotów i powierzchni](JUNCTION_GEOMETRY.md).
 
+E7.4 dodaje [automatyczne cięcia i skrzyżowania](AUTOMATIC_JUNCTIONS.md) podczas budowania. `JunctionEditPlan.Remapping` udostępnia mapowanie zachowanych odcinków, pasów i stacji, a wszystkie przecięcia operacji są publikowane jedną komendą historii. Format v7 i wersja kompilatora 4 pozostają bez zmian.
+
 E5 zaakceptowano i zapisano w commicie `0b4c0a5d`, a E6 w `eb00fe8`. E6 wykorzystuje zaczepy pasów, zapisane `LaneConnection`, relacje Merge/Split/LaneChange oraz wspólne ramy końców dróg. Nie tworzy drugiego sposobu łączenia. Aktualizacja E7.1: [T_JUNCTIONS.md](T_JUNCTIONS.md) opisuje ruchy skrzyżowania w snapshotcie, wersję kompilatora 2 i mapy v5. Poniższy opis pozostaje kontraktem bazowym E6.
 
 Kierunek dalszego E7: [JUNCTION_DESIGN.md](JUNCTION_DESIGN.md). Wspólny edytowalny model nieregularnych wlotów, regionów i wysp zachowa tę samą granicę kompilacji. Gotowe T/X i ronda mają korzystać z tych samych pasów i przejazdów; nie tworzą osobnej logiki ruchu.

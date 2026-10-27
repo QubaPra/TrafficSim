@@ -35,7 +35,7 @@ namespace TrafficSim.Network
     }
     public static class RoadTopologyEditing
     {
-        private sealed class Slice
+        internal sealed class Slice
         {
             public Road Road;
             public AlignmentTable Axis;
@@ -68,7 +68,7 @@ namespace TrafficSim.Network
             var plan=new RoadTopologyChange(map,upserts,Array.Empty<EntityId>(),new[]{new RoadStationRemap(roadId,left.Road.Id,0,station,left.Lanes,left.Station),new RoadStationRemap(roadId,right.Road.Id,station,axis.Length,right.Lanes,right.Station)},new[]{left.Road.Id,right.Road.Id});
             Validate(map,plan);return plan;
         }
-        private static Slice Restrict(Road source,AlignmentTable old,double from,double to,EntityId id,bool newLanes,IEnumerable<double> anchors)
+        internal static Slice Restrict(Road source,AlignmentTable old,double from,double to,EntityId id,bool newLanes,IEnumerable<double> anchors)
         {
             var segments=new List<AlignmentSegment>();var spans=new List<(int original,double from,double to)>();
             for(int i=0;i<source.Alignment.Segments.Count;i++)
@@ -96,7 +96,7 @@ namespace TrafficSim.Network
             var keys=stations.Select(s=>new LaneWidthKey(map(s),lane.WidthAt(s,length))).ToArray();
             return new LaneWidthProfile(keys,WidthCoordinate.ReferenceMetres);
         }
-        private static IEnumerable<LaneRelation> SliceRelations(Road source,Slice part,double from,double to,double length,HashSet<EntityId> used)
+        internal static IEnumerable<LaneRelation> SliceRelations(Road source,Slice part,double from,double to,double length,HashSet<EntityId> used)
         {
             foreach(var r in source.LaneRelations)
             {

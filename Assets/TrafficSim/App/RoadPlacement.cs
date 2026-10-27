@@ -57,12 +57,13 @@ namespace TrafficSim.App
                 viewport.Input.FindAction("CycleSnap", true).WasPressedThisFrame(), viewport.FilterHeight, viewport.ActiveHeight, viewport.PickHeightTolerance,
                 accept:key=>
                 {
-                    if(key.Kind==SnapKind.RoadEnd||key.Kind==SnapKind.Axis)return false;
+                    if(key.Kind==SnapKind.RoadEnd)return false;
+                    if(key.Kind==SnapKind.Axis)return JunctionRules.Owner(document,key.Road)==null;
                     if(key.Kind!=SnapKind.LanePort)return true;
                     var road=(Road)document.Entities[key.Road];var lane=road.Lanes.First(l=>l.Id==key.Lane);
                     double length=origin.HasValue?Math.Max(0.01,Vector3d.Between(origin.Value,raw).HorizontalLength):100;
                     return LanePortPlacement.CanMatch(lane.Direction,key.Index==0,profile.Lanes,knots.Count==0,length,lane.Access);
-                });
+                },interiorAxisOnly:true);
             point = Current?.Point ?? free; Warning = null;
             if (!Current.HasValue || Current.Value.Key.Kind == SnapKind.Grid)
             {
@@ -88,7 +89,7 @@ namespace TrafficSim.App
                 double targetWidth=RoadCrossSection.At(road,targetAxis.StationAtParameter(snap.Parameter),targetAxis.Length).Width;
                 double ownLength=origin.HasValue?Math.Max(0.01,Vector3d.Between(origin.Value,point).HorizontalLength):100;
                 double ownWidth=profile.Lanes.Sum(l=>l.WidthAt(knots.Count==0?0:ownLength,ownLength));
-                Warning = Math.Abs(targetWidth-ownWidth) > 0.01 ?
+                Warning = snap.Key.Kind==SnapKind.Axis?"Dołączenie do wnętrza drogi utworzy skrzyżowanie, jeśli jest na nie miejsce.":Math.Abs(targetWidth-ownWidth) > 0.01 ?
                     "Połączą się dopasowane zaczepy; pozostałe pasy wymagają kontynuacji lub zwężenia." : null;
             }
             Description = "Cel: " + (snap.Key.Kind == SnapKind.LanePort ? "zaczep pasa" : snap.Key.Kind == SnapKind.Axis ? "oś drogi" : snap.Key.Kind == SnapKind.StrokePoint ? "punkt ciągu" : "koniec / węzeł drogi") +

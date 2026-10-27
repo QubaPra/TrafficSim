@@ -23,7 +23,7 @@ namespace TrafficSim.UnityAdapters
         public void Reset() { selector.Reset(); cycled = false; }
         public PlacementSnap? Resolve(MapDocument document, RoadSpatialIndex roads, Func<EntityId, AlignmentTable> getAxis,
             WorldPoint raw, WorldPoint freePoint, Vector2 screen, IReadOnlyList<WorldPoint> stroke, WorldPoint? start,
-            PlacementConstraints constraints, bool roadSnap, bool lanePorts, bool grid, bool cycle, bool filterHeight, double activeHeight, double heightTolerance, double radius = 12,Func<SnapKey,bool> accept=null)
+            PlacementConstraints constraints, bool roadSnap, bool lanePorts, bool grid, bool cycle, bool filterHeight, double activeHeight, double heightTolerance, double radius = 12,Func<SnapKey,bool> accept=null,bool interiorAxisOnly=false)
         {
             candidates.Clear();
             if (previousPorts != lanePorts || (cycled && (screen - cyclePosition).magnitude > radius * 1.45)) Reset();
@@ -77,6 +77,7 @@ namespace TrafficSim.UnityAdapters
             void Add(SnapKey key, WorldPoint point, WorldPoint axisPoint, Vector3d tangent, double parameter)
             {
                 if(!key.Road.IsEmpty&&JunctionRules.IsInner(document,key.Road,parameter))return;
+                if(interiorAxisOnly&&key.Kind==SnapKind.Axis&&(parameter<0.001||parameter>getAxis(key.Road).Alignment.Segments.Count-0.001))return;
                 if(accept!=null&&!accept(key))return;
                 if (filterHeight && Math.Abs(point.Y - activeHeight) > heightTolerance) return;
                 if (key.Kind != SnapKind.LanePort && start.HasValue && !constraints.Allows(start.Value, point)) return;

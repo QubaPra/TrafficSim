@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany; kolejny etap to E7.4. Cały E7 pozostaje otwarty.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`. E7.4 zaakceptowany; kolejny etap E7.5 z kompaktowymi wlotami. Cały E7 pozostaje otwarty.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -385,7 +385,8 @@ Kolejne kroki, każdy z odbiorem użytkownika przed commitem:
    - Dodawać, usuwać, przesuwać i obracać wloty; obsłużyć nieregularne pięć dróg i większe geometrycznie poprawne układy, a także mały wjazd do drogi głównej.
    - Edytować obrys i narożniki oraz podpięcia pasów X–Y i krzywe przejazdów. Przebudowywać połączone drogi lokalnie, zachowując stabilne ID, reguły i ręczne nadpisania.
    - Odbiór: ukośne T, asymetryczny węzeł pięciowlotowy i małe odgałęzienie powstają bez tworzenia nowego typu gotowca. Po edycji podłączonego wlotu nie ma rozerwań, a historia odtwarza całą operację.
-3. **E7.4 — automatyka na istniejącej sieci.**
+3. **E7.4 — automatyka na istniejącej sieci (zaakceptowany).**
+   - Stan: automatyczne T/X i ukośne przecięcia podczas budowania, przyciąganie do wnętrza osi drogi, dodatkowy wlot po zakończeniu drogi w powierzchni istniejącego węzła, cięcia splajnów, remapping zachowanych pasów/reguł i zewnętrznych połączeń. Wiele przecięć jest jedną transakcją; różne poziomy pozostają rozdzielone. 229 zaliczonych testów i celowana kontrola myszy w Play Mode, bez buildu i bez commita przed odbiorem. [Obsługa i bieżące ograniczenia](AUTOMATIC_JUNCTIONS.md). Dalsze trudne układy i stabilizacja pozostają w E7.6; wyspy są kolejnym E7.5.
    - Tworzyć propozycje T/X i skośnych skrzyżowań po przecięciu dróg lub dołączeniu końca do środka drogi. Obsłużyć dołączenie do wolnego miejsca istniejącego węzła.
    - Wykonać cięcia, przycięcia i remapping pasów/reguł, wspólną powierzchnię oraz propozycję przejazdów tą samą usługą co edycja ręczna. Respektować wysokość i nie tworzyć połączenia pod wiaduktem.
    - Odbiór: automatyczne układy można dalej ręcznie poprawiać. Kilka przecięć jednej operacji jest kompletną transakcją albo zostaje odrzucone z jednoznacznym powodem; mapa nie jest częściowo zmieniona.
