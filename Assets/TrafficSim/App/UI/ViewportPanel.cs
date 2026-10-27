@@ -35,6 +35,9 @@ namespace TrafficSim.App
         private RoadProfilePanel profiles;
         private SelectionOverlay selectionOverlay;
         private Road[] displayedGroup=Array.Empty<Road>();
+        private Button splitRoad,mergeRoads;
+        private Label networkSummary,networkDetails;
+        private NetworkCompilation shownCompilation;
         private void Start() { started = true; Bind(); }
         private void OnEnable() { if (started) Bind(); }
         private void OnDisable() { if (viewport) viewport.Panel = null; }
@@ -69,11 +72,18 @@ namespace TrafficSim.App
             void Expand(VisualElement element)
             {
                 element.ToggleInClassList("hidden");
-                root.Q<ScrollView>("sidebar").EnableInClassList("expanded", !settings.ClassListContains("hidden") || !properties.ClassListContains("hidden") || !root.Q("laneEditor").ClassListContains("hidden"));
+                root.Q<ScrollView>("sidebar").EnableInClassList("expanded", !settings.ClassListContains("hidden") || !properties.ClassListContains("hidden") || !root.Q("laneEditor").ClassListContains("hidden") || !root.Q("networkPanel").ClassListContains("hidden"));
             }
             root.Q<Button>("settingsToggle").clicked += () => Expand(settings);
             root.Q<Button>("propertiesToggle").clicked += () => Expand(properties);
-            laneWidth = root.Q<DoubleField>("laneWidth"); endHeight = root.Q<DoubleField>("endHeight");
+            root.Q<Button>("networkToggle").clicked+=()=>Expand(root.Q("networkPanel"));
+            splitRoad=root.Q<Button>("splitRoad");mergeRoads=root.Q<Button>("mergeRoads");
+            splitRoad.clicked+=()=>roads.SplitSelected();mergeRoads.clicked+=()=>roads.MergeSelected();
+            networkSummary=root.Q<Label>("networkSummary");networkDetails=root.Q<Label>("networkDetails");
+            void Compile(bool ready){var result=application.CompileNetwork(ready);shownCompilation=result;networkSummary.text=result.Summary;networkDetails.text=string.Join("\n",result.Issues.Take(30).Select(i=>$"{(i.Severity==NetworkSeverity.Error?"Błąd":i.Severity==NetworkSeverity.Warning?"Uwaga":"Informacja")}: {i.Message}"))+(result.Issues.Count>30?$"\n…oraz {result.Issues.Count-30} kolejnych.":"");}
+            root.Q<Button>("compileDraft").clicked+=()=>Compile(false);root.Q<Button>("compileReady").clicked+=()=>Compile(true);
+            root.Q<Button>("networkDetailsToggle").clicked+=()=>networkDetails.ToggleInClassList("hidden");
+            laneWidth = MixedDoubleField.Replace(root.Q<DoubleField>("laneWidth")); endHeight = MixedDoubleField.Replace(root.Q<DoubleField>("endHeight"));
             foreach (var field in new[] { width, length, height, laneWidth, endHeight }) field.isDelayed = true;
             angleField = root.Q<DoubleField>("buildAngle"); buildLength = root.Q<DoubleField>("buildLength");
             angleField.isDelayed = true; buildLength.isDelayed = true;
@@ -157,6 +167,9 @@ namespace TrafficSim.App
             if (root == null || !application || application.History == null || Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + 0.1f;
             profiles?.Refresh();
+            splitRoad.SetEnabled(roads.Mode==RoadToolMode.Select&&roads.SelectedRoads.Count==1);
+            mergeRoads.SetEnabled(roads.Mode==RoadToolMode.Select&&roads.SelectedRoads.Count==2);
+            if(shownCompilation!=null&&application.CurrentCompilation==null){networkSummary.text="Mapa zmieniona · sprawdź sieć ponownie.";networkDetails.text="";shownCompilation=null;}
             var area = application.Document.Area;
             if (!ReferenceEquals(displayedArea, area))
             {
@@ -177,11 +190,12 @@ namespace TrafficSim.App
                     var axes=group.Select(r=>AlignmentTable.Build(r.Alignment,r.Elevation)).ToArray();
                     var axis=axes[0];selectedStartHeight=axis.PointAt(0).Y;selectedEndHeight=axis.PointAt(selected.Alignment.Segments.Count).Y;
                     bool mixedHeight=axes.SelectMany(a=>a.Samples).Any(s=>Math.Abs(s.Point.Y-selectedStartHeight)>1e-7);
+                    endHeight.tooltip=mixedHeight?$"Zmienna wysokość: {axes.SelectMany(a=>a.Samples).Min(s=>s.Point.Y):0.##}–{axes.SelectMany(a=>a.Samples).Max(s=>s.Point.Y):0.##} m. Wpisanie liczby wypłaszczy zaznaczone odcinki do tego poziomu.":"Wpisanie liczby ustawia poziom zaznaczonych odcinków i dopasowuje końce sąsiadów.";
                     roads.EndHeight = selectedEndHeight;
                     laneWidth.showMixedValue=mixedWidth;endHeight.showMixedValue=mixedHeight;
                     laneWidth.SetValueWithoutNotify(mixedWidth?double.NaN:roads.LaneWidth);endHeight.SetValueWithoutNotify(mixedHeight?double.NaN:roads.EndHeight);
                 }
-                else {laneWidth.showMixedValue=false;endHeight.showMixedValue=false;laneWidth.SetValueWithoutNotify(roads.LaneWidth);endHeight.SetValueWithoutNotify(roads.EndHeight);}
+                else {laneWidth.showMixedValue=false;endHeight.showMixedValue=false;laneWidth.SetValueWithoutNotify(roads.LaneWidth);endHeight.SetValueWithoutNotify(roads.EndHeight);endHeight.tooltip="Wysokość następnego punktu nowej drogi. Enter zatwierdza.";}
             }
             selectTool.EnableInClassList("tool-selected", roads.Mode == RoadToolMode.Select);
             straightTool.EnableInClassList("tool-selected", roads.Mode == RoadToolMode.Straight);

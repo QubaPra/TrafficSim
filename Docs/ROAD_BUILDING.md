@@ -1,5 +1,7 @@
 # E4 — prowadzenie, przyciąganie i podgląd budowy
 
+Aktualizacja E6: domyślnie łączymy zaczepy pasów bez Ctrl. Historyczne cele końca/węzła osi i osi nie służą już do dołączania dróg. Świadome dołączenie do wnętrza drogi powstanie z generatorem skrzyżowań w E7. Parametry stosują się automatycznie, a Shift+klik/obrys dodaje zaznaczenie. Aktualna obsługa i sieć: [NETWORK_TOPOLOGY.md](NETWORK_TOPOLOGY.md); poniżej pozostaje opis pierwotnego odbioru E4.
+
 E4 rozbudowuje narzędzie E3. Mapa startuje pusta, wszystkie operacje wykonuje się w Game / Play Mode. B i N nadal przełączają prostą i ciąg krzywych, a ponowne naciśnięcie wraca do wyboru. Zatwierdzone punkty pozostają w historii; Escape odrzuca wyłącznie bieżącą, niezatwierdzoną propozycję. E4 zaakceptowano i zapisano w commicie `6eac336`. Nowe przekroje i pasy E5 opisano w [LANES_AND_PROFILES.md](LANES_AND_PROFILES.md).
 
 ## Sterowanie i ręczny odbiór

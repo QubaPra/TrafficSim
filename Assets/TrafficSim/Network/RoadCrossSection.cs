@@ -34,7 +34,6 @@ namespace TrafficSim.Network
             if (copy.Length == 0 || copy[0].Position != 0 || copy.Length > 256) throw new ArgumentException("Profil szerokości wymaga początku 0 i maksymalnie 256 kluczy.");
             for (int i = 1; i < copy.Length; i++) if (copy[i].Position <= copy[i - 1].Position) throw new ArgumentException("Pozycje profilu szerokości muszą rosnąć.");
             if (coordinate == WidthCoordinate.RoadFraction && copy.Any(k => k.Position > 1)) throw new ArgumentException("Ułamek długości drogi musi mieścić się w 0–1.");
-            if (copy.All(k => k.Width == 0)) throw new ArgumentException("Pas nie może mieć zerowej szerokości na całej długości.");
             Coordinate = coordinate; Keys = Array.AsReadOnly(copy);
         }
         public double At(double station, double length)
@@ -109,6 +108,7 @@ namespace TrafficSim.Network
             }
             foreach (var lane in road.Lanes.Where(l => l.IsTrafficLane))
             {
+                if(new[]{0.0,length}.Concat(lane.WidthProfile?.Stations(length).Where(s=>s>0&&s<length)??Array.Empty<double>()).All(s=>lane.WidthAt(s,length)<1e-6))continue;
                 if (lane.WidthAt(0, length) < 0.01 && !road.LaneRelations.Any(r => r.Kind == LaneRelationKind.Split && r.To == lane.Id)) throw new ArgumentException("Pojawiający się pas wymaga relacji rozdzielenia.");
                 if (lane.WidthAt(length, length) < 0.01 && !road.LaneRelations.Any(r => r.Kind == LaneRelationKind.Merge && r.From == lane.Id)) throw new ArgumentException("Kończący się pas wymaga relacji scalenia.");
             }

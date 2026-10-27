@@ -10,6 +10,7 @@ Panel E2 to wstępny interfejs funkcji produktu, nie docelowy projekt UI. Użytk
 |---|---|
 | WASD / strzałki | Przesuwanie względem widoku |
 | Shift | Czterokrotnie szybsze przesuwanie |
+| Shift+klik / Shift+obrys | Dodanie dróg do zaznaczenia; bez Shift zastąpienie wyboru |
 | Środkowy przycisk myszy | Przeciąganie mapy |
 | Kółko nad mapą | Zoom utrzymujący punkt pod kursorem |
 | Q / E | Obrót w poziomie |

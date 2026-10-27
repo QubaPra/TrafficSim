@@ -1,5 +1,7 @@
 # E5 — przekroje, pasy i przejścia szerokości
 
+E5 zaakceptowano w commicie `0b4c0a5d`. Aktualizacja E6: [NETWORK_TOPOLOGY.md](NETWORK_TOPOLOGY.md). Shift+klik i Shift+obrys dodają zaznaczenie; bez Shift wybór jest zastępowany. Dołączanie korzysta wyłącznie z zaczepów pasów, a zmienna wysokość pokazuje „—” i zakres w tooltipie. Poniższe opisy odbioru E5 pozostają historią etapu, z tymi zmianami obsługi.
+
 Otwórz `RoadEditor`, uruchom Play Mode i rozwiń **Pasy i przekrój**. Panel pokazuje parametry zaznaczonych odcinków i stosuje zmiany automatycznie. Bez zaznaczenia edytuje przekrój nowych dróg. Do budowania nadal służą B/N, a C kontynuuje zaznaczoną drogę. Mapa startuje pusta.
 
 ## Ręczny odbiór

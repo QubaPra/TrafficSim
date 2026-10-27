@@ -28,6 +28,8 @@ namespace TrafficSim.App
         private RoadSnapResolver dragResolver;
         private Vector2 dragStartScreen;
         private bool dragMoved;
+        private EditorSelection dragOriginalSelection,selectionBefore;
+        private bool dragAddSelection,selectionAdd;
         private readonly HashSet<EntityId> dragJointRoads=new HashSet<EntityId>();
         private readonly List<WorldPoint> knots = new List<WorldPoint>();
         private readonly List<EntityId> strokeIds = new List<EntityId>();
@@ -96,11 +98,31 @@ namespace TrafficSim.App
         private void OnDestroy() { validator.Dispose(); rendering?.Dispose(); }
         public void ToggleMode(RoadToolMode requested) => SetMode(Mode == requested ? RoadToolMode.Select : requested);
         public void ReportStatus(string message)=>Status=message;
+        public bool SplitSelected()
+        {
+            if(SelectedRoads.Count!=1||SelectedRoad==null||!viewport.SelectionPoint.HasValue){Status="Zaznacz jeden odcinek w miejscu podziału.";return false;}
+            try
+            {var road=SelectedRoad;var axis=AlignmentTable.Build(road.Alignment,road.Elevation);return ApplyTopology(RoadTopologyEditing.Split(app.Document,road.Id,axis.StationAtParameter(axis.NearestParameter(viewport.SelectionPoint.Value))),"Podziel drogę");}
+            catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}
+        }
+        public bool MergeSelected()
+        {
+            if(SelectedRoads.Count!=2){Status="Zaznacz dwa odcinki, używając Shift.";return false;}
+            try{var first=SelectedRoad??SelectedRoads[0];return ApplyTopology(RoadTopologyEditing.Merge(app.Document,first.Id,SelectedRoads.First(r=>r.Id!=first.Id).Id),"Scal drogi");}
+            catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}
+        }
+        private bool ApplyTopology(RoadTopologyChange plan,string description)
+        {
+            if(!plan.IsCurrent(app.Document))throw new InvalidOperationException("Mapa zmieniła się. Ponów operację.");
+            var point=viewport.SelectionPoint;Cancel();
+            var edits=plan.Deletes.Select(EntityEdit.Delete).Concat(plan.Upserts.Select(e=>app.Document.Entities.ContainsKey(e.Id)?EntityEdit.Update(e):EntityEdit.Create(e)));
+            app.History.Execute(description,edits,app.Document.Revision);viewport.SelectRoads(plan.Selection,plan.Selection[0],point,false);Status=description+" · zachowano geometrię i odniesienia. Ctrl+Z cofa całą operację.";return true;
+        }
         public void SetMode(RoadToolMode mode)
         {
             Cancel(); Mode = mode;
             if (mode == RoadToolMode.Select) Placement?.ClearLocks();
-            Status = mode == RoadToolMode.Select ? "Wybierz · zaznacz drogę lub uchwyt. Shift: wspólna kotwica." :
+            Status = mode == RoadToolMode.Select ? "Wybierz · Shift+klik/obrys: dodaj. Shift+kotwica: wspólne przesunięcie." :
                 mode == RoadToolMode.Curve ? "Krzywa · klikaj kolejne punkty; kliknięcie istniejącego punktu lub drogi kończy ciąg." : "Prosta · wskaż początek i koniec.";
         }
         public void Cancel()
@@ -108,7 +130,7 @@ namespace TrafficSim.App
             CancelSelectionGesture();
             knots.Clear(); strokeIds.Clear(); candidates.Clear(); previewGeometry.Clear();
             dragHandle = null; original = null; baseDocument = null; previousPoint = null;
-            dragSocket=null;previousDragTarget=null;dragEndFrame=null;dragMoved=false;dragResolver?.Reset();dragJointRoads.Clear();
+            dragSocket=null;previousDragTarget=null;dragEndFrame=null;dragMoved=false;dragResolver?.Reset();dragJointRoads.Clear();dragOriginalSelection=null;
             pendingPoint = null; firstBuildAttachment = null; pendingBuildAttachment = null;
             if (viewport) viewport.IsSceneDragActive = false;
             validator.Cancel(); queuedCommit = CommitKind.None; shownGeneration = -1;
@@ -206,6 +228,7 @@ namespace TrafficSim.App
         {
             if(Mode!=RoadToolMode.Select)return;
             lasso.Clear();lasso.Add(screen);clickHit=hit;clickPoint=point;selectionDocument=app.Document;
+            selectionBefore=viewport.Selection;selectionAdd=viewport.Input.FindAction("Boost").IsPressed();
             viewport.SelectionGestureActive=true;viewport.IsSceneDragActive=true;
         }
         public void TraceSelection(Vector2 screen)
@@ -229,14 +252,16 @@ namespace TrafficSim.App
                     var bounds=ids.Select(id=>rendering.GeometryFor(id).Bounds).ToArray();
                     focus=new WorldPoint((bounds.Min(b=>b.Min.X)+bounds.Max(b=>b.Max.X))/2,(bounds.Min(b=>b.Min.Y)+bounds.Max(b=>b.Max.Y))/2,(bounds.Min(b=>b.Min.Z)+bounds.Max(b=>b.Max.Z))/2);
                 }
-                viewport.SelectRoads(ids,ids.Length>0?(EntityId?)ids[0]:null,focus);
-                Status=$"Zaznaczono {ids.Length} odc. Nowy obrys zastępuje poprzednie zaznaczenie.";
+                var chosen=selectionAdd?selectionBefore.Roads.Concat(ids).Distinct().ToArray():ids;
+                viewport.SelectRoads(chosen,ids.Length>0?(EntityId?)ids[0]:selectionAdd?selectionBefore.Active:null,focus??selectionBefore.Point);
+                Status=$"Zaznaczono {chosen.Length} odc.";
             }
+            else if(selectionAdd)viewport.SelectRoads(selectionBefore.Roads.Concat(clickHit.HasValue?new[]{clickHit.Value.OwnerId}:Array.Empty<EntityId>()),clickHit?.OwnerId??selectionBefore.Active,clickPoint);
             else viewport.SelectHit(clickHit,clickPoint);
             CancelSelectionGesture();
         }
         private void CancelSelectionGesture()
-        {lasso.Clear();selectionDocument=null;if(viewport){viewport.SelectionGestureActive=false;viewport.IsSceneDragActive=false;}}
+        {lasso.Clear();selectionDocument=null;selectionBefore=null;if(viewport){viewport.SelectionGestureActive=false;viewport.IsSceneDragActive=false;}}
         private void PrepareNext()
         {
             nextRoadId = EntityId.New(); nextProfile=NewProfile.Instantiate(); nextLanes = nextProfile.Lanes.ToArray();
@@ -284,11 +309,12 @@ namespace TrafficSim.App
         {
             original=(Road)app.Document.Entities[handle.RoadId];baseDocument=app.Document;dragHandle=handle;dragSocket=socket;
             dragStartScreen=viewport.ScreenPointer;dragMoved=false;previousPoint=null;previousDragTarget=null;dragResolver.Reset();
+            dragOriginalSelection=viewport.Selection;dragAddSelection=viewport.Input.FindAction("Boost").IsPressed();
             var end=handle.Kind==ControlKind.Start&&handle.Segment==0?RoadEnd.Start:RoadEnd.End;
             dragEndFrame=new RoadEndpointEditing.EndFrame(original,end);
             dragJointRoads.Clear();dragJointRoads.Add(original.Id);
             foreach(var port in new RoadPorts(baseDocument.Entities.Values.OfType<Road>()).Ports.Where(p=>p.Endpoint.RoadId==original.Id&&p.Endpoint.End==end&&p.Peer!=null))dragJointRoads.Add(port.Peer.Endpoint.RoadId);
-            viewport.SelectHit(socket==null?new PickHit(original.Id,null,PickKind.Handle,handle.DisplayPoint,handle.TargetId):
+            if(!dragAddSelection)viewport.SelectHit(socket==null?new PickHit(original.Id,null,PickKind.Handle,handle.DisplayPoint,handle.TargetId):
                 new PickHit(original.Id,socket.LaneId,PickKind.Lane,handle.DisplayPoint,original.Id),handle.DisplayPoint);
             viewport.IsSceneDragActive=true;
         }
@@ -296,7 +322,8 @@ namespace TrafficSim.App
         {
             if (overUi) { if (viewport.PointerReleased) Cancel(); return; }
             if (!viewport.PointerHeld && !viewport.PointerReleased) return;
-            if(!dragMoved && (viewport.ScreenPointer-dragStartScreen).sqrMagnitude<9){if(viewport.PointerReleased)Cancel();return;}
+            if(!dragMoved && (viewport.ScreenPointer-dragStartScreen).sqrMagnitude<9)
+            {if(viewport.PointerReleased){if(dragAddSelection)viewport.SelectRoads(dragOriginalSelection.Roads.Concat(new[]{original.Id}),original.Id,dragHandle.DisplayPoint);Cancel();}return;}
             dragMoved=true;
             if (!viewport.TryPointOnPlane(viewport.ScreenPointer, dragHandle.DisplayPoint.Y, out var point)) {if(viewport.PointerReleased)Cancel();return;}
             var raw=point;

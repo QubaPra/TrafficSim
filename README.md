@@ -9,15 +9,17 @@ Desktop road-network editor, prepared for a future large-scale traffic simulator
 3. Open `Assets/TrafficSim/Scenes/RoadEditor.unity`.
 4. For scene/prefab merging on another computer, run `unity vcs merge-setup .` with Unity CLI installed.
 
-E1 provides the independent map document, versioned persistence and transactional undo/redo. E2 adds navigation, grid, picking, floating origin and map bounds. E3 adds road geometry, surfaces, elevation profiles and control-point editing. In RoadEditor Play mode, B toggles straight roads and N toggles a spline through successive clicks; clicking an existing point or road finishes the stroke. Shift-drag moves coincident geometric anchors together. Lane routing, intersections and vehicles are not implemented yet. Standalone builds require an explicit user request.
+E1 provides the independent map document, versioned persistence and transactional undo/redo. E2 adds navigation, grid, picking, floating origin and map bounds. E3 adds road geometry, surfaces, elevation profiles and control-point editing. In RoadEditor Play mode, B toggles straight roads and N toggles a spline through successive clicks. Shift-click or Shift-lasso adds to the selection; Shift-drag of an end anchor moves its connected joint. Intersections and vehicles are not implemented yet. Standalone builds require an explicit user request.
 
-E4 adds C to continue a selected road, stable snapping with Tab cycling, Alt suppression, explicit Ctrl lane-port targets, Shift angle steps and K/L locks. Preview validation uses immutable data: amber means pending, green means valid and red means rejected.
+E4 adds C to continue a selected road, stable snapping with Tab cycling, Alt suppression, Shift angle steps and K/L locks. E5/E6 make lane sockets the default connection targets without Ctrl. Grid visibility (G) and snapping (H) use a 5 m step; H starts enabled. Preview validation uses immutable data: amber means pending, green means valid and red means rejected.
 
-Small previews validate immediately while moving; larger ones use the background worker. Selected-road level editing raises the whole segment and adapts its connected approaches. Width changes preserve elevation; the two operations have separate buttons.
+Small previews validate immediately while moving; larger ones use the background worker. Selected-road level editing raises the whole segment and adapts its connected approaches. Width changes preserve elevation. Property edits apply automatically; a dash denotes mixed values or varying elevation.
 
 Height editing keeps the camera and ground grid fixed. Raised roads have shadows, a visible deck/visual piers and a signed height reference to ground Y=0. These visual supports are not yet the engineering/clearance system planned for E9.
 
 E5 adds the “Pasy i przekrój” panel: 12 profiles, per-lane settings, width tapers, merge/split/lane-change relations and direction markings. Map format v4 migrates older documents. Profile edits report affected references and apply as one undoable operation.
+
+E6 adds “Podziel tutaj” / “Scal dwa” under road properties and “Sieć i diagnostyka” for draft/readiness checks. Its immutable, deterministic network snapshot provides a station-based lane graph, typed manoeuvres, geometry and reachability independently of Unity scenes. Split/merge preserve road rules and external lane references. Complex junction generation follows in E7.
 
 ## Documentation
 
@@ -27,6 +29,7 @@ E5 adds the “Pasy i przekrój” panel: 12 profiles, per-lane settings, width 
 - [E3 road creation, geometry and manual verification](Docs/ROAD_GEOMETRY.md)
 - [E4 snapping, continuation and preview controls](Docs/ROAD_BUILDING.md)
 - [E5 lane profiles and manual verification](Docs/LANES_AND_PROFILES.md)
+- [E6 topology, compiler and manual verification](Docs/NETWORK_TOPOLOGY.md)
 - [Project settings and development workflow](Docs/PROJECT_SETUP.md)
 - [Unity / Codex integration and compatibility fixes](Docs/UNITY_INTEGRATION.md)
 - [Instructions for coding agents](AGENTS.md)

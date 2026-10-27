@@ -50,7 +50,7 @@ namespace TrafficSim.App
             Refresh();
         }
         public bool HasTextFocus(VisualElement focused)=>focused!=null&&root.Contains(focused);
-        private void Expand()=>document.Q<ScrollView>("sidebar").EnableInClassList("expanded",!root.ClassListContains("hidden")||!document.Q("viewSettings").ClassListContains("hidden")||!document.Q("roadProperties").ClassListContains("hidden"));
+        private void Expand()=>document.Q<ScrollView>("sidebar").EnableInClassList("expanded",!root.ClassListContains("hidden")||!document.Q("viewSettings").ClassListContains("hidden")||!document.Q("roadProperties").ClassListContains("hidden")||!document.Q("networkPanel").ClassListContains("hidden"));
         public void Refresh()
         {
             var current=tool.Mode==RoadToolMode.Select?tool.SelectedRoads.ToArray():Array.Empty<Road>();
@@ -181,7 +181,7 @@ namespace TrafficSim.App
         private static void Number(VisualElement parent,string label,IEnumerable<double> values,Action<double> change,bool missing=false)
         {
             var list=values.ToArray();bool mixed=missing||list.Any(v=>double.IsNaN(v))||list.Any(v=>Math.Abs(v-list[0])>1e-7);
-            var field=new DoubleField(label){isDelayed=true,showMixedValue=mixed};field.SetValueWithoutNotify(mixed?double.NaN:list[0]);
+            var field=new MixedDoubleField(label){isDelayed=true,showMixedValue=mixed};field.SetValueWithoutNotify(mixed?double.NaN:list[0]);
             field.AddToClassList("number");parent.Add(field);
             field.RegisterValueChangedCallback(e=>{if(double.IsNaN(e.newValue)||double.IsInfinity(e.newValue))return;change(e.newValue);});
         }

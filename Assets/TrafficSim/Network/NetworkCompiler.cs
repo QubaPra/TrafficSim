@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using TrafficSim.Core;
+using TrafficSim.Geometry;
+
+namespace TrafficSim.Network
+{
+    public static class NetworkCompiler
+    {
+        public static NetworkCompilation Compile(MapDocument map,NetworkCompileOptions options=null)
+        {
+            options=options??new NetworkCompileOptions();var issues=new List<NetworkIssue>();
+            var roads=map.Entities.Values.OfType<Road>().OrderBy(r=>r.Id).ToArray();var axes=new Dictionary<EntityId,AlignmentTable>();
+            void Issue(NetworkSeverity severity,string code,EntityId id,string text,EntityId? lane=null)=>issues.Add(new NetworkIssue(severity,code,id,text,lane));
+            foreach(var road in roads)
+            {
+                try{var geometry=RoadGeometry.Build(road);axes.Add(road.Id,geometry.Axis);if(!map.Area.Contains(geometry.Bounds.Min)||!map.Area.Contains(geometry.Bounds.Max))Issue(NetworkSeverity.Error,"OutsideMap",road.Id,"Nawierzchnia wychodzi poza mapę.");}
+                catch(ArgumentException e){Issue(NetworkSeverity.Error,"RoadGeometry",road.Id,e.Message);}
+            }
+            if(issues.Any(i=>i.Severity==NetworkSeverity.Error))return new NetworkCompilation(null,issues,0,false);
+            var lanes=new List<CompiledLane>();var nodes=new List<NetworkNode>();var edges=new List<NetworkEdge>();
+            var laneIndex=new Dictionary<EntityId,int>();var laneNodes=new Dictionary<EntityId,SortedDictionary<double,int>>();
+            WorldPoint Point(Road road,int index,double s)
+            {var axis=axes[road.Id];double p=axis.ParameterAtStation(s);var t=axis.AxisDerivative(p);var right=new Vector3d(t.Z,0,-t.X).Normalized;return (right*RoadCrossSection.At(road,s,axis.Length).Centre(index)).AddTo(axis.PointAt(p));}
+            foreach(var road in roads)
+            {
+                var axis=axes[road.Id];int count=(int)Math.Ceiling(axis.Length/options.GraphStepMetres);
+                if(count>200000) {Issue(NetworkSeverity.Error,"GraphBudget",road.Id,"Odcinek przekracza budżet kompilacji. Podziel go lub zwiększ krok grafu.");continue;}
+                var stations=new SortedSet<double>(Enumerable.Range(0,count+1).Select(i=>axis.Length*i/count));
+                foreach(double s in RoadCrossSection.Breakpoints(road,axis.Length))stations.Add(s);
+                foreach(var r in road.LaneRelations){stations.Add(r.Start*axis.Length);stations.Add(r.End*axis.Length);}
+                var ss=stations.ToArray();
+                for(int index=0;index<road.Lanes.Count;index++)
+                {
+                    var lane=road.Lanes[index];if(!lane.IsTrafficLane||ss.All(s=>lane.WidthAt(s,axis.Length)<1e-6))continue;
+                    int li=lanes.Count;laneIndex.Add(lane.Id,li);var table=new SortedDictionary<double,int>();laneNodes.Add(lane.Id,table);
+                    foreach(double s in ss){table.Add(s,nodes.Count);nodes.Add(new NetworkNode(li,s,lane.WidthAt(s,axis.Length),Point(road,index,s)));}
+                    var geometryStations=new SortedSet<double>(axis.Samples.Select(s=>s.Station).Concat(ss));var geometry=geometryStations.Select(s=>Point(road,index,s)).ToArray();var gs=geometryStations.ToArray();
+                    double length=0;for(int i=1;i<geometry.Length;i++)if(lane.WidthAt((gs[i-1]+gs[i])/2,axis.Length)>1e-6)length+=Vector3d.Between(geometry[i-1],geometry[i]).Length;
+                    var travel=lane.Direction==LaneDirection.AlongAlignment?table.Values.ToArray():table.Values.Reverse().ToArray();
+                    int entry=travel.Where(n=>nodes[n].Width>0.05).DefaultIfEmpty(-1).First(),exit=travel.Where(n=>nodes[n].Width>0.05).DefaultIfEmpty(-1).Last();
+                    lanes.Add(new CompiledLane(road,lane,entry,exit,lane.Direction==LaneDirection.AlongAlignment?geometry:geometry.Reverse(),lane.Direction==LaneDirection.AlongAlignment?geometryStations:geometryStations.Reverse(),length));
+                    for(int k=1;k<ss.Length;k++)
+                    {
+                        if(lane.WidthAt((ss[k]+ss[k-1])/2,axis.Length)<1e-6)continue;
+                        int a=table[ss[k-1]],b=table[ss[k]];if(lane.Direction==LaneDirection.AgainstAlignment)(a,b)=(b,a);
+                        var positions=geometryStations.Where(s=>s>=ss[k-1]&&s<=ss[k]).Select(s=>Point(road,index,s)).ToArray();double d=0;for(int j=1;j<positions.Length;j++)d+=Vector3d.Between(positions[j-1],positions[j]).Length;
+                        edges.Add(new NetworkEdge(a,b,NetworkEdgeKind.Traverse,lane.Id,lane.Access,d));
+                    }
+                }
+                foreach(var relation in road.LaneRelations)
+                {
+                    var from=road.Lanes.First(l=>l.Id==relation.From);var to=road.Lanes.First(l=>l.Id==relation.To);
+                    if(!laneNodes.ContainsKey(from.Id)||!laneNodes.ContainsKey(to.Id)){Issue(NetworkSeverity.Error,"InactiveRelation",relation.Id,"Relacja odwołuje się do całkowicie nieczynnego pasa.");continue;}
+                    double a=relation.Start*axis.Length,b=relation.End*axis.Length;var kind=relation.Kind==LaneRelationKind.LaneChange?NetworkEdgeKind.LaneChange:relation.Kind==LaneRelationKind.Merge?NetworkEdgeKind.Merge:NetworkEdgeKind.Split;
+                    if(from.Direction==LaneDirection.AgainstAlignment&&kind!=NetworkEdgeKind.LaneChange){(from,to)=(to,from);kind=kind==NetworkEdgeKind.Merge?NetworkEdgeKind.Split:NetworkEdgeKind.Merge;}
+                    var cuts=kind==NetworkEdgeKind.LaneChange?ss.Where(s=>s>=a&&s<=b).ToArray():new[]{a,b};
+                    for(int k=1;k<cuts.Length;k++)
+                    {
+                        double s0=from.Direction==LaneDirection.AlongAlignment?cuts[k-1]:cuts[k],s1=from.Direction==LaneDirection.AlongAlignment?cuts[k]:cuts[k-1];
+                        int x=laneNodes[from.Id][s0],y=laneNodes[to.Id][s1];
+                        int fi=road.Lanes.ToList().IndexOf(from),ti=road.Lanes.ToList().IndexOf(to);double lo=Math.Min(s0,s1),hi=Math.Max(s0,s1);
+                        var path=new[]{lo,hi}.Concat(axis.Samples.Select(s=>s.Station).Where(s=>s>lo&&s<hi)).Distinct().OrderBy(s=>s)
+                            .Select(s=>CurveMath.Lerp(Point(road,fi,s),Point(road,ti,s),(s-s0)/(s1-s0))).ToArray();
+                        double distance=0;for(int j=1;j<path.Length;j++)distance+=Vector3d.Between(path[j-1],path[j]).Length;
+                        edges.Add(new NetworkEdge(x,y,kind,relation.Id,from.Access&to.Access,distance));
+                    }
+                }
+                if(nodes.Count>2000000||edges.Count>4000000){Issue(NetworkSeverity.Error,"GraphBudget",road.Id,"Przekroczono budżet grafu szkicu.");break;}
+            }
+            if(issues.Any(i=>i.Severity==NetworkSeverity.Error))return new NetworkCompilation(null,issues,0,false);
+            var used=new HashSet<(EntityId,EntityId,RoadEnd)>();var pairs=new HashSet<(EntityId,EntityId,RoadEnd,EntityId,EntityId,RoadEnd)>();
+            int Endpoint(LaneEndpoint e)=>laneNodes[e.LaneId][e.End==RoadEnd.Start?0:axes[e.RoadId].Length];
+            foreach(var connection in map.Entities.Values.OfType<LaneConnection>().OrderBy(c=>c.Id))
+            {
+                var a=(Road)map.Entities[connection.From.RoadId];var b=(Road)map.Entities[connection.To.RoadId];int x=Endpoint(connection.From),y=Endpoint(connection.To);
+                var fa=new RoadEndpointEditing.EndFrame(a,connection.From.End);var fb=new RoadEndpointEditing.EndFrame(b,connection.To.End);
+                if(!used.Add((a.Id,connection.From.LaneId,connection.From.End))||!used.Add((b.Id,connection.To.LaneId,connection.To.End)))
+                    Issue(NetworkSeverity.Error,"OccupiedSocket",connection.Id,"Wielokrotne bezpośrednie połączenie tego samego zaczepu.");
+                double dot=Vector3d.Dot(fa.Tangent,fb.Tangent)*(connection.From.End==connection.To.End?-1:1);
+                if(Vector3d.Between(nodes[x].Point,nodes[y].Point).Length>0.2||dot<0.98)
+                {Issue(NetworkSeverity.Error,"ConnectionGeometry",connection.Id,"Połączenie ma odstęp, inną wysokość lub niezgodne styczne.");continue;}
+                if(Math.Abs(nodes[x].Width-nodes[y].Width)>0.05)Issue(NetworkSeverity.Warning,"WidthMismatch",connection.Id,"Różne szerokości połączonych pasów; rozważ profil przejścia.");
+                edges.Add(new NetworkEdge(x,y,NetworkEdgeKind.Continuation,connection.Id,lanes[nodes[x].Lane].Access&lanes[nodes[y].Lane].Access,Vector3d.Between(nodes[x].Point,nodes[y].Point).Length));
+                pairs.Add((connection.From.RoadId,connection.From.LaneId,connection.From.End,connection.To.RoadId,connection.To.LaneId,connection.To.End));
+            }
+            var ports=new RoadPorts(roads,r=>axes[r.Id],preferred:map.Entities.Values.OfType<LaneConnection>());int open=0;
+            foreach(var port in ports.Ports)
+            {
+                var p=port.Endpoint;
+                if(!used.Contains((p.RoadId,p.LaneId,p.End))){open++;Issue(options.SimulationReadiness?NetworkSeverity.Error:NetworkSeverity.Warning,"OpenPort",p.RoadId,"Brak "+(port.Exit?"kontynuacji":"dopływu")+" pasa na "+(p.End==RoadEnd.Start?"początku":"końcu")+" drogi.",p.LaneId);}
+                if(port.Exit&&port.Peer!=null&&!pairs.Contains((p.RoadId,p.LaneId,p.End,port.Peer.Endpoint.RoadId,port.Peer.Endpoint.LaneId,port.Peer.Endpoint.End)))
+                    Issue(NetworkSeverity.Warning,"MissingConnection",p.RoadId,"Pas styka się z innym, ale brakuje zapisanego połączenia.",p.LaneId);
+            }
+            var speeds=new List<CompiledSpeedLimit>();
+            foreach(var rule in map.Entities.Values.OfType<SpeedLimit>().OrderBy(r=>r.Id))
+            {
+                if(rule.StationMetres>axes[rule.RoadId].Length+0.001){Issue(NetworkSeverity.Error,"RuleOutsideRoad",rule.Id,"Reguła leży poza długością drogi.");continue;}
+                if(rule.LaneId.HasValue&&(!laneIndex.ContainsKey(rule.LaneId.Value)||((Road)map.Entities[rule.RoadId]).Lanes.First(l=>l.Id==rule.LaneId.Value).WidthAt(rule.StationMetres,axes[rule.RoadId].Length)<0.05))
+                {Issue(NetworkSeverity.Error,"InactiveRule",rule.Id,"Reguła wskazuje nieczynny fragment pasa.");continue;}
+                foreach(var lane in lanes.Select((l,i)=>(l,i)).Where(p=>p.l.RoadId==rule.RoadId&&(!rule.LaneId.HasValue||p.l.LaneId==rule.LaneId)))speeds.Add(new CompiledSpeedLimit(rule.Id,lane.i,rule.StationMetres,rule.MetresPerSecond));
+            }
+            if(lanes.Count==0)Issue(options.SimulationReadiness?NetworkSeverity.Error:NetworkSeverity.Warning,"EmptyNetwork",map.Id,"Brak czynnych pasów w sieci.");
+            var sorted=edges.OrderBy(e=>e.From).ThenBy(e=>e.To).ThenBy(e=>e.Kind).ThenBy(e=>e.Source).ToArray();var offsets=new int[nodes.Count+1];foreach(var e in sorted)offsets[e.From+1]++;for(int i=1;i<offsets.Length;i++)offsets[i]+=offsets[i-1];
+            var parent=Enumerable.Range(0,nodes.Count).ToArray();int Root(int n){while(parent[n]!=n){parent[n]=parent[parent[n]];n=parent[n];}return n;}
+            foreach(var e in sorted){int a=Root(e.From),b=Root(e.To);if(a!=b)parent[b]=a;}
+            int components=sorted.SelectMany(e=>new[]{e.From,e.To}).Select(Root).Distinct().Count();if(components>1)Issue(NetworkSeverity.Warning,"DisconnectedComponents",map.Id,$"Sieć ma {components} odłączonych składowych pasów.");
+            string hash=Fingerprint(map,options,lanes,nodes,sorted,speeds);
+            bool geometryError=issues.Any(i=>i.Severity==NetworkSeverity.Error&&i.Code!="OpenPort"&&i.Code!="EmptyNetwork");
+            var snapshot=geometryError?null:new NetworkSnapshot(map,lanes.ToArray(),nodes.ToArray(),sorted,offsets,speeds.ToArray(),hash);
+            return new NetworkCompilation(snapshot,issues,components,snapshot!=null&&lanes.Count>0&&open==0&&!issues.Any(i=>i.Severity==NetworkSeverity.Error));
+        }
+        private static string Fingerprint(MapDocument map,NetworkCompileOptions options,List<CompiledLane> lanes,List<NetworkNode> nodes,NetworkEdge[] edges,List<CompiledSpeedLimit> speeds)
+        {
+            using(var stream=new MemoryStream())using(var writer=new BinaryWriter(stream))
+            {
+                writer.Write(NetworkSnapshot.CompilerVersion);writer.Write(map.Id.ToString());writer.Write(options.GraphStepMetres);writer.Write(lanes.Count);
+                writer.Write(map.Coordinates.ProjectedCrs??"");writer.Write(map.Coordinates.ProjectedOriginMetres.X);writer.Write(map.Coordinates.ProjectedOriginMetres.Y);writer.Write(map.Coordinates.ProjectedOriginMetres.Z);writer.Write(map.Coordinates.VerticalDatum??"");
+                foreach(var lane in lanes){writer.Write(lane.RoadId.ToString());writer.Write(lane.LaneId.ToString());writer.Write((int)lane.Direction);writer.Write((int)lane.Kind);writer.Write((int)lane.Access);writer.Write(lane.EntryNode);writer.Write(lane.ExitNode);writer.Write(lane.LengthMetres);writer.Write(lane.Geometry.Count);foreach(var p in lane.Geometry){writer.Write(p.X);writer.Write(p.Y);writer.Write(p.Z);}foreach(double s in lane.Stations)writer.Write(s);}
+                writer.Write(nodes.Count);foreach(var n in nodes){writer.Write(n.Lane);writer.Write(n.Station);writer.Write(n.Width);writer.Write(n.Point.X);writer.Write(n.Point.Y);writer.Write(n.Point.Z);}
+                writer.Write(edges.Length);foreach(var e in edges){writer.Write(e.From);writer.Write(e.To);writer.Write((int)e.Kind);writer.Write(e.Source.ToString());writer.Write((int)e.Access);writer.Write(e.LengthMetres);}
+                writer.Write(speeds.Count);foreach(var s in speeds){writer.Write(s.Id.ToString());writer.Write(s.Lane);writer.Write(s.Station);writer.Write(s.MetresPerSecond.Value.HasValue);if(s.MetresPerSecond.Value.HasValue)writer.Write(s.MetresPerSecond.Value.Value);writer.Write((int)s.MetresPerSecond.Status);writer.Write(s.MetresPerSecond.Source??"");}
+                writer.Flush();using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(stream.ToArray())).Replace("-","").ToLowerInvariant();
+            }
+        }
+    }
+}

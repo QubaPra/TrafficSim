@@ -1,5 +1,7 @@
 # E1 — rdzeń dokumentu i edycji
 
+Aktualizacja E6: [NETWORK_TOPOLOGY.md](NETWORK_TOPOLOGY.md) opisuje niezmienny snapshot sieci, remapping stacji/pasów przy podziale i scalaniu oraz rozdzielenie zapisu szkicu od kontroli gotowości. Opis poniżej dokumentuje pierwotny kontrakt rdzenia; E6 korzysta z tych samych transakcji i formatu mapy v4.
+
 E1 dostarcza model i usługi używane przez następne etapy. Scena `RoadEditor` ma jeden komponent `RoadEditorApplication`, który w `Awake` tworzy pustą sesję. Nie ładuje automatycznie mapy testowej. E2 — kamera, współrzędne i granice — opisano w [WORLD_VIEW.md](WORLD_VIEW.md); E3 — widoczne drogi i edycja osi — w [ROAD_GEOMETRY.md](ROAD_GEOMETRY.md). Nie ma jeszcze panelu zapisu.
 
 ## Granice i dane

@@ -57,6 +57,7 @@ namespace TrafficSim.App
                 viewport.Input.FindAction("CycleSnap", true).WasPressedThisFrame(), viewport.FilterHeight, viewport.ActiveHeight, viewport.PickHeightTolerance,
                 accept:key=>
                 {
+                    if(key.Kind==SnapKind.RoadEnd||key.Kind==SnapKind.Axis)return false;
                     if(key.Kind!=SnapKind.LanePort)return true;
                     var road=(Road)document.Entities[key.Road];var lane=road.Lanes.First(l=>l.Id==key.Lane);
                     double length=origin.HasValue?Math.Max(0.01,Vector3d.Between(origin.Value,raw).HorizontalLength):100;

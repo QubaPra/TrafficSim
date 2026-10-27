@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E5 zaakceptowane; E6 w realizacji.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E6 zaakceptowane; E7.1 w realizacji.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -15,7 +15,7 @@ Aktywna lista etapów:
 - [x] E3 — geometria osi i pierwsza droga (zaakceptowany po poprawkach).
 - [x] E4 — narzędzie budowy, przyciąganie i podgląd poprawności (zaakceptowany po poprawkach wizualnych).
 - [x] E5 — przekroje, pasy i ich edycja (zaakceptowany).
-- [ ] E6 — topologia i kompilacja sieci.
+- [x] E6 — topologia i kompilacja sieci (zaakceptowany).
 - [ ] E7 — skrzyżowania.
 - [ ] E8 — ronda i złożone połączenia.
 - [ ] E9 — wysokości, mosty i wiadukty.
@@ -329,6 +329,10 @@ Odbiór: da się utworzyć 1->2, 3->2, wydzielony pas skrętu i pas włączenia.
 
 ### E6 — topologia, porty i kompilacja pierwszej sieci
 
+E5 zaakceptowano i zapisano w `0b4c0a5d`. E6 wykorzystuje istniejące zaczepy i `LaneConnection`: nie dodaje drugiego sposobu łączenia. Wykonano deterministyczny snapshot CSR z geometrią i zakresem manewrów, konsumenta osiągalności bez sceny, diagnostykę oraz podział/scalanie z remappingiem reguł i połączeń. Dodano kontrolę szkicu/gotowości i ochronę zapisu wymagającego gotowej sieci. Interfejs plików pozostaje w E13. Zmiany E6 czekają na odbiór przed commitem. Szczegóły i ręczne sprawdzenie: [NETWORK_TOPOLOGY.md](NETWORK_TOPOLOGY.md).
+
+Aktualizacja wizji: łączenie istniejących dróg odbywa się przez zaczepy pasów. Snap do końca/węzła osi oraz osi nie konkuruje z nim. Dołączenie do wnętrza drogi wymaga topologii i geometrii skrzyżowania w E7. Shift dodaje kliknięcia i obrysy do wyboru, a Shift+przeciąganie kotwicy nadal przenosi wspólny węzeł. Zmienna wysokość jest pokazywana jako „—”, z zakresem w tooltipie. Nie wdrażamy poprzednich skrótów geometrycznych jako pozornych połączeń ruchu. Weryfikacja: 162 zaliczone przypadki testowe, kontrola w Play Mode i aktualna konsola bez błędów/ostrzeżeń; bez buildu.
+
 Zadania:
 
 - Połączenie dróg port-do-portu z kontrolą kierunku, szerokości, wysokości i stycznej.
@@ -358,7 +362,7 @@ Wspólny algorytm:
 - Kandydat obejmuje podział odcinków, przycięcie nawierzchni, obszar węzła i przemapowanie obiektów.
 - Obliczyć obrys skrzyżowania, narożniki i łuki połączeń. Polygon clipping i triangulacja muszą obsługiwać degeneracje albo zgłaszać czytelny błąd.
 - Generować propozycje ruchów między zgodnymi pasami; uwzględnić promienie, przebieg i klasę pojazdów.
-- Wprowadzić edytor łączenia pasów „przeciągnij z pasa wejściowego na wyjściowy”, usuwanie i blokowanie automatycznego połączenia.
+- Rozszerzyć istniejące przeciąganie zaczepów pasów o ruchy wewnątrz skrzyżowania, usuwanie i blokowanie automatycznego połączenia; zachować obecny sposób łączenia końców dróg.
 - Wyliczać strefy konfliktów z obszarów zajmowanych przez pojazdy, a nie tylko z przecięcia linii środkowych. Uwzględniać konflikty scalenia i przecięcia przejść.
 - Rozdzielić konflikt geometryczny i zasady jego rozstrzygania; pierwszeństwo nie wynika wyłącznie z kąta skrętu.
 - Regenerować lokalnie, zachowując ręczne ustawienia tam, gdzie pozostają poprawne.

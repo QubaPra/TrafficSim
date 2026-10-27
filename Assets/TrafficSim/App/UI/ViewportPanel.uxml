@@ -5,7 +5,7 @@
             <ui:Label text="TrafficSim" class="title" />
             <ui:Label name="modeName" text="Tryb: Wybierz" class="mode-name" />
             <ui:VisualElement class="row">
-                <ui:Button name="selectTool" text="Wybierz" tooltip="Przeciągaj uchwyty; Shift + kotwica: przesuń wszystkie współpołożone punkty dróg na tym poziomie. I wstawia węzeł, Delete usuwa zaznaczenie." focusable="false" />
+                <ui:Button name="selectTool" text="Wybierz" tooltip="Shift+klik lub Shift+obrys dodaje drogi do zaznaczenia. Przeciągnięcie kotwicy z Shift przesuwa wspólne połączenie. I wstawia węzeł osi, Delete usuwa zaznaczenie." focusable="false" />
                 <ui:Button name="straightTool" text="Prosta" tooltip="B · Początek i koniec prostej. Ponowne B wraca do wyboru." focusable="false" />
                 <ui:Button name="curveTool" text="Krzywa" tooltip="N · Klikaj kolejne punkty splajnu. Kliknięcie istniejącego punktu lub drogi kończy ciąg. Ponowne N albo Esc wraca do wyboru." focusable="false" />
             </ui:VisualElement>
@@ -27,6 +27,10 @@
             </ui:VisualElement>
             <ui:Button name="propertiesToggle" text="Parametry drogi" tooltip="Ustawienia nowych odcinków lub parametry do zastosowania w zaznaczonej drodze." focusable="false" />
             <ui:VisualElement name="roadProperties" class="hidden">
+                <ui:VisualElement class="row">
+                    <ui:Button name="splitRoad" text="Podziel tutaj" tooltip="Zaznacz jeden odcinek kliknięciem w miejscu podziału. Geometria, pasy i reguły zostaną zachowane." focusable="false" />
+                    <ui:Button name="mergeRoads" text="Scal dwa" tooltip="Zaznacz dwa zgodne, połączone odcinki z Shift. Scalanie nie zastępuje zwężenia ani skrzyżowania." focusable="false" />
+                </ui:VisualElement>
                 <ui:DoubleField name="laneWidth" label="Szerokość pasa [m]" value="3.5" class="number" tooltip="Jednakowa szerokość pasów ruchu; separator i pobocze zachowują swoją szerokość. Szczegółowa edycja jest w Pasy i przekrój. Enter zatwierdza, zakres 2–10 m." />
                 <ui:DoubleField name="endHeight" label="Koniec Y [m]" value="0" class="number" tooltip="Nowa droga: wysokość następnego punktu. Wybierz istniejący odcinek i użyj Ustaw poziom, aby podnieść go w całości, razem z przyłączonymi końcami sąsiadów. Enter zatwierdza wartość." />
                 <ui:Label name="parameterSummary" class="help" />
@@ -37,7 +41,17 @@
                 <ui:DoubleField name="buildLength" label="Długość [m]" value="50" class="number" tooltip="Pozioma odległość między punktami; krzywa może być dłuższa od tej cięciwy." />
                 <ui:Label name="buildDiagnostics" class="help" />
             </ui:VisualElement>
-            <ui:Button name="settingsToggle" text="Widok i mapa" tooltip="Rozwiń siatkę, przyciąganie, poziom wskazywania i granice mapy." focusable="false" />
+            <ui:Button name="networkToggle" text="Sieć i diagnostyka" tooltip="Kompilacja grafu pasów i sprawdzenie szkicu lub gotowości sieci do przyszłej symulacji." focusable="false" />
+            <ui:VisualElement name="networkPanel" class="hidden">
+                <ui:VisualElement class="row">
+                    <ui:Button name="compileDraft" text="Sprawdź szkic" focusable="false" />
+                    <ui:Button name="compileReady" text="Gotowość sieci" tooltip="Otwarte końce wymagają kontynuacji. Docelowe źródła i ujścia ruchu pojawią się w E11." focusable="false" />
+                </ui:VisualElement>
+                <ui:Label name="networkSummary" text="Sprawdź aktualny szkic." class="help" />
+                <ui:Button name="networkDetailsToggle" text="Szczegóły" focusable="false" />
+                <ui:Label name="networkDetails" class="help hidden" />
+            </ui:VisualElement>
+            <ui:Button name="settingsToggle" text="Widok i mapa" tooltip="Rozwiń siatkę, przyciąganie, wysokość nowych punktów i granice mapy." focusable="false" />
             <ui:VisualElement name="viewSettings" class="hidden">
                 <ui:Button name="toggleGrid" text="Siatka" tooltip="G · Ukrycie linii nie wyłącza przyciągania." focusable="false" />
                 <ui:Button name="toggleSnap" text="Przyciąganie do siatki" tooltip="H · Przyciąganie co 5 m, domyślnie włączone. G pokazuje tę samą siatkę. Alt chwilowo wyłącza przyciąganie." focusable="false" />
