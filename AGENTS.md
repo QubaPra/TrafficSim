@@ -18,7 +18,7 @@ Read `Docs/PLAN_IMPLEMENTACJI.md` for the roadmap, `Docs/PROJECT_SETUP.md` for t
 - Product code, reusable tools and permanent documentation must stay in tracked folders.
 - Prefer existing Unity CLI/Pipeline commands and one-off scripts in `.agent-work/`. Do not add diagnostic MonoBehaviours, setup wizards, menu items, generic bootstrappers or tool packages to `Assets` for agent convenience.
 - Add a permanent editor tool only when the requested product workflow requires it and existing tools do not cover that need. Do not scaffold empty modules, classes or folders for distant roadmap stages.
-- Project configuration and E1–E4 are accepted. Next is E5. Read `Docs/CORE_DATA.md`, `Docs/WORLD_VIEW.md`, `Docs/ROAD_GEOMETRY.md` and `Docs/ROAD_BUILDING.md`. Reuse RoadEditor and the existing setup.
+- Project configuration and E1–E5 are accepted (E4 commit `6eac336`). E5 has 136 passing cases and targeted Play Mode checks. The user authorized its commit and continuation to E6; E6 is now in progress. Read `Docs/CORE_DATA.md`, `Docs/WORLD_VIEW.md`, `Docs/ROAD_GEOMETRY.md`, `Docs/ROAD_BUILDING.md` and `Docs/LANES_AND_PROFILES.md`. Reuse RoadEditor and the existing setup.
 - Camera focus and ground grid must not follow ActiveHeight automatically. Raised-road deck edges/piers are provisional visual references, not E9 bridge engineering, collision or clearance rules.
 - The E2 panel is provisional. Target a compact game UI with icons, categories/tabs, contextual properties and hover tooltips (E12); do not grow a permanent wall of explanatory text or duplicate every keyboard shortcut as a button.
 

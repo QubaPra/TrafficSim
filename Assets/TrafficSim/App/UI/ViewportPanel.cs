@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using TrafficSim.Core;
 using TrafficSim.Geometry;
 using TrafficSim.Network;
@@ -21,9 +22,8 @@ namespace TrafficSim.App
         private Button grid, snap, filter, undo, redo;
         private Label coordinates, message;
         private Label modeName, parameterSummary;
-        private Button selectTool, straightTool, curveTool, applySelected, applyElevation;
+        private Button selectTool, straightTool, curveTool;
         private double selectedStartHeight, selectedEndHeight;
-        private Road displayedSelection;
         private Label previewBadge, diagnostics, cursorHint, heightHint;
         private Button continueTool, roadSnap, tangentSnap, angleLock, lengthLock;
         private MapArea displayedArea;
@@ -32,6 +32,9 @@ namespace TrafficSim.App
         private Label hoverTip;
         private string hoverText;
         private float hoverSince;
+        private RoadProfilePanel profiles;
+        private SelectionOverlay selectionOverlay;
+        private Road[] displayedGroup=Array.Empty<Road>();
         private void Start() { started = true; Bind(); }
         private void OnEnable() { if (started) Bind(); }
         private void OnDisable() { if (viewport) viewport.Panel = null; }
@@ -62,15 +65,11 @@ namespace TrafficSim.App
             angleLock = root.Q<Button>("angleLock"); lengthLock = root.Q<Button>("lengthLock");
             angleLock.clicked += () => roads.Placement.AngleLocked = !roads.Placement.AngleLocked;
             lengthLock.clicked += () => roads.Placement.LengthLocked = !roads.Placement.LengthLocked;
-            applySelected = root.Q<Button>("applySelected");
-            applySelected.clicked += () => { ReleaseTextFocus(); roads.ApplySelectedParameters(changeHeight: false); };
-            applyElevation = root.Q<Button>("applyElevation");
-            applyElevation.clicked += () => { ReleaseTextFocus(); roads.ApplySelectedParameters(changeHeight: true, changeWidth: false); };
             var settings = root.Q<VisualElement>("viewSettings"); var properties = root.Q<VisualElement>("roadProperties");
             void Expand(VisualElement element)
             {
                 element.ToggleInClassList("hidden");
-                root.Q<ScrollView>("sidebar").EnableInClassList("expanded", !settings.ClassListContains("hidden") || !properties.ClassListContains("hidden"));
+                root.Q<ScrollView>("sidebar").EnableInClassList("expanded", !settings.ClassListContains("hidden") || !properties.ClassListContains("hidden") || !root.Q("laneEditor").ClassListContains("hidden"));
             }
             root.Q<Button>("settingsToggle").clicked += () => Expand(settings);
             root.Q<Button>("propertiesToggle").clicked += () => Expand(properties);
@@ -96,12 +95,22 @@ namespace TrafficSim.App
             laneWidth.RegisterValueChangedCallback(evt =>
             {
                 if (double.IsNaN(evt.newValue) || evt.newValue < 2 || evt.newValue > 10) { laneWidth.SetValueWithoutNotify(roads.LaneWidth); message.text = "Szerokość pasa: 2–10 m."; }
-                else { roads.LaneWidth = evt.newValue; message.text = ""; }
+                else
+                {
+                    roads.LaneWidth=evt.newValue;
+                    if(roads.Mode==RoadToolMode.Select && roads.SelectedRoads.Count>0){if(!roads.ApplySelectedParameters(changeHeight:false))message.text=roads.Status;displayedGroup=Array.Empty<Road>();}
+                    else roads.SetUniformNewWidth(evt.newValue);
+                }
             });
             endHeight.RegisterValueChangedCallback(evt =>
             {
                 if (double.IsNaN(evt.newValue) || Math.Abs(evt.newValue) > 10000) { endHeight.SetValueWithoutNotify(roads.EndHeight); message.text = "Wysokość końca: ±10 000 m."; }
-                else { roads.EndHeight = evt.newValue; message.text = ""; }
+                else
+                {
+                    roads.EndHeight=evt.newValue;
+                    if(roads.Mode==RoadToolMode.Select && roads.SelectedRoads.Count>0){if(!roads.ApplySelectedParameters(changeHeight:true,changeWidth:false))message.text=roads.Status;displayedGroup=Array.Empty<Road>();}
+                    else message.text="";
+                }
             });
             grid.clicked += () => viewport.GridVisible = !viewport.GridVisible;
             snap.clicked += () => viewport.SnapEnabled = !viewport.SnapEnabled;
@@ -114,6 +123,8 @@ namespace TrafficSim.App
             root.Q<Button>("applyArea").clicked += ApplyArea;
             undo.clicked += () => { if (application.History.CanUndo) application.History.Undo(); };
             redo.clicked += () => { if (application.History.CanRedo) application.History.Redo(); };
+            profiles=new RoadProfilePanel(root,roads,viewport);
+            selectionOverlay=new SelectionOverlay();root.Add(selectionOverlay);
         }
         private void ApplyArea()
         {
@@ -129,7 +140,7 @@ namespace TrafficSim.App
             get
             {
                 var focus = root?.focusController?.focusedElement as VisualElement;
-                return focus != null && (width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus));
+                return focus != null && (width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true);
             }
         }
         public void ReleaseTextFocus() => root?.focusController?.focusedElement?.Blur();
@@ -142,27 +153,35 @@ namespace TrafficSim.App
         }
         private void Update()
         {
+            selectionOverlay?.SetPoints(roads?.LassoPoints);
             if (root == null || !application || application.History == null || Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + 0.1f;
+            profiles?.Refresh();
             var area = application.Document.Area;
             if (!ReferenceEquals(displayedArea, area))
             {
                 width.SetValueWithoutNotify(area.Width); length.SetValueWithoutNotify(area.Length); displayedArea = area;
             }
             if (!TextEntryFocused) height.SetValueWithoutNotify(viewport.ActiveHeight);
-            height.tooltip = "Poziom wskazywania i nowych punktów. Kamera i siatka gruntu nie podążają za tą wysokością.";
-            var selected = roads.Mode == RoadToolMode.Select ? roads.SelectedRoad : null;
-            if (!ReferenceEquals(selected, displayedSelection) && !TextEntryFocused)
+            height.tooltip = "Wysokość swobodnego początku nowej drogi. Wybieranie i edycja istniejących dróg działają na wszystkich poziomach.";
+            var group=roads.Mode==RoadToolMode.Select?roads.SelectedRoads.ToArray():Array.Empty<Road>();
+            var selected=group.FirstOrDefault();
+            if (!displayedGroup.SequenceEqual(group) && !TextEntryFocused)
             {
-                displayedSelection = selected;
+                displayedGroup=group;
                 if (selected != null)
                 {
-                    roads.LaneWidth = selected.Lanes[0].WidthMetres.Value ?? 3.5;
-                    var axis = AlignmentTable.Build(selected.Alignment, selected.Elevation);
-                    selectedStartHeight = axis.PointAt(0).Y; selectedEndHeight = axis.PointAt(selected.Alignment.Segments.Count).Y;
+                    var widths=group.SelectMany(r=>r.Lanes.Where(l=>l.IsMotorLane)).Select(l=>l.WidthMetres.Value??double.NaN).ToArray();
+                    roads.LaneWidth=widths.Length>0&&!double.IsNaN(widths[0])?widths[0]:3.5;
+                    bool mixedWidth=widths.Length==0||widths.Any(v=>double.IsNaN(v)||Math.Abs(v-roads.LaneWidth)>1e-7);
+                    var axes=group.Select(r=>AlignmentTable.Build(r.Alignment,r.Elevation)).ToArray();
+                    var axis=axes[0];selectedStartHeight=axis.PointAt(0).Y;selectedEndHeight=axis.PointAt(selected.Alignment.Segments.Count).Y;
+                    bool mixedHeight=axes.SelectMany(a=>a.Samples).Any(s=>Math.Abs(s.Point.Y-selectedStartHeight)>1e-7);
                     roads.EndHeight = selectedEndHeight;
-                    laneWidth.SetValueWithoutNotify(roads.LaneWidth); endHeight.SetValueWithoutNotify(roads.EndHeight);
+                    laneWidth.showMixedValue=mixedWidth;endHeight.showMixedValue=mixedHeight;
+                    laneWidth.SetValueWithoutNotify(mixedWidth?double.NaN:roads.LaneWidth);endHeight.SetValueWithoutNotify(mixedHeight?double.NaN:roads.EndHeight);
                 }
+                else {laneWidth.showMixedValue=false;endHeight.showMixedValue=false;laneWidth.SetValueWithoutNotify(roads.LaneWidth);endHeight.SetValueWithoutNotify(roads.EndHeight);}
             }
             selectTool.EnableInClassList("tool-selected", roads.Mode == RoadToolMode.Select);
             straightTool.EnableInClassList("tool-selected", roads.Mode == RoadToolMode.Straight);
@@ -206,14 +225,12 @@ namespace TrafficSim.App
                 // Position is runtime data; appearance remains in USS.
                 cursorHint.style.translate = new Translate(Mathf.Clamp(position.x + 18, 0, Mathf.Max(0, root.layout.width - 310)), Mathf.Clamp(position.y + 20, 0, Mathf.Max(0, root.layout.height - 90)));
             }
-            applySelected.SetEnabled(selected != null);
-            applyElevation.SetEnabled(selected != null);
             endHeight.label = selected == null ? "Koniec Y [m]" : "Poziom Y [m]";
-            parameterSummary.text = selected == null ? $"Nowa droga: {2 * roads.LaneWidth:0.0} m łącznie · koniec {roads.EndHeight:0.0} m nad mapą." :
-                $"Odcinek: Y {selectedStartHeight:0.0} → {selectedEndHeight:0.0} m. Ustawienie poziomu podnosi cały odcinek; sąsiedzi zachowują połączenia.";
+            parameterSummary.text = selected == null ? $"Pasy ruchu: {roads.NewProfile.Lanes.Count(l=>l.IsMotorLane)} · szerokość {roads.NewProfile.Lanes.Sum(l=>l.WidthAt(0,100)):0.0}→{roads.NewProfile.Lanes.Sum(l=>l.WidthAt(100,100)):0.0} m · koniec {roads.EndHeight:0.0} m." :
+                $"Zaznaczono {group.Length} odc. Zmiany działają od razu; — oznacza różne wartości. Zmiana Y poziomuje wybrane odcinki i dopasowuje sąsiadów.";
             grid.text = $"Siatka [G]: {(viewport.GridVisible ? "włączona" : "wyłączona")} · {viewport.GridSpacing:0.##} m";
             snap.text = $"Siatka [H]: {(viewport.SnapEnabled ? "włączona" : "wyłączona")} · {viewport.SnapSpacing:0.##} m";
-            filter.text = "Filtr wysokości: " + (viewport.FilterHeight ? "aktywny" : "wszystkie poziomy");
+            filter.text = "Filtr budowania: " + (viewport.FilterHeight ? "włączony" : "wszystkie poziomy");
             undo.SetEnabled(application.History.CanUndo); redo.SetEnabled(application.History.CanRedo);
             coordinates.text = roads.Status + (viewport.HasPointer ? $"    |    X {viewport.PointerPoint.X:0.0}  Z {viewport.PointerPoint.Z:0.0}  Y {viewport.PointerPoint.Y:0.0} m" : "");
             var picked = root.panel?.Pick(RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(viewport.ScreenPointer.x, Screen.height - viewport.ScreenPointer.y)));

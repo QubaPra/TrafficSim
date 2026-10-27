@@ -25,13 +25,15 @@ namespace TrafficSim.Network
         public bool Valid => Error == null;
         private RoadBuildProposal(MapDocument source, List<(Road, RoadGeometry)> roads, string error, string warning)
         { Source = source; Roads = roads.AsReadOnly(); Error = error; Warning = warning; }
-        public static RoadBuildProposal Evaluate(MapDocument source, Func<CancellationToken, IEnumerable<Road>> create, CancellationToken cancellation, string warning = null)
+        public static RoadBuildProposal Evaluate(MapDocument source, Func<CancellationToken, IEnumerable<Road>> create, CancellationToken cancellation, string warning = null,Func<IEnumerable<Road>> fallback=null)
         {
             var results = new List<(Road road, RoadGeometry geometry)>();
+            Road[] proposed=null;
             try
             {
                 cancellation.ThrowIfCancellationRequested();
-                foreach (var road in create(cancellation))
+                proposed=create(cancellation).ToArray();
+                foreach (var road in proposed)
                 {
                     cancellation.ThrowIfCancellationRequested();
                     var geometry = RoadGeometry.Build(road, cancellation: cancellation);
@@ -41,10 +43,23 @@ namespace TrafficSim.Network
                 if (results.Count == 0) throw new ArgumentException("Brak zmian do zatwierdzenia.");
                 return new RoadBuildProposal(source, results, null, warning);
             }
-            catch (ArgumentException e) { return new RoadBuildProposal(source, new List<(Road, RoadGeometry)>(), e.Message, warning); }
+            catch (ArgumentException e)
+            {
+                results.Clear();
+                try
+                {
+                    foreach(var road in proposed??fallback?.Invoke()??Array.Empty<Road>())
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        try{results.Add((road,RoadGeometry.Build(road,cancellation:cancellation,validateGeometry:false)));}catch(ArgumentException){}
+                    }
+                }
+                catch(ArgumentException){}
+                return new RoadBuildProposal(source,results,e.Message,warning);
+            }
         }
         public static IEnumerable<Road> Stroke(MapDocument document, WorldPoint[] knots, EntityId[] previousIds, EntityId nextId, Lane[] lanes,
-            WorldPoint point, bool curve, BuildAttachment? first, BuildAttachment? target, Vector3d? initialTangent, CancellationToken cancellation)
+            WorldPoint point, bool curve, BuildAttachment? first, BuildAttachment? target, Vector3d? initialTangent, CancellationToken cancellation, RoadProfileDefinition profile = null)
         {
             var result = new Dictionary<EntityId, Road>(); var a = knots[knots.Length - 1];
             var start = new WorldPoint(a.X, 0, a.Z); var end = new WorldPoint(point.X, 0, point.Z);
@@ -68,7 +83,26 @@ namespace TrafficSim.Network
                     foreach (var road in RoadAuthoring.CurveThrough(knots.Concat(new[] { point }).ToArray(), previous, nextId, lanes,
                         initialTangent ?? first?.Tangent, target?.Tangent, cancellation)) result.Add(road.Id, road);
             }
+            if(profile!=null && result.TryGetValue(nextId,out var created)) result[nextId]=RoadProfiles.RepairRelations(profile,AlignmentTable.Build(created.Alignment,created.Elevation,cancellation:cancellation).Length).Apply(created);
+            AttachNew(first,RoadEnd.Start);AttachNew(target,RoadEnd.End);
             Attach(first); Attach(target); return result.Values;
+            void AttachNew(BuildAttachment? attachment,RoadEnd endOfNew)
+            {
+                if(!attachment.HasValue||!attachment.Value.RoadId.HasValue)return;
+                var at=attachment.Value;var targetRoad=result.TryGetValue(at.RoadId.Value,out var changed)?changed:(Road)document.Entities[at.RoadId.Value];
+                if(at.Parameter!=0&&at.Parameter!=targetRoad.Alignment.Segments.Count)return;
+                var targetEnd=at.Parameter==0?RoadEnd.Start:RoadEnd.End;
+                var id=endOfNew==RoadEnd.Start && previousIds.Length>0?previousIds[0]:nextId;
+                if(!result.TryGetValue(id,out var own))return;
+                if(at.LaneId.HasValue)
+                {
+                    RoadEndpointEditing.CheckAvailable(document,id,endOfNew,new LaneEndpoint(targetRoad.Id,at.LaneId.Value,targetEnd));
+                    var lane=RoadEndpointEditing.ChooseLane(own,endOfNew,targetRoad,targetEnd,at.LaneId.Value);
+                    result[id]=RoadEndpointEditing.Attach(own,endOfNew,lane,targetRoad,targetEnd,at.LaneId.Value);
+                    RoadEndpointEditing.CheckGroupAvailable(document,result[id],endOfNew,targetRoad,targetEnd);
+                }
+                else if(at.Tangent.HasValue)result[id]=RoadEndpointEditing.SetFrame(own,endOfNew,at.Point,at.Tangent.Value);
+            }
             void Attach(BuildAttachment? attachment)
             {
                 if (!attachment.HasValue || !attachment.Value.RoadId.HasValue) return;

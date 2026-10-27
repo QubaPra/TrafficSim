@@ -15,7 +15,7 @@ namespace TrafficSim.Network
             ValidateParameters(width, 0);
             return new[]
             {
-                new Lane(EntityId.New(), LaneDirection.AgainstAlignment, new MeasuredValue(width, DataStatus.Manual)),
+                new Lane(EntityId.New(), LaneDirection.AgainstAlignment, new MeasuredValue(width, DataStatus.Manual), rightMarking: BoundaryMarking.DoubleSolid),
                 new Lane(EntityId.New(), LaneDirection.AlongAlignment, new MeasuredValue(width, DataStatus.Manual))
             };
         }
@@ -36,9 +36,8 @@ namespace TrafficSim.Network
             var axis = AlignmentTable.Build(road.Alignment, road.Elevation);
             double startHeight = axis.Samples[0].Point.Y;
             double axisStart = road.Alignment.Segments[0].Start.Y, axisEnd = road.Alignment.Segments[road.Alignment.Segments.Count - 1].End.Y;
-            return new Road(road.Id, road.Name, road.Alignment,
-                road.Lanes.Select(l => new Lane(l.Id, l.Direction, new MeasuredValue(laneWidth, DataStatus.Manual))),
-                new ElevationProfile(new[] { new ElevationKey(0, startHeight - axisStart), new ElevationKey(axis.Length, endHeight - axisEnd) }));
+            return road.With(lanes: road.Lanes.Select(l => l.IsMotorLane?l.WithWidth(laneWidth):l),
+                elevation: new ElevationProfile(new[] { new ElevationKey(0, startHeight - axisStart), new ElevationKey(axis.Length, endHeight - axisEnd) }));
         }
         /// <summary>Interpolating cubic pieces. Joint tangent direction is shared; endpoint order does not prescribe a turn side.</summary>
         public static Road[] CurveThrough(IReadOnlyList<WorldPoint> points, IReadOnlyList<Road> previous, EntityId newId, IReadOnlyList<Lane> newLanes, Vector3d? startTangent = null, Vector3d? endTangent = null, CancellationToken cancellation = default)
@@ -64,14 +63,15 @@ namespace TrafficSim.Network
                 double arm = Horizontal(a, b).Length / 3;
                 var segment = AlignmentSegment.Bezier(a, (directions[i] * arm).AddTo(a), (directions[i + 1] * -arm).AddTo(b), b);
                 Road old = i < previous.Count ? previous[i] : null;
-                roads[i] = Segment(old?.Id ?? newId, old?.Name ?? "Droga", segment, old?.Lanes ?? newLanes, points[i].Y, points[i + 1].Y, cancellation);
+                var generated = Segment(old?.Id ?? newId, old?.Name ?? "Droga", segment, old?.Lanes ?? newLanes, points[i].Y, points[i + 1].Y, cancellation);
+                roads[i] = old == null ? generated : old.With(alignment: generated.Alignment,elevation: generated.Elevation);
             }
             return roads;
         }
         public static Road InsertAnchor(Road road, double parameter)
         {
             if (Math.Abs(parameter - Math.Round(parameter)) < 0.001) return road;
-            return new Road(road.Id, road.Name, AlignmentEditing.Insert(road.Alignment, parameter), road.Lanes, road.Elevation);
+            return road.With(alignment: AlignmentEditing.Insert(road.Alignment, parameter));
         }
         /// <summary>Move all coincident geometric anchors, including inserted interior knots, in one candidate group.</summary>
         public static Road[] MoveSharedAnchor(MapDocument document, Road source, int segment, ControlKind kind, WorldPoint destination, double tolerance = 0.01, CancellationToken cancellation = default)
@@ -94,7 +94,7 @@ namespace TrafficSim.Network
                     var original = i == 0 ? road.Alignment.Segments[0].Start : road.Alignment.Segments[index].End;
                     alignment = AlignmentEditing.Move(alignment, index, controlKind, delta.AddTo(original)); changed = true;
                 }
-                if (changed) result.Add(new Road(road.Id, road.Name, alignment, road.Lanes, road.Elevation));
+                if (changed) result.Add(road.With(alignment: alignment));
             }
             return result.ToArray();
         }

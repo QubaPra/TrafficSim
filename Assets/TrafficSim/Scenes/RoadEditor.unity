@@ -460,7 +460,7 @@ MonoBehaviour:
   worldRoot: {fileID: 1859814518}
   inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   gridMaterial: {fileID: 2100000, guid: 28bc0905c125861478a0dfff239b021b, type: 2}
-  snapMetres: 0.5
+  snapMetres: 5
   heightTolerance: 1.5
 --- !u!114 &1360068567
 MonoBehaviour:

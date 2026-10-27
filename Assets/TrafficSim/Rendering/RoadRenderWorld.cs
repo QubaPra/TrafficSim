@@ -36,12 +36,16 @@ namespace TrafficSim.Rendering
         private readonly List<RoadHandle> handles = new List<RoadHandle>();
         private readonly Mesh handleMesh;
         private readonly LineRenderer controlLine, previewLine, snapMarker, snapDirection, heightRuler;
+        private readonly RoadPortOverlay portOverlay;
+        private RoadPorts portSnapshot;
+        public bool ShowLanePorts { get; set; }
         private WorldPoint? snapPoint;
         private Vector3d? snapTangent;
         private EntityId? snapRoad;
         private WorldPoint[] guidePoints;
         private readonly List<RoadView> previews = new List<RoadView>();
         private EntityId? selected;
+        private readonly HashSet<EntityId> selectedGroup=new HashSet<EntityId>();
         private Road selectedRoad;
         private MapDocument displayedDocument;
         private bool disposed;
@@ -55,6 +59,7 @@ namespace TrafficSim.Rendering
             handleMesh = Disc(); controlLine = Line("Control polygon"); previewLine = Line("Road preview");
             snapMarker = Line("Snap target"); snapDirection = Line("Snap tangent"); frame.OriginChanged += Rebase;
             heightRuler = Line("Selected road height above ground");
+            portOverlay=new RoadPortOverlay(root,camera,frame,handleMaterial);
         }
         private LineRenderer Line(string name)
         {
@@ -62,8 +67,10 @@ namespace TrafficSim.Rendering
             var line = go.AddComponent<LineRenderer>(); line.sharedMaterial = handleMaterial; line.useWorldSpace = true;
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; line.receiveShadows = false; line.positionCount = 0; return line;
         }
-        public void Synchronize(MapDocument document, EntityId? selection)
+        public void Synchronize(MapDocument document, EntityId? selection,IEnumerable<EntityId> group=null)
         {
+            var nextGroup=new HashSet<EntityId>(group??(selection.HasValue?new[]{selection.Value}:Array.Empty<EntityId>()));
+            bool groupChanged=!selectedGroup.SetEquals(nextGroup);selectedGroup.Clear();selectedGroup.UnionWith(nextGroup);
             if (!ReferenceEquals(displayedDocument, document))
             {
             foreach (var id in views.Keys.Where(id => !document.Entities.TryGetValue(id, out var e) || !(e is Road)).ToArray()) { views[id].Dispose(); views.Remove(id); }
@@ -75,23 +82,54 @@ namespace TrafficSim.Rendering
                 try { views.Add(road.Id, new RoadView(road, RoadGeometry.Build(road), root, frame, picker, asphalt, marking, structureMaterial, true)); }
                 catch (ArgumentException e) { Diagnostic = road.Name + ": " + e.Message; }
             }
+            portSnapshot=new RoadPorts(views.Values.Select(v=>v.Road),r=>views[r.Id].Geometry.Axis,preferred:document.Entities.Values.OfType<LaneConnection>());
+            portOverlay.Set(portSnapshot);
             displayedDocument = document;
             }
             Road selectedData = selection.HasValue && document.Entities.TryGetValue(selection.Value, out var value) ? value as Road : null;
-            if (selected != selection || !ReferenceEquals(selectedRoad, selectedData))
+            if (groupChanged || selected != selection || !ReferenceEquals(selectedRoad, selectedData))
             {
+                portOverlay.Set(portSnapshot);
                 selected = selection; selectedRoad = selectedData; RebuildHandles();
-                foreach (var pair in views) pair.Value.Tint(pair.Key == selection ? new Color(1, 1.3f, 1.5f) : Color.white);
+                foreach (var pair in views) pair.Value.Tint(selectedGroup.Contains(pair.Key) ? new Color(1, 1.55f, 1.9f) : Color.white);
             }
         }
         public RoadHandle FindHandle(EntityId id) => handles.FirstOrDefault(h => h.TargetId == id);
+        public RoadPort PickPort(Vector2 screen,bool filterHeight,double height,double tolerance)
+        {
+            if(portSnapshot==null)return null;
+            return portSnapshot.Ports.Where(p=>(p.State!=PortState.Connected||selectedGroup.Contains(p.Endpoint.RoadId))&&(!filterHeight||Math.Abs(p.Point.Y-height)<=tolerance))
+                .Select(p=>(port:p,screen:camera.WorldToScreenPoint(frame.ToLocal(p.Point)+Vector3.up*0.22f)))
+                .Where(p=>p.screen.z>0&&((Vector2)p.screen-screen).sqrMagnitude<=49)
+                .OrderBy(p=>((Vector2)p.screen-screen).sqrMagnitude).ThenByDescending(p=>selectedGroup.Contains(p.port.Endpoint.RoadId)).ThenBy(p=>p.port.Endpoint.RoadId)
+                .Select(p=>p.port).FirstOrDefault();
+        }
         public RoadGeometry GeometryFor(EntityId id) => views.TryGetValue(id, out var view) ? view.Geometry : null;
+        public EntityId[] QueryLasso(IReadOnlyList<Vector2> polygon,bool filterHeight,double height,double tolerance)
+        {
+            if(polygon.Count<3)return Array.Empty<EntityId>();
+            var shape=polygon.Select(p=>new Point2d(p.x,p.y)).ToArray();var selectedRoads=new List<EntityId>();
+            double minX=shape.Min(p=>p.X),maxX=shape.Max(p=>p.X),minY=shape.Min(p=>p.Y),maxY=shape.Max(p=>p.Y);
+            foreach(var pair in views)
+            {
+                var geometry=pair.Value.Geometry;
+                for(int i=0;i<geometry.SurfaceTriangles.Count;i+=3)
+                {
+                    var a=geometry.Vertices[geometry.SurfaceTriangles[i]].Position;var b=geometry.Vertices[geometry.SurfaceTriangles[i+1]].Position;var c=geometry.Vertices[geometry.SurfaceTriangles[i+2]].Position;
+                    if(filterHeight && (Math.Min(a.Y,Math.Min(b.Y,c.Y))>height+tolerance || Math.Max(a.Y,Math.Max(b.Y,c.Y))<height-tolerance))continue;
+                    var pa=camera.WorldToScreenPoint(frame.ToLocal(a));var pb=camera.WorldToScreenPoint(frame.ToLocal(b));var pc=camera.WorldToScreenPoint(frame.ToLocal(c));
+                    if(pa.z<=0||pb.z<=0||pc.z<=0||Math.Max(pa.x,Math.Max(pb.x,pc.x))<minX||Math.Min(pa.x,Math.Min(pb.x,pc.x))>maxX||Math.Max(pa.y,Math.Max(pb.y,pc.y))<minY||Math.Min(pa.y,Math.Min(pb.y,pc.y))>maxY)continue;
+                    if(LassoGeometry.IntersectsTriangle(shape,new Point2d(pa.x,pa.y),new Point2d(pb.x,pb.y),new Point2d(pc.x,pc.y))) {selectedRoads.Add(pair.Key);break;}
+                }
+            }
+            return selectedRoads.OrderBy(id=>id).ToArray();
+        }
         public void Update()
         {
             float radius = 7 * (2 * camera.orthographicSize / Math.Max(1, camera.pixelHeight));
             foreach (var handle in handles)
             {
-                handle.View.SetActive(previews.Count == 0);
+                handle.View.SetActive(previews.Count == 0 && !ShowLanePorts);
                 handle.View.transform.SetPositionAndRotation(frame.ToLocal(handle.DisplayPoint), camera.transform.rotation);
                 handle.View.transform.localScale = Vector3.one * radius;
                 if (Math.Abs(handle.Radius - radius) < 1e-6) continue;
@@ -103,7 +141,8 @@ namespace TrafficSim.Rendering
                     return (ray.GetPoint(distance) - frame.ToLocal(handle.DisplayPoint)).sqrMagnitude <= handle.Radius * handle.Radius ? handle.DisplayPoint : (WorldPoint?)null;
                 });
             }
-            controlLine.enabled = previews.Count == 0;
+            controlLine.enabled = previews.Count == 0 && !ShowLanePorts;
+            portOverlay.Draw(ShowLanePorts,selectedGroup);
             controlLine.widthMultiplier = radius * 0.12f; previewLine.widthMultiplier = radius * 0.18f;
             UpdateSnapMarker(radius);
             UpdateHeightRuler(radius);
@@ -118,7 +157,8 @@ namespace TrafficSim.Rendering
             var point = view.Geometry.Axis.PointAt(parameter); SelectedHeightMetres = point.Y;
             if (Math.Abs(point.Y) < 0.1) return;
             var tangent = view.Geometry.Axis.AxisDerivative(parameter); var right = new Vector3d(tangent.Z, 0, -tangent.X).Normalized;
-            var offset = (right * (selectedRoad.Lanes.Sum(l => l.WidthMetres.Value.Value) / 2 + 3)).AddTo(point);
+            var section=RoadCrossSection.At(selectedRoad,view.Geometry.Axis.StationAtParameter(parameter),view.Geometry.Axis.Length);
+            var offset = (right * (section.Boundaries[section.Boundaries.Length-1] + 3)).AddTo(point);
             HeightLabelPoint = offset;
             var bottom = frame.ToLocal(new WorldPoint(offset.X, 0.05, offset.Z)); var top = frame.ToLocal(offset);
             var tick = camera.transform.right * radius * 0.65f;
@@ -155,15 +195,18 @@ namespace TrafficSim.Rendering
         }
         public void ShowPreview(Road road, RoadGeometry geometry)
             => ShowPreviews(new[] { (road, geometry) });
-        public void ShowPreviews(IEnumerable<(Road road, RoadGeometry geometry)> candidates)
+        public void ShowPreviews(IEnumerable<(Road road, RoadGeometry geometry)> candidates,Color? tint=null)
         {
             ClearPreview();
-            foreach (var item in candidates)
+            var proposed=candidates.ToDictionary(p=>p.road.Id);
+            foreach (var item in proposed.Values)
             {
                 var preview = new RoadView(item.road, item.geometry, root, frame, picker, asphalt, marking, structureMaterial, false);
-                previews.Add(preview); preview.PreviewTint();
+                previews.Add(preview); preview.PreviewTint(tint??new Color(0.1f,0.75f,0.25f));
                 if (views.TryGetValue(item.road.Id, out var original)) original.Visible(false);
             }
+            var roads=views.Values.Where(v=>!proposed.ContainsKey(v.Road.Id)).Select(v=>v.Road).Concat(proposed.Values.Select(p=>p.road));
+            portOverlay.Set(new RoadPorts(roads,r=>proposed.TryGetValue(r.Id,out var preview)?preview.geometry.Axis:views[r.Id].Geometry.Axis,preferred:displayedDocument?.Entities.Values.OfType<LaneConnection>()));
         }
         public void ShowInvalid(IEnumerable<WorldPoint> points)
             => ShowGuide(points, new Color(1, 0.2f, 0.15f));
@@ -200,6 +243,7 @@ namespace TrafficSim.Rendering
             if (previewLine) previewLine.positionCount = 0;
             guidePoints = null;
             foreach (var view in views.Values) view.Visible(true);
+            portOverlay.Set(portSnapshot);
         }
         private void Rebase()
         {
@@ -222,6 +266,7 @@ namespace TrafficSim.Rendering
             if (snapMarker) Release(snapMarker.gameObject);
             if (snapDirection) Release(snapDirection.gameObject);
             if (heightRuler) Release(heightRuler.gameObject);
+            portOverlay.Dispose();
         }
         private static void Release(UnityEngine.Object owned)
         {
@@ -262,7 +307,7 @@ namespace TrafficSim.Rendering
                 mesh = new Mesh { name = "Road surface", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
                 mesh.vertices = vertices; mesh.normals = geometry.Vertices.Select(v => new Vector3((float)v.Normal.X, (float)v.Normal.Y, (float)v.Normal.Z)).ToArray();
                 mesh.uv = geometry.Vertices.Select(v => new Vector2((float)v.U, (float)v.V)).ToArray();
-                mesh.colors = geometry.Vertices.Select(v => v.Yellow ? new Color(1, 0.8f, 0.3f) : Color.white).ToArray();
+                mesh.colors = geometry.Vertices.Select(v => v.Roadside==LaneKind.Sidewalk||v.Roadside==LaneKind.SharedPath?new Color(0.55f,0.58f,0.58f):v.Roadside==LaneKind.Cycleway?new Color(0.5f,0.2f,0.17f):v.Roadside.HasValue?new Color(0.18f,0.2f,0.21f):v.Separator ? new Color(0.4f,0.65f,0.4f) : Color.white).ToArray();
                 triangles = geometry.SurfaceTriangles.ToArray(); mesh.subMeshCount = 2; mesh.SetTriangles(triangles, 0); mesh.SetTriangles(geometry.MarkingTriangles.ToArray(), 1); mesh.RecalculateBounds();
                 root.AddComponent<MeshFilter>().sharedMesh = mesh; renderer = root.AddComponent<MeshRenderer>(); renderer.sharedMaterials = new[] { asphalt, marking };
                 renderer.shadowCastingMode = registered ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -274,7 +319,7 @@ namespace TrafficSim.Rendering
             public void Rebase() { if (root) root.transform.position = frame.ToLocal(anchor); }
             public void Visible(bool value) { if (root) root.SetActive(value); }
             public void Tint(Color tint) { if (!renderer) return; var block = new MaterialPropertyBlock(); block.SetColor("_Tint", tint); renderer.SetPropertyBlock(block); }
-            public void PreviewTint() { if (!renderer) return; var block = new MaterialPropertyBlock(); block.SetColor("_BaseColor", new Color(0.1f, 0.75f, 0.25f)); renderer.SetPropertyBlock(block); }
+            public void PreviewTint(Color color) { if (!renderer) return; var block = new MaterialPropertyBlock(); block.SetColor("_BaseColor", color); renderer.SetPropertyBlock(block); }
             private WorldPoint? Raycast(Ray ray)
             {
                 Vector3 origin = ray.origin - root.transform.position; float nearest = float.PositiveInfinity;

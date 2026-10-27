@@ -1,6 +1,6 @@
 # E4 — prowadzenie, przyciąganie i podgląd budowy
 
-E4 rozbudowuje narzędzie E3. Mapa startuje pusta, wszystkie operacje wykonuje się w Game / Play Mode. B i N nadal przełączają prostą i ciąg krzywych, a ponowne naciśnięcie wraca do wyboru. Zatwierdzone punkty pozostają w historii; Escape odrzuca wyłącznie bieżącą, niezatwierdzoną propozycję.
+E4 rozbudowuje narzędzie E3. Mapa startuje pusta, wszystkie operacje wykonuje się w Game / Play Mode. B i N nadal przełączają prostą i ciąg krzywych, a ponowne naciśnięcie wraca do wyboru. Zatwierdzone punkty pozostają w historii; Escape odrzuca wyłącznie bieżącą, niezatwierdzoną propozycję. E4 zaakceptowano i zapisano w commicie `6eac336`. Nowe przekroje i pasy E5 opisano w [LANES_AND_PROFILES.md](LANES_AND_PROFILES.md).
 
 ## Sterowanie i ręczny odbiór
 

@@ -21,11 +21,11 @@ Panel E2 to wstępny interfejs funkcji produktu, nie docelowy projekt UI. Użytk
 | F | Wycentrowanie zaznaczenia |
 | Escape | Odznaczenie |
 | G | Widoczność siatki |
-| H | Przyciąganie wskazywanego punktu do siatki 0,5 m |
+| H | Przyciąganie wskazywanego punktu do siatki 5 m; domyślnie włączone |
 
-Wprowadzanie liczb w panelu blokuje skróty kamery; kliknięcie mapy zwalnia fokus pola. Najpierw sprawdzane jest UI, dopiero potem świat. Przeciąganie rozpoczęte na panelu nie przesuwa kamery. Gęstość siatki widoku dobierana jest z szeregu 1/2/5 × potęga 10; nie zmienia kroku przyciągania. Można przyciągać przy ukrytej siatce. Na granicy mapy punkt jest ograniczany do jej obszaru.
+Wprowadzanie liczb w panelu blokuje skróty kamery; kliknięcie mapy zwalnia fokus pola. Najpierw sprawdzane jest UI, dopiero potem świat. Przeciąganie rozpoczęte na panelu nie przesuwa kamery. Po poprawkach E5 siatka widoku ma stały krok 5 m, taki sam jak przyciąganie; zoom nie zmienia tego kroku. Można przyciągać przy ukrytej siatce. Na granicy mapy punkt jest ograniczany do jej obszaru.
 
-Pole wysokości ustawia poziom płaszczyzny wskazywania w metrach Y. Filtr wysokości ogranicza trafienia zarejestrowanych obiektów do ±1,5 m od tego poziomu. Wyłączenie filtra umożliwia wybór różnych poziomów; nie tworzy drogi ani wiaduktu. Page Up/Down pozostają do narzędzia wysokości w E9.
+Pole „Nowe punkty Y” ustawia wysokość swobodnego początku nowej drogi. Podnoszenie i kontynuacja istniejącej drogi go nie zmieniają. Wybieranie, obrys i przeciąganie zaczepów działają na wszystkich wysokościach. Domyślnie wyłączony filtr budowania może ograniczyć wyłącznie cele przyciągania podczas budowania do ±1,5 m od ustawionego poziomu. Kolejne punkty krzywej są wskazywane na płaszczyźnie wysokości jej końca. Page Up/Down pozostają do narzędzia wysokości w E9.
 
 Po poprawce wizualnej E4 poziom edycji nie przestawia kamery. Siatka odniesienia pozostaje na gruncie Y=0; podniesienie wybranej drogi nie unosi jej razem z siatką. Jawne F centruje widok na wysokości zaznaczonego obiektu, a Home/R na mapie. Widok V pokazuje poglądowe podpory i cienie oraz miarkę wysokości zaznaczenia. Szczegóły ograniczeń podpór: [ROAD_BUILDING.md](ROAD_BUILDING.md).
 
@@ -39,7 +39,7 @@ Rozmiar X/Z zmienia się przy zachowaniu środka obszaru. Operacja ma undo/redo 
 - `IHeightField` / `FlatHeightField` stanowi punkt odpytywania podłoża. Obecne podłoże ma wszędzie wysokość 0. Wskazywanie aktywnego poziomu jest przecięciem promienia z płaszczyzną; trafianie w przyszły nierówny teren wymaga adaptera powierzchni.
 - `SpatialIndex<TKey>` jest rzadkim indeksem komórek X/Z, z dokładnym filtrem obwiedni 3D. Wstawienie i usunięcie aktualizuje tylko komórki danego obiektu. Bardzo długie obiekty i duże zapytania mają ścieżkę bez tworzenia milionów komórek.
 - `RoadSpatialIndex` synchronizuje obwiednie danych osi i szerokości pasów po zmianie migawki dokumentu. Aktualizuje zmienione drogi i usuwa stare wpisy. To konserwatywna faza wyszukiwania kandydatów, nie dokładna geometria nawierzchni. Przegląd katalogu przy zmianie dokumentu pozostaje kosztem startowej implementacji; optymalizacja dużych map jest w E14.
-- `WorldPicker` daje widokom rejestrację obwiedni i dokładnego testu promienia, z referencją właściciela, opcjonalnego pasa oraz rodzajem celu. Priorytet: uchwyt → pas → droga → pozostały obiekt; w ramach rodzaju najbliższe trafienie, następnie ID. Sama obwiednia nie staje się trafieniem. Odcinki drogi, pasy, uchwyty i węzły zarejestrują rzeczywiste widoki w E3–E7. Na pustej mapie wybierany jest punkt, nie niewidoczna droga z dokumentu.
+- `WorldPicker` daje widokom rejestrację obwiedni i dokładnego testu promienia, z referencją właściciela, opcjonalnego pasa oraz rodzajem celu. Najpierw ogranicza wybór do najbliższej warstwy (0,5 m różnicy wysokości wzdłuż promienia), aby niższe ukryte uchwyty nie przejmowały kliknięć przez wiadukt. W obrębie warstwy priorytet to uchwyt → pas → droga → pozostały obiekt; w ramach rodzaju najbliższe trafienie, następnie ID. Sama obwiednia nie staje się trafieniem. Na pustej mapie wybierany jest punkt, nie niewidoczna droga z dokumentu.
 - `MapGridView` generuje jeden przycięty do mapy czworokąt i materiał siatki z antyaliasingiem. Faza linii liczona jest względem początku dokumentu, więc przesunięcie początku świata nie przesuwa siatki. Obiekty Mesh i Material istnieją tylko podczas pracy aplikacji i są zwalniane po jej zakończeniu.
 - Akcje kamery znajdują się w mapie `Editor` istniejącego `InputSystem_Actions.inputactions`; zachowano mapę `UI` i GUID assetu. Usunięto nieużywaną szablonową mapę `Player`. Aplikacja korzysta z własnej instancji akcji, którą wyłącza wraz z komponentem. Przyjęto domyślny, znormalizowany scroll Input System 6.7.
 
@@ -56,7 +56,7 @@ Nie dodano pakietów, edytorowych narzędzi diagnostycznych ani scen demonstracy
 
 1. Sprawdź WASD, Shift, przeciąganie ŚPM i zoom pod kursorem. Oceń szybkość i kierunki sterowania.
 2. Obróć Q/E, przełącz V/T, zaznacz punkt LPM i użyj F. R powinno odtworzyć widok domyślny.
-3. Wyłącz siatkę G, włącz przyciąganie H i obserwuj współrzędne przy przesuwaniu myszy. Powinny zmieniać się co 0,5 m również bez widocznych linii.
+3. Przyciąganie H startuje włączone, z krokiem 5 m. Wyłącz siatkę G i obserwuj współrzędne przy przesuwaniu myszy — powinny nadal zmieniać się co 5 m. G pokazuje siatkę o tym samym kroku, niezależnie od zoomu.
 4. Przewiń panel, zmień wymiary np. na 400 × 300 m i zastosuj. Sprawdź granicę mapy oraz „Cofnij”/„Ponów”.
 5. Wpisz liczbę w polu i sprawdź, że klawisze nie przesuwają kamery podczas edycji. Kółko nad panelem powinno przewijać panel, a nie przybliżać mapę.
 6. Jeśli coś jest niewygodne lub nie działa, podaj skrót i widok oraz ewentualny komunikat konsoli. Klikanie rzeczywistych dróg/pasów i zachowanie na mostach będzie sprawdzane po dodaniu tych obiektów.

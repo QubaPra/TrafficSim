@@ -18,20 +18,26 @@ namespace TrafficSim.Network
             { Parameter = parameter; Station = station; Point = point; Ports = ports; }
         }
         public static Road[] SetLevel(MapDocument document, Road selected, double height, double? laneWidth = null, double tolerance = 0.01)
+            =>SetLevels(document,new[]{selected},height,laneWidth,tolerance);
+        public static Road[] SetLevels(MapDocument document,IEnumerable<Road> roadsToLevel,double height,double? laneWidth=null,double tolerance=0.01)
         {
             if (Math.Abs(Measurements.Finite(height, nameof(height))) > 10000) throw new ArgumentOutOfRangeException(nameof(height));
             Measurements.Positive(tolerance, nameof(tolerance));
-            if (!document.Entities.TryGetValue(selected.Id, out var stored) || !ReferenceEquals(stored, selected)) throw new ArgumentException("Nieaktualna droga do edycji.");
+            var selection=roadsToLevel.Distinct().ToArray();var ids=new HashSet<EntityId>(selection.Select(r=>r.Id));
+            foreach(var selected in selection)if (!document.Entities.TryGetValue(selected.Id, out var stored) || !ReferenceEquals(stored, selected)) throw new ArgumentException("Nieaktualna droga do edycji.");
             if (laneWidth.HasValue) RoadAuthoring.ValidateParameters(laneWidth.Value, height);
-            var sourceAxis = AlignmentTable.Build(selected.Alignment, selected.Elevation);
-            var sourceAnchors = Anchors(selected, sourceAxis);
+            var sourceAnchors = selection.SelectMany(r=>Anchors(r,AlignmentTable.Build(r.Alignment,r.Elevation))).ToArray();
+            var result=new List<Road>();
+            foreach(var selected in selection)
+            {
             var flat = new ReferenceAlignment(selected.Alignment.Segments.Select(s => s.Kind == SegmentKind.Line ?
                 AlignmentSegment.Line(Flat(s.Start), Flat(s.End)) : AlignmentSegment.Bezier(Flat(s.Start), Flat(s.Control1), Flat(s.Control2), Flat(s.End))));
-            var lanes = laneWidth.HasValue ? selected.Lanes.Select(l => new Lane(l.Id, l.Direction, new MeasuredValue(laneWidth.Value, DataStatus.Manual))) : selected.Lanes;
-            var result = new List<Road> { new Road(selected.Id, selected.Name, flat, lanes, ElevationProfile.Constant(height)) };
+            var lanes = laneWidth.HasValue ? selected.Lanes.Select(l => l.IsMotorLane?l.WithWidth(laneWidth.Value):l) : selected.Lanes;
+            result.Add(selected.With(alignment: flat,lanes: lanes,elevation: ElevationProfile.Constant(height)));
+            }
             foreach (var road in document.Entities.Values.OfType<Road>())
             {
-                if (road.Id == selected.Id) continue;
+                if (ids.Contains(road.Id)) continue;
                 var axis = AlignmentTable.Build(road.Alignment, road.Elevation);
                 var anchors = Anchors(road, axis);
                 var touching = anchors.Where(a => sourceAnchors.Any(b => Near(a.Point, b.Point) || a.Ports.Any(p => b.Ports.Any(q => Near(p, q))))).ToArray();
@@ -41,8 +47,7 @@ namespace TrafficSim.Network
                 // Unchanged geometric knots are boundary conditions: attached branches there must not move.
                 foreach (var anchor in anchors) Put(anchor.Station, road.Elevation.HeightAt(anchor.Station));
                 foreach (var anchor in touching) Put(anchor.Station, height - axis.AxisPoint(anchor.Parameter).Y);
-                result.Add(new Road(road.Id, road.Name, road.Alignment, road.Lanes,
-                    new ElevationProfile(keys.Select(k => new ElevationKey(k.Key, k.Value)))));
+                result.Add(road.With(elevation: new ElevationProfile(keys.Select(k => new ElevationKey(k.Key, k.Value)))));
                 void Put(double station, double value)
                 {
                     foreach (var near in keys.Keys.Where(k => Math.Abs(k - station) < 1e-7).ToArray()) keys.Remove(near);
@@ -63,13 +68,13 @@ namespace TrafficSim.Network
                 if (widthsKnown && (i == 0 || i == result.Length - 1))
                 {
                     var tangent = axis.AxisDerivative(i); var right = new Vector3d(tangent.Z, 0, -tangent.X).Normalized;
-                    double offset = -road.Lanes.Sum(l => l.WidthMetres.Value.Value) / 2;
-                    ports = new WorldPoint[road.Lanes.Count];
+                    var section=RoadCrossSection.At(road,axis.StationAtParameter(i),axis.Length);
+                    var activePorts=new List<WorldPoint>();
                     for (int lane = 0; lane < road.Lanes.Count; lane++)
                     {
-                        double width = road.Lanes[lane].WidthMetres.Value.Value;
-                        ports[lane] = (right * (offset + width / 2)).AddTo(point); offset += width;
+                        if(road.Lanes[lane].IsTrafficLane && section.Widths[lane]>0.05)activePorts.Add((right * section.Centre(lane)).AddTo(point));
                     }
+                    ports=activePorts.ToArray();
                 }
                 result[i] = new Anchor(i, axis.StationAtParameter(i), point, ports);
             }

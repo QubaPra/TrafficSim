@@ -44,12 +44,28 @@ namespace TrafficSim.Commands
         {
             public readonly string Description;
             public readonly MapDocument Before, After;
-            public Entry(string description, MapDocument before, MapDocument after) { Description = description; Before = before; After = after; }
+            public readonly EditorSelection SelectionBefore;
+            public EditorSelection SelectionAfter;
+            public Entry(string description, MapDocument before, MapDocument after, EditorSelection selectionBefore, EditorSelection selectionAfter)
+            { Description=description; Before=before; After=after; SelectionBefore=selectionBefore; SelectionAfter=selectionAfter; }
         }
         private readonly List<Entry> undo = new List<Entry>();
         private readonly Stack<Entry> redo = new Stack<Entry>();
         private readonly int capacity;
         public MapDocument Document { get; private set; }
+        public EditorSelection Selection { get; private set; } = EditorSelection.Empty;
+        public void Select(IEnumerable<EntityId> roads,EntityId? active=null,WorldPoint? point=null,bool record=true)
+        {
+            var next=new EditorSelection(roads,active,point).Filter(Document);
+            bool same=Selection.SameTargets(next);
+            if(record && !same)
+            {
+                undo.Add(new Entry("Zmień zaznaczenie",Document,Document,Selection,next));
+                if(undo.Count>capacity)undo.RemoveAt(0);redo.Clear();
+            }
+            else if(!record && undo.Count>0 && ReferenceEquals(undo[undo.Count-1].After,Document))undo[undo.Count-1].SelectionAfter=next;
+            Selection=next;
+        }
         public bool CanUndo => undo.Count > 0;
         public bool CanRedo => redo.Count > 0;
         public EditHistory(MapDocument document, int capacity = 128)
@@ -100,10 +116,12 @@ namespace TrafficSim.Commands
         private ChangeSet Publish(string description, MapDocument before, MapDocument after)
         {
             var changes = new ChangeSet(description, before, after);
-            undo.Add(new Entry(description, before, after));
+            var nextSelection=Selection.Filter(after);
+            undo.Add(new Entry(description, before, after,Selection,nextSelection));
             if (undo.Count > capacity) undo.RemoveAt(0);
             redo.Clear();
             Document = after;
+            Selection=nextSelection;
             return changes;
         }
 
@@ -111,18 +129,20 @@ namespace TrafficSim.Commands
         {
             if (!CanUndo) throw new InvalidOperationException("Nothing to undo.");
             var entry = undo[undo.Count - 1];
-            var target = entry.Before.WithEntities(entry.Before.Entities.Values, checked(Document.Revision + 1));
+            var target = ReferenceEquals(entry.Before,entry.After)?Document:entry.Before.WithEntities(entry.Before.Entities.Values, checked(Document.Revision + 1));
             var changes = new ChangeSet("Undo: " + entry.Description, Document, target);
             undo.RemoveAt(undo.Count - 1); redo.Push(entry); Document = target;
+            Selection=entry.SelectionBefore.Filter(target);
             return changes;
         }
         public ChangeSet Redo()
         {
             if (!CanRedo) throw new InvalidOperationException("Nothing to redo.");
             var entry = redo.Peek();
-            var target = entry.After.WithEntities(entry.After.Entities.Values, checked(Document.Revision + 1));
+            var target = ReferenceEquals(entry.Before,entry.After)?Document:entry.After.WithEntities(entry.After.Entities.Values, checked(Document.Revision + 1));
             var changes = new ChangeSet("Redo: " + entry.Description, Document, target);
             redo.Pop(); undo.Add(entry); Document = target;
+            Selection=entry.SelectionAfter.Filter(target);
             return changes;
         }
     }

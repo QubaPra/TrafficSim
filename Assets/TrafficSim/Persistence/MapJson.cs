@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 3;
+        public const int CurrentSchemaVersion = 4;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -83,12 +83,17 @@ namespace TrafficSim.Persistence
             Roads = map.Entities.Values.OfType<Road>().OrderBy(r => r.Id).Select(r => new RoadDto
             {
                 Id = r.Id.ToString(), Name = r.Name,
+                Anchor=r.Anchor.ToString(), LateralOffset=r.LateralOffset, LeftMarking=r.LeftMarking.ToString(),
+                LaneRelations=r.LaneRelations.Select(x=>new LaneRelationDto { Id=x.Id.ToString(),From=x.From.ToString(),To=x.To.ToString(),Kind=x.Kind.ToString(),Start=x.Start,End=x.End }).ToArray(),
                 Elevation = r.Elevation.Keys.Select(k => new ElevationDto { Station = k.Station, Height = k.Height }).ToArray(),
                 Segments = r.Alignment.Segments.Select(s => new SegmentDto
                 {
                     Kind = s.Kind.ToString(), Start = ToDto(s.Start), Control1 = ToDto(s.Control1), Control2 = ToDto(s.Control2), End = ToDto(s.End)
                 }).ToArray(),
-                Lanes = r.Lanes.Select(l => new LaneDto { Id = l.Id.ToString(), Direction = l.Direction.ToString(), WidthMetres = ToDto(l.WidthMetres) }).ToArray()
+                Lanes = r.Lanes.Select(l => new LaneDto { Id = l.Id.ToString(), Direction = l.Direction.ToString(), WidthMetres = ToDto(l.WidthMetres),
+                    Kind=l.Kind.ToString(), Access=(int)l.Access, RightMarking=l.RightMarking.ToString(), Turns=(int)l.Turns, Carriageway=l.Carriageway,
+                    WidthProfile=l.WidthProfile==null?null:new WidthProfileDto { Coordinate=l.WidthProfile.Coordinate.ToString(),Keys=l.WidthProfile.Keys.Select(k=>new WidthKeyDto {Position=k.Position,Width=k.Width}).ToArray() }
+                }).ToArray()
             }).ToArray(),
             Connections = map.Entities.Values.OfType<LaneConnection>().OrderBy(c => c.Id).Select(c => new ConnectionDto
             { Id = c.Id.ToString(), From = ToDto(c.From), To = ToDto(c.To) }).ToArray(),
@@ -136,9 +141,13 @@ namespace TrafficSim.Persistence
                     }
                 });
                 var lanes = Required(r.Lanes).Select(l =>
-                { Required(l); return new Lane(EntityId.Parse(l.Id), ParseEnum<LaneDirection>(l.Direction), FromDto(l.WidthMetres)); });
+                { Required(l); return new Lane(EntityId.Parse(l.Id), ParseEnum<LaneDirection>(l.Direction), FromDto(l.WidthMetres), ParseEnum<LaneKind>(l.Kind),
+                    (VehicleAccess)l.Access,ParseEnum<BoundaryMarking>(l.RightMarking),(LaneTurns)l.Turns,
+                    l.WidthProfile==null?null:new LaneWidthProfile(Required(l.WidthProfile.Keys).Select(k=>{Required(k);return new LaneWidthKey(k.Position,k.Width);}),ParseEnum<WidthCoordinate>(l.WidthProfile.Coordinate)),l.Carriageway); });
                 entities.Add(new Road(EntityId.Parse(r.Id), r.Name, new ReferenceAlignment(segments), lanes,
-                    new ElevationProfile(Required(r.Elevation).Select(k => { Required(k); return new ElevationKey(k.Station, k.Height); }))));
+                    new ElevationProfile(Required(r.Elevation).Select(k => { Required(k); return new ElevationKey(k.Station, k.Height); })),
+                    ParseEnum<CrossSectionAnchor>(r.Anchor),r.LateralOffset,ParseEnum<BoundaryMarking>(r.LeftMarking),
+                    Required(r.LaneRelations).Select(x=>{Required(x);return new LaneRelation(EntityId.Parse(x.Id),EntityId.Parse(x.From),EntityId.Parse(x.To),ParseEnum<LaneRelationKind>(x.Kind),x.Start,x.End);} )));
             }
             foreach (var c in Required(dto.Connections))
             { Required(c); entities.Add(new LaneConnection(EntityId.Parse(c.Id), FromDto(c.From), FromDto(c.To))); }
@@ -178,6 +187,22 @@ namespace TrafficSim.Persistence
                     road.Elevation = new[] { new ElevationDto { Station = 0, Height = 0 } };
                 }
                 dto.SchemaVersion = 3;
+            }
+            if(dto.SchemaVersion==3)
+            {
+                foreach(var road in dto.Roads ?? throw new InvalidDataException("Missing roads."))
+                {
+                    if(road==null || road.Anchor!=null || road.LaneRelations!=null) throw new InvalidDataException("V3 cannot declare V4 cross-sections.");
+                    road.Anchor="Centre"; road.LeftMarking="Solid"; road.LateralOffset=0; road.LaneRelations=Array.Empty<LaneRelationDto>();
+                    var lanes=road.Lanes ?? throw new InvalidDataException("Missing lanes.");
+                    for(int i=0;i<lanes.Length;i++)
+                    {
+                        var lane=lanes[i] ?? throw new InvalidDataException("Missing lane.");
+                        if(lane.Kind!=null || lane.WidthProfile!=null) throw new InvalidDataException("V3 cannot declare V4 lanes.");
+                        lane.Kind="Driving"; lane.Access=(int)VehicleAccess.All; lane.RightMarking=i==lanes.Length-1?"Solid":"Dashed"; lane.Turns=(int)LaneTurns.Straight;
+                    }
+                }
+                dto.SchemaVersion=4;
             }
             switch (dto.SchemaVersion)
             {

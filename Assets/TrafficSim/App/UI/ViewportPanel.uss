@@ -1,5 +1,6 @@
 .viewport-root { flex-grow: 1; color: #e9f0f2; font-size: 14px; }
 .document-root, .viewport-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.selection-overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .panel { width: 310px; max-width: 80%; height: 345px; max-height: 82%; margin: 12px; padding: 14px; background-color: rgba(20, 30, 36, 0.96); border-radius: 8px; border-width: 1px; border-color: #40525d; }
 .panel.expanded { height: 82%; }
 .hidden { display: none; }
@@ -33,6 +34,26 @@ Button.tool-selected:hover { background-color: #2288a9; }
 .invalid { color: #ff8b80; }
 .height-hint { position: absolute; left: 0; top: 0; max-width: 200px; padding: 7px; background-color: rgba(12,24,30,0.94); color: #a7eaff; border-width: 1px; border-color: #73bdcf; border-radius: 4px; white-space: normal; font-size: 13px; }
 .height-hint.invalid { color: #ff8b80; border-color: #ff8b80; }
+.lane-card { margin-top: 8px; padding: 7px; border-width: 1px; border-color: #476471; border-radius: 4px; }
+.lane-card > .row { align-items: center; }
+.lane-card > .row > Label { flex-grow: 1; }
+.lane-card > .row > Button { padding: 3px; min-height: 24px; }
+.unity-base-popup-field__input { background-color: #101d24; color: #edf5f8; border-width: 1px; border-color: #587381; padding: 4px; flex-grow: 1; flex-direction: row; align-items: center; }
+.unity-base-popup-field__text { color: #edf5f8; flex-grow: 1; }
+.unity-base-popup-field__arrow { width: 6px; height: 6px; border-right-width: 2px; border-bottom-width: 2px; border-color: #c5dce6; rotate: 45deg; margin-left: 5px; margin-right: 3px; }
+.unity-base-dropdown { background-color: transparent; border-width: 0; color: #edf5f8; font-size: 14px; }
+.unity-base-dropdown__container-outer { background-color: #1c303b; border-width: 1px; border-color: #688693; border-radius: 4px; }
+.unity-base-dropdown__container-inner { background-color: #1c303b; color: #edf5f8; }
+.unity-base-dropdown__item-content { color: #edf5f8; flex-direction: row; align-items: center; }
+.unity-base-dropdown__label { white-space: nowrap; flex-grow: 1; }
+.unity-base-field__mixed-value { color: #ffdb99; }
+.unity-base-dropdown__item { color: #edf5f8; padding: 7px; }
+.unity-base-dropdown__item:hover { background-color: #286a83; }
+.unity-toggle { flex-direction: row; margin-top: 4px; align-items: center; }
+.unity-toggle__input { flex-direction: row; align-items: center; }
+.unity-toggle__checkmark { width: 13px; height: 13px; margin-right: 6px; border-width: 1px; border-color: #8cb0bf; }
+.unity-toggle:checked .unity-toggle__checkmark { background-color: #62caeb; }
+#laneEditor .number > Label { width: 100px; }
 Button:disabled { color: #78858b; background-color: #26353d; }
 .number { flex-direction: row; align-items: center; height: 30px; margin: 4px 0; flex-shrink: 0; }
 .number > Label { width: 135px; flex-shrink: 0; color: #d4e2e7; }

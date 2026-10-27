@@ -11,13 +11,25 @@
             </ui:VisualElement>
             <ui:Button name="continueTool" text="Kontynuuj zaznaczoną drogę" tooltip="C · Zaznacz drogę blisko jej końca. Nowy ciąg zacznie się dokładnie na tym końcu, z jego kierunkiem i wysokością." focusable="false" />
             <ui:Label name="previewBadge" text="Gotowy" class="preview-badge" />
+            <ui:Button name="lanesToggle" text="Pasy i przekrój" tooltip="Parametry zaznaczonych fragmentów. Każda poprawna zmiana jest stosowana od razu i ma undo." focusable="false" />
+            <ui:VisualElement name="laneEditor" class="hidden">
+                <ui:Label name="profileSelection" class="help" />
+                <ui:DropdownField name="roadPreset" label="Szablon" class="number" />
+                <ui:VisualElement name="laneControls" />
+                <ui:VisualElement name="laneRows" />
+                <ui:Button name="addLane" text="Dodaj pas po prawej" focusable="false" />
+                <ui:Label text="Relacje wewnątrz drogi" class="section" />
+                <ui:VisualElement name="laneRelations" />
+                <ui:Button name="addLaneRelation" text="Dodaj relację pasów" focusable="false" />
+                <ui:Label name="laneReport" class="message" />
+                <ui:Button name="laneDebugToggle" text="Informacje o pasach" tooltip="Identyfikatory, kierunki, szerokości na końcach i liczba relacji." focusable="false" />
+                <ui:Label name="laneDebug" class="help hidden" />
+            </ui:VisualElement>
             <ui:Button name="propertiesToggle" text="Parametry drogi" tooltip="Ustawienia nowych odcinków lub parametry do zastosowania w zaznaczonej drodze." focusable="false" />
             <ui:VisualElement name="roadProperties" class="hidden">
-                <ui:DoubleField name="laneWidth" label="Szerokość pasa [m]" value="3.5" class="number" tooltip="Nowa droga ma dwa pasy: 3,5 m na pas oznacza 7 m całej jezdni. Zatwierdź Enterem lub opuść pole. Zakres 2–10 m." />
+                <ui:DoubleField name="laneWidth" label="Szerokość pasa [m]" value="3.5" class="number" tooltip="Jednakowa szerokość pasów ruchu; separator i pobocze zachowują swoją szerokość. Szczegółowa edycja jest w Pasy i przekrój. Enter zatwierdza, zakres 2–10 m." />
                 <ui:DoubleField name="endHeight" label="Koniec Y [m]" value="0" class="number" tooltip="Nowa droga: wysokość następnego punktu. Wybierz istniejący odcinek i użyj Ustaw poziom, aby podnieść go w całości, razem z przyłączonymi końcami sąsiadów. Enter zatwierdza wartość." />
                 <ui:Label name="parameterSummary" class="help" />
-                <ui:Button name="applySelected" text="Zastosuj szerokość" tooltip="Zmień szerokości pasów zaznaczonego odcinka, zachowując jego profil wysokości." focusable="false" />
-                <ui:Button name="applyElevation" text="Ustaw poziom odcinka" tooltip="Wariant A: cały zaznaczony odcinek na podanej wysokości. Połączone końce sąsiadów podążają za nim, ich pozostałe kotwice zachowują wysokość. Ctrl+Z cofa całą operację." focusable="false" />
                 <ui:Label text="Precyzja budowy" class="section" />
                 <ui:Button name="angleLock" text="Blokuj kąt [K]" tooltip="K zamraża bieżący kąt. Shift tymczasowo prowadzi co 15°. Wpisanie kąta również włącza blokadę." focusable="false" />
                 <ui:DoubleField name="buildAngle" label="Kąt [°]" value="0" class="number" tooltip="Kąt osi względem +X mapy. Enter zatwierdza i blokuje wartość." />
@@ -28,11 +40,11 @@
             <ui:Button name="settingsToggle" text="Widok i mapa" tooltip="Rozwiń siatkę, przyciąganie, poziom wskazywania i granice mapy." focusable="false" />
             <ui:VisualElement name="viewSettings" class="hidden">
                 <ui:Button name="toggleGrid" text="Siatka" tooltip="G · Ukrycie linii nie wyłącza przyciągania." focusable="false" />
-                <ui:Button name="toggleSnap" text="Przyciąganie do siatki" tooltip="H · Siatka 0,5 m. Osobno można przełączyć przyciąganie do dróg. Alt chwilowo wyłącza oba rodzaje." focusable="false" />
-                <ui:Button name="roadSnap" text="Przyciąganie do dróg" tooltip="Końce, węzły i osie dróg. Tab przełącza pobliskie cele, Alt chwilowo wyłącza całe przyciąganie. Ctrl wskazuje porty pasów." focusable="false" />
+                <ui:Button name="toggleSnap" text="Przyciąganie do siatki" tooltip="H · Przyciąganie co 5 m, domyślnie włączone. G pokazuje tę samą siatkę. Alt chwilowo wyłącza przyciąganie." focusable="false" />
+                <ui:Button name="roadSnap" text="Przyciąganie do dróg" tooltip="Wybierz: przeciągnij pierścień pasa X na zaczep Y. Dopasuje się cały koniec drogi i pozostałe pasujące pasy. Działa też podczas budowania. Tab zmienia cel, Alt wyłącza przyciąganie. Shift przesuwa istniejące wspólne połączenie. Zielony: połączone; bursztynowy: brak kontynuacji; czerwony: niezgodność." focusable="false" />
                 <ui:Button name="tangentSnap" text="Styczne" tooltip="Dopasowanie poziomego kierunku na końcu drogi i podczas kontynuacji." focusable="false" />
-                <ui:DoubleField name="pickHeight" label="Poziom edycji [m]" value="0" class="number" tooltip="Poziom wskazywania i początek nowej drogi. Siatka pozostaje na gruncie Y=0, a kamera nie podnosi się automatycznie." />
-                <ui:Button name="toggleHeightFilter" text="Filtr wysokości" tooltip="Wyłącz, aby wybierać także drogi na innych wysokościach." focusable="false" />
+                <ui:DoubleField name="pickHeight" label="Nowe punkty Y [m]" value="0" class="number" tooltip="Wysokość swobodnego początku nowej drogi. Istniejące drogi wybierasz na wszystkich poziomach. Siatka pozostaje na gruncie Y=0." />
+                <ui:Button name="toggleHeightFilter" text="Filtr budowania" tooltip="Opcjonalnie ogranicza przyciąganie przy budowaniu do wysokości nowych punktów. Nie ogranicza wybierania, zaznaczania ani przesuwania istniejących dróg." focusable="false" />
                 <ui:DoubleField name="mapWidth" label="Szerokość X [m]" value="2048" class="number" />
                 <ui:DoubleField name="mapLength" label="Długość Z [m]" value="2048" class="number" />
                 <ui:Button name="applyArea" text="Zastosuj rozmiar" focusable="false" />

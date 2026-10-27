@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrafficSim.Core;
+using TrafficSim.Geometry;
+
+namespace TrafficSim.Network
+{
+    public enum PortState { Connected, Open, WrongDirection, Misaligned, Incompatible, Occupied }
+    public sealed class RoadPort
+    {
+        public LaneEndpoint Endpoint { get; }
+        public WorldPoint Point { get; }
+        public Vector3d Travel { get; }
+        public VehicleAccess Access { get; }
+        public double Width { get; }
+        public bool Exit { get; }
+        public PortState State { get; internal set; }=PortState.Open;
+        public RoadPort Peer { get; internal set; }
+        internal RoadPort(Road road,Lane lane,RoadEnd end,WorldPoint point,Vector3d tangent,double width)
+        {Endpoint=new LaneEndpoint(road.Id,lane.Id,end);Point=point;Travel=tangent*(lane.Direction==LaneDirection.AlongAlignment?1:-1);Exit=(lane.Direction==LaneDirection.AlongAlignment)==(end==RoadEnd.End);Access=lane.Access;Width=width;}
+    }
+    /// <summary>Direct end sockets only. Spatial buckets avoid quadratic scans; junction movements belong to E6/E7.</summary>
+    public sealed class RoadPorts
+    {
+        public IReadOnlyList<RoadPort> Ports { get; }
+        public RoadPorts(IEnumerable<Road> roads,Func<Road,AlignmentTable> getAxis=null,double tolerance=0.2,IEnumerable<LaneConnection> preferred=null)
+        {
+            var ports=new List<RoadPort>();
+            foreach(var road in roads.OrderBy(r=>r.Id))
+            {
+                var axis=getAxis?.Invoke(road)??AlignmentTable.Build(road.Alignment,road.Elevation);
+                foreach(var end in new[]{RoadEnd.Start,RoadEnd.End})
+                {
+                    double parameter=end==RoadEnd.Start?0:road.Alignment.Segments.Count,station=end==RoadEnd.Start?0:axis.Length;
+                    var section=RoadCrossSection.At(road,station,axis.Length);var tangent=axis.AxisDerivative(parameter).Normalized;var right=new Vector3d(tangent.Z,0,-tangent.X).Normalized;
+                    for(int i=0;i<road.Lanes.Count;i++)if(road.Lanes[i].IsTrafficLane && section.Widths[i]>0.05)
+                        ports.Add(new RoadPort(road,road.Lanes[i],end,(right*section.Centre(i)).AddTo(axis.PointAt(parameter)),tangent,section.Widths[i]));
+                }
+            }
+            var buckets=new Dictionary<(long x,long y,long z),List<RoadPort>>();
+            (long x,long y,long z) Cell(WorldPoint p)=>((long)Math.Floor(p.X/tolerance),(long)Math.Floor(p.Y/tolerance),(long)Math.Floor(p.Z/tolerance));
+            foreach(var p in ports){var key=Cell(p.Point);if(!buckets.TryGetValue(key,out var list))buckets.Add(key,list=new List<RoadPort>());list.Add(p);}
+            bool Compatible(RoadPort a,RoadPort b)=>a.Exit!=b.Exit&&(a.Access&b.Access)!=VehicleAccess.None&&Vector3d.Dot(a.Travel,b.Travel)>0.98;
+            var byEnd=ports.ToDictionary(p=>(p.Endpoint.RoadId,p.Endpoint.LaneId,p.Endpoint.End));
+            foreach(var connection in (preferred??Array.Empty<LaneConnection>()).OrderBy(c=>c.Id))
+            {
+                if(!byEnd.TryGetValue((connection.From.RoadId,connection.From.LaneId,connection.From.End),out var a)||!byEnd.TryGetValue((connection.To.RoadId,connection.To.LaneId,connection.To.End),out var b))continue;
+                if(a.Peer==null&&b.Peer==null&&Compatible(a,b)&&Vector3d.Between(a.Point,b.Point).Length<=tolerance)
+                {a.Peer=b;b.Peer=a;a.State=b.State=PortState.Connected;}
+            }
+            foreach(var port in ports)
+            {
+                var cell=Cell(port.Point);var nearby=new List<RoadPort>();
+                for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++)
+                    if(buckets.TryGetValue((cell.x+x,cell.y+y,cell.z+z),out var list))nearby.AddRange(list.Where(p=>!ReferenceEquals(p,port)&&
+                        (p.Endpoint.RoadId!=port.Endpoint.RoadId||p.Endpoint.End!=port.Endpoint.End)&&Vector3d.Between(p.Point,port.Point).Length<=tolerance));
+                if(port.Peer!=null)continue;
+                var matching=nearby.Where(p=>p.Peer==null&&Compatible(p,port))
+                    .OrderBy(p=>Vector3d.Between(port.Point,p.Point).Length).ThenBy(p=>p.Endpoint.RoadId).ThenBy(p=>p.Endpoint.LaneId).FirstOrDefault();
+                if(matching!=null){port.Peer=matching;matching.Peer=port;port.State=matching.State=PortState.Connected;}
+                else if(nearby.Count>0)port.State=nearby.Any(p=>p.Peer!=null&&Compatible(p,port))?PortState.Occupied:nearby.All(p=>p.Exit==port.Exit)?PortState.WrongDirection:
+                    nearby.All(p=>(p.Access&port.Access)==VehicleAccess.None)?PortState.Incompatible:PortState.Misaligned;
+            }
+            Ports=ports.AsReadOnly();
+        }
+        public static bool Same(LaneEndpoint a,LaneEndpoint b)=>a.RoadId==b.RoadId && a.LaneId==b.LaneId && a.End==b.End;
+        public IEnumerable<LaneConnection> Connections(IEnumerable<LaneConnection> existing,ISet<EntityId> affected)
+        {
+            var old=existing.ToArray();
+            foreach(var port in Ports.Where(p=>p.Exit&&p.Peer!=null&&(affected.Contains(p.Endpoint.RoadId)||affected.Contains(p.Peer.Endpoint.RoadId))))
+            {
+                var match=old.FirstOrDefault(c=>Same(c.From,port.Endpoint)&&Same(c.To,port.Peer.Endpoint));
+                yield return match??new LaneConnection(EntityId.New(),port.Endpoint,port.Peer.Endpoint);
+            }
+        }
+    }
+}

@@ -124,5 +124,14 @@ namespace TrafficSim.Tests
             picker.Register(road, road, null, PickKind.Road, query, ignored => null);
             Assert.That(picker.TryPick(ray, frame, query, 0, 1, false, out hit), Is.False, "A broad-phase box must not become a precise hit.");
         }
+        [Test]
+        public void UpperRoadOccludesLowerHandlesWhenSelectingAcrossLevels()
+        {
+            var picker=new WorldPicker();var frame=new WorldFrame();var upper=EntityId.New();var lower=EntityId.New();
+            picker.Register(lower,lower,null,PickKind.Handle,Bounds3.Around(new WorldPoint(0,0.2,0),1),_=>new WorldPoint(0,0.2,0));
+            picker.Register(upper,upper,null,PickKind.Road,Bounds3.Around(new WorldPoint(0,8,0),1),_=>new WorldPoint(0,8,0));
+            Assert.That(picker.TryPick(new Ray(new Vector3(0,100,0),Vector3.down),frame,Bounds3.Around(default,200),0,1,false,out var hit),Is.True);
+            Assert.That(hit.OwnerId,Is.EqualTo(upper));Assert.That(hit.Kind,Is.EqualTo(PickKind.Road));
+        }
     }
 }

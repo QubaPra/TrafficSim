@@ -1,1 +1,2 @@
-/* Product controls are styled by ViewportPanel.uss; no dependency on the Editor theme. */
+/* Popups are siblings of UIDocument: install product styles on the whole runtime panel. */
+@import url("ViewportPanel.uss");

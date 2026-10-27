@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-26. Status: E1–E4 zaakceptowane; następny etap E5 — przekroje i pasy.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E5 zaakceptowane; E6 w realizacji.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -14,7 +14,7 @@ Aktywna lista etapów:
 - [x] E2 — współrzędne, interaktywna kamera, mapa i wskazywanie (zaakceptowany).
 - [x] E3 — geometria osi i pierwsza droga (zaakceptowany po poprawkach).
 - [x] E4 — narzędzie budowy, przyciąganie i podgląd poprawności (zaakceptowany po poprawkach wizualnych).
-- [ ] E5 — przekroje, pasy i ich edycja.
+- [x] E5 — przekroje, pasy i ich edycja (zaakceptowany).
 - [ ] E6 — topologia i kompilacja sieci.
 - [ ] E7 — skrzyżowania.
 - [ ] E8 — ronda i złożone połączenia.
@@ -311,6 +311,8 @@ Zadania:
 Odbiór: można zbudować ciąg dróg bez mikroszczelin i ręcznego wyrównywania. Escape nie zmienia dokumentu. Brakujące obliczenie walidacji jest oznaczone jako oczekujące, nie jako zielone pozwolenie.
 
 ### E5 — przekroje, pasy i ich edycja
+
+Wykonano: 12 parametrycznych presetów, edycję listy pasów i ich metadanych z zachowaniem ID, profile szerokości i zakotwiczenie przekroju, Merge/Split/LaneChange, oznakowanie i strzałki oraz raport skutków edycji referencji z atomowym undo/redo. Zapis v4 z migracją starszych map, dostosowane porty/kontynuacja i poglądowe podpory. Weryfikacja: 136 zaliczonych przypadków testowych, kontrola panelu/konstrukcji w Play Mode i rendering; bez buildu. Instrukcja i granice: [LANES_AND_PROFILES.md](LANES_AND_PROFILES.md). Bez commita przed akceptacją. Poprawki odbioru: automatyczna edycja parametrów, obrys dowolnego kształtu z zastępowaniem zaznaczenia, pola mieszane i wspólna historia wyboru oraz danych. Drugi odbiór: boki drogi, białe oznakowanie, stałe krótkie tapery, strzałka naprowadzająca, domyślne zaczepy pasów z bezpośrednimi LaneConnection i diagnostyką końców, poprawki szablonów i kotwic krzywej. Trzeci odbiór: wspólna rama łączenia dla budowania i przeciągania, utrzymanie stycznych sąsiadów i pętli, blokada zajętych grup, czerwony podgląd nawierzchni i anulowanie błędnego dropu, pobocza domyślne i siatka G/H 5 m. Czwarty odbiór: propagacja przez cały wspólny węzeł 4+2+2, filtrowanie niezgodnych zaczepów przed wyborem, edycja niezależna od wysokości nowych punktów i reset stycznej odłączanego końca. Następny E6 — topologia i kompilacja sieci.
 
 Zadania:
 

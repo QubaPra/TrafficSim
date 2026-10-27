@@ -29,11 +29,13 @@ E1 kopiuje katalog obiektów i waliduje cały dokument przy transakcji. Niezmien
 
 ## Format mapy
 
-`MapJson.Serialize/Deserialize` obsługuje UTF-8 JSON z nagłówkiem `format: TrafficSim.Map`. E1 wprowadził schemat v1; aktualny zapis po E3 ma `schemaVersion: 3`, jawne granice mapy i profil wysokości drogi. Zalecane rozszerzenie: `.trafficsim.json`. DTO są jawne, niezależne od klas domeny i Unity. Metadane określają jednostki i osie, a encje są sortowane po ID, dzięki czemu wynik nie zależy od kolejności słownika. Kolejność segmentów i pasów jest zachowana.
+`MapJson.Serialize/Deserialize` obsługuje UTF-8 JSON z nagłówkiem `format: TrafficSim.Map`. E1 wprowadził schemat v1; aktualny zapis E5 ma `schemaVersion: 4` z profilami i metadanymi pasów, odniesieniem przekroju oraz relacjami wewnętrznymi. Szczegóły: [LANES_AND_PROFILES.md](LANES_AND_PROFILES.md). Zalecane rozszerzenie: `.trafficsim.json`. DTO są jawne, niezależne od klas domeny i Unity. Encje są sortowane po ID, a kolejność segmentów i pasów zachowana.
 
 Serializator pochodzi z biblioteki standardowej .NET: [DataContractJsonSerializer](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.serialization.json.datacontractjsonserializer). Nie dodano zależności pakietowej. Konstrukcja domeny po odczycie ponownie weryfikuje wszystkie dane i referencje.
 
 `MapSchema.Upgrade` stanowi jawny punkt migracji. E2 migruje v1 do v2 przez dodanie domyślnego obszaru 2048 × 2048 m, a E3 migruje v2 do v3 przez dodanie zerowego profilu wysokości z zachowaniem XYZ osi. Aktualny format wymaga obu pól. Nieobsługiwane wersje są odrzucane zamiast pozornego wczytania z utratą danych. Fixture v1 pozostaje regresją. Nie istnieje historyczny format v0, więc nie dodano fikcyjnej migracji.
+
+E5 migruje v3 do v4 przez jawne domyślne ustawienia pasów i przekroju, bez zmiany ich ID. Fixture v3 sprawdza zachowanie istniejących połączeń. Edycja geometrii i wysokości zachowuje nowe profile oraz relacje; dopiero świadoma edycja przekroju może usuwać odwołania, z raportem i wspólnym undo.
 
 `MapJson.Save` zapisuje plik tymczasowy obok docelowego, opróżnia bufor i zastępuje docelowy plik przez `File.Replace` (lub `File.Move` przy pierwszym zapisie). Nie obcina poprzedniej mapy przed ukończeniem serializacji. Błąd otwarcia mapy w `RoadEditorApplication.OpenMap` zachowuje dotychczasową sesję i historię. Zapis nie zapisuje stosów undo/redo. Autosave, kopie odzyskiwania, raporty błędów UI, limity wejścia oraz polityka nieznanych pól należą do E13. Build Windows jest sprawdzany w E3; IL2CPP i stripping wymagają odrębnej weryfikacji przy wyborze backendu wydania.
 

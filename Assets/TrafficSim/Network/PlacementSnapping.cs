@@ -49,7 +49,8 @@ namespace TrafficSim.Network
             if (selected.HasValue)
             {
                 int old = all.FindIndex(c => c.Key.Equals(selected.Value) && (c.Key.Kind == SnapKind.Grid || c.PixelDistance <= radius * 1.45));
-                if (old >= 0 && (manual || acquired.Count == 0 || all[old].Priority <= acquired[0].Priority)) return all[old];
+                if (old >= 0 && (manual || acquired.Count == 0 || all[old].Priority <= acquired[0].Priority) &&
+                    (manual || acquired.Count==0 || all[old].Key.Kind!=SnapKind.LanePort || acquired[0].Key.Kind!=SnapKind.LanePort || acquired[0].PixelDistance+1>=all[old].PixelDistance*0.75)) return all[old];
             }
             manual = false;
             if (acquired.Count == 0) { selected = null; return null; }
@@ -78,25 +79,38 @@ namespace TrafficSim.Network
     }
     public static class LanePortPlacement
     {
+        public static bool CanMatch(LaneDirection targetDirection,bool targetAtStart,IReadOnlyList<Lane> newLanes,bool newAtStart,double length=100,VehicleAccess targetAccess=VehicleAccess.All)
+        {
+            bool targetExit=(targetDirection==LaneDirection.AlongAlignment)!=targetAtStart;
+            return newLanes.Any(l=>l.IsTrafficLane&&l.WidthAt(newAtStart?0:length,length)>0.05&&
+                ((l.Direction==LaneDirection.AlongAlignment)!=newAtStart)!=targetExit&&(l.Access&targetAccess)!=VehicleAccess.None);
+        }
         public static Vector3d Direction(Vector3d targetTangent, bool targetAtStart, bool newAtStart)
         {
             var horizontal = new Vector3d(targetTangent.X, 0, targetTangent.Z).Normalized;
             return horizontal * (newAtStart ? (targetAtStart ? -1 : 1) : (targetAtStart ? 1 : -1));
         }
-        public static WorldPoint AxisForPort(WorldPoint port, Vector3d targetTangent, bool targetAtStart, LaneDirection targetDirection, IReadOnlyList<Lane> newLanes, bool newAtStart)
+        public static WorldPoint AxisForPort(WorldPoint port, Vector3d targetTangent, bool targetAtStart, LaneDirection targetDirection, IReadOnlyList<Lane> newLanes, bool newAtStart,
+            CrossSectionAnchor anchor = CrossSectionAnchor.Centre,double lateralOffset = 0,double length = 100,WorldPoint? targetAxisPoint=null,VehicleAccess targetAccess=VehicleAccess.All)
         {
             bool targetExit = (targetDirection == LaneDirection.AlongAlignment) != targetAtStart;
-            double offset = -newLanes.Sum(l => l.WidthMetres.Value ?? throw new ArgumentException("Określ szerokości pasów.")) / 2;
+            double station=newAtStart?0:length;
+            double total=newLanes.Sum(l=>l.WidthAt(station,length));
+            double offset=anchor==CrossSectionAnchor.LeftEdge?lateralOffset:anchor==CrossSectionAnchor.RightEdge?lateralOffset-total:lateralOffset-total/2;
             var tangent = Direction(targetTangent, targetAtStart, newAtStart);
             var right = new Vector3d(tangent.Z, 0, -tangent.X);
+            double desired=targetAxisPoint.HasValue?Vector3d.Dot(Vector3d.Between(targetAxisPoint.Value,port),right):double.NegativeInfinity;
+            double best=double.PositiveInfinity,chosen=0;bool found=false;
             foreach (var lane in newLanes)
             {
-                double width = lane.WidthMetres.Value.Value;
+                double width = lane.WidthAt(station,length);
                 bool exit = (lane.Direction == LaneDirection.AlongAlignment) != newAtStart;
-                if (exit != targetExit) return (right * -(offset + width / 2)).AddTo(port);
+                if (exit != targetExit && width>0.05 && lane.IsTrafficLane && (lane.Access&targetAccess)!=VehicleAccess.None)
+                {double centre=offset+width/2,distance=targetAxisPoint.HasValue?Math.Abs(centre-desired):0;if(!found||distance<best){best=distance;chosen=centre;found=true;}}
                 offset += width;
             }
-            throw new ArgumentException("Brak pasa o kierunku pasującym do wybranego portu.");
+            if(!found)throw new ArgumentException("Brak pasa o kierunku pasującym do wybranego portu.");
+            return (right*-chosen).AddTo(port);
         }
     }
 }

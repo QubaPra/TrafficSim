@@ -28,13 +28,14 @@ namespace TrafficSim.Rendering
                 Quad(Lift(right1), lowerR1, lowerR0, Lift(right0), new Vector3((float)direction.X, 0, (float)direction.Z));
                 Quad(lowerL0, lowerR0, lowerR1, lowerL1, Vector3.down);
             }
-            double width = road.Lanes.Sum(l => l.WidthMetres.Value.Value);
             for (double station = 12; station < geometry.Axis.Length; station += 24)
             {
                 double parameter = geometry.Axis.ParameterAtStation(station); var point = geometry.Axis.PointAt(parameter);
                 if (point.Y < 2) continue;
                 var tangent = geometry.Axis.AxisDerivative(parameter); var along = new Vector3d(tangent.X, 0, tangent.Z).Normalized;
                 var right = new Vector3d(along.Z, 0, -along.X);
+                var section=RoadCrossSection.At(road,station,geometry.Axis.Length); double width=section.Width;
+                point=(right*((section.Boundaries[0]+section.Boundaries[section.Boundaries.Length-1])/2)).AddTo(point);
                 double top = point.Y - 0.45;
                 Box(point, right, along, width * 0.48, 0.8, top - 0.35, top);
                 foreach (double sign in new[] { -1.0, 1.0 })

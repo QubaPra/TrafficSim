@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using TrafficSim.Core;
+using TrafficSim.Geometry;
 
 namespace TrafficSim.Network
 {
@@ -59,8 +60,18 @@ namespace TrafficSim.Network
             {
                 if (!ids.Add(entity.Id)) throw new ArgumentException("Duplicate identity: " + entity.Id);
                 if (entity is Road road)
+                {
                     foreach (var lane in road.Lanes)
                         if (!ids.Add(lane.Id)) throw new ArgumentException("Duplicate lane identity: " + lane.Id);
+                    foreach(var relation in road.LaneRelations)
+                    {
+                        if(!ids.Add(relation.Id)) throw new ArgumentException("Duplicate relation identity.");
+                        if(!road.Lanes.Any(l=>l.Id==relation.From)||!road.Lanes.Any(l=>l.Id==relation.To)) throw new ArgumentException("Missing lane in lane relation.");
+                        var a=road.Lanes.First(l=>l.Id==relation.From); var b=road.Lanes.First(l=>l.Id==relation.To);
+                        if(!a.IsTrafficLane || !b.IsTrafficLane || a.Direction!=b.Direction) throw new ArgumentException("Invalid lane relation direction/access.");
+                        if((a.Access&b.Access)==VehicleAccess.None) throw new ArgumentException("Lane relation has no common vehicle access.");
+                    }
+                }
                 if (!(entity is Road) && !(entity is LaneConnection) && !(entity is SpeedLimit))
                     throw new ArgumentException("Unsupported map entity: " + entity.GetType().Name);
             }
@@ -73,6 +84,9 @@ namespace TrafficSim.Network
                     bool fromExit = (from.Direction == LaneDirection.AlongAlignment) == (connection.From.End == RoadEnd.End);
                     bool toExit = (to.Direction == LaneDirection.AlongAlignment) == (connection.To.End == RoadEnd.End);
                     if (!fromExit || toExit) throw new ArgumentException("A connection must run from a lane exit to a lane entry.");
+                    if(!from.IsTrafficLane || !to.IsTrafficLane) throw new ArgumentException("A connection references a non-traffic lane.");
+                    if((from.Access & to.Access)==VehicleAccess.None) throw new ArgumentException("A connection has no common vehicle access.");
+                    CheckActive(entities,connection.From,from); CheckActive(entities,connection.To,to);
                 }
                 if (entity is SpeedLimit rule)
                 {
@@ -80,6 +94,13 @@ namespace TrafficSim.Network
                     if (rule.LaneId.HasValue) ResolveLane(entities, rule.RoadId, rule.LaneId.Value);
                 }
             }
+        }
+        private static void CheckActive(Dictionary<EntityId,MapEntity> entities,LaneEndpoint endpoint,Lane lane)
+        {
+            if(!lane.WidthMetres.Value.HasValue) return;
+            var road=ResolveRoad(entities,endpoint.RoadId);
+            double length=lane.WidthProfile!=null && lane.WidthProfile.Coordinate!=WidthCoordinate.RoadFraction ? AlignmentTable.Build(road.Alignment,road.Elevation).Length : 1;
+            if(lane.WidthAt(endpoint.End==RoadEnd.Start?0:length,length)<0.05) throw new ArgumentException("Connection references an inactive lane end.");
         }
         private static Road ResolveRoad(Dictionary<EntityId, MapEntity> entities, EntityId id)
         {

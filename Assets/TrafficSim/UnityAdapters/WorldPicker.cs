@@ -30,6 +30,7 @@ namespace TrafficSim.UnityAdapters
         private readonly SpatialIndex<EntityId> index = new SpatialIndex<EntityId>();
         private readonly Dictionary<EntityId, Target> targets = new Dictionary<EntityId, Target>();
         private readonly HashSet<EntityId> candidates = new HashSet<EntityId>();
+        private readonly List<(EntityId id,Target target,WorldPoint point,double distance)> precise=new List<(EntityId,Target,WorldPoint,double)>();
         public void Register(EntityId targetId, EntityId owner, EntityId? lane, PickKind kind, Bounds3 bounds, Func<Ray, WorldPoint?> preciseRaycast)
         {
             if (targetId.IsEmpty || owner.IsEmpty) throw new ArgumentException("Picking requires valid identities.");
@@ -46,7 +47,7 @@ namespace TrafficSim.UnityAdapters
         public bool TryPick(Ray ray, WorldFrame frame, Bounds3 visibleQuery, double activeHeight, double heightTolerance, bool filterHeight, out PickHit hit)
         {
             index.Query(visibleQuery, candidates);
-            hit = default; bool found = false; double nearest = double.PositiveInfinity; EntityId bestId = default;
+            precise.Clear();double front=double.PositiveInfinity;
             foreach (var id in candidates)
             {
                 var target = targets[id]; var point = target.Raycast(ray);
@@ -54,9 +55,17 @@ namespace TrafficSim.UnityAdapters
                 Vector3 local = frame.ToLocal(point.Value);
                 double distance = Vector3.Dot(local - ray.origin, ray.direction);
                 if (distance < 0) continue;
+                precise.Add((id,target,point.Value,distance));front=Math.Min(front,distance);
+            }
+            hit = default; bool found = false; double nearest = double.PositiveInfinity; EntityId bestId = default;
+            foreach(var candidate in precise)
+            {
+                // Apply priority only on the nearest deck; hidden lower handles cannot steal a click.
+                if((candidate.distance-front)*Math.Abs(ray.direction.y)>0.5)continue;
+                var target=candidate.target;double distance=candidate.distance;var id=candidate.id;
                 if (found && (target.Kind < hit.Kind || (target.Kind == hit.Kind && (distance > nearest || (distance == nearest && id.CompareTo(bestId) >= 0))))) continue;
-                found = true; nearest = distance; bestId = id;
-                hit = new PickHit(target.Owner, target.Lane, target.Kind, point.Value, id);
+                found=true;nearest=distance;bestId=id;
+                hit=new PickHit(target.Owner,target.Lane,target.Kind,candidate.point,id);
             }
             return found;
         }

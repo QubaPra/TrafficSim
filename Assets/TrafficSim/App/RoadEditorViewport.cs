@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrafficSim.Commands;
 using TrafficSim.Core;
 using TrafficSim.Geometry;
 using TrafficSim.Network;
@@ -16,7 +19,7 @@ namespace TrafficSim.App
         [SerializeField] private Transform worldRoot;
         [SerializeField] private InputActionAsset inputActions;
         [SerializeField] private Material gridMaterial;
-        [SerializeField, Min(0.01f)] private float snapMetres = 0.5f;
+        [SerializeField, Min(0.01f)] private float snapMetres = 5f;
         [SerializeField, Min(0.01f)] private float heightTolerance = 1.5f;
         private RoadEditorApplication application;
         private InputActionAsset actions;
@@ -34,12 +37,16 @@ namespace TrafficSim.App
         public IHeightField Terrain { get; } = new FlatHeightField();
         public WorldPoint FocusPoint { get; private set; }
         public WorldPoint PointerPoint { get; private set; }
-        public WorldPoint? SelectionPoint { get; private set; }
-        public PickHit? SelectionHit { get; private set; }
+        private EditorSelection seenSelection;
+        private PickHit? selectionHit;
+        public EditorSelection Selection => application?.History?.Selection ?? EditorSelection.Empty;
+        public WorldPoint? SelectionPoint => Selection.Roads.Count>0?Selection.Point:null;
+        public IReadOnlyList<TrafficSim.Core.EntityId> SelectedRoadIds => Selection.Roads;
+        public PickHit? SelectionHit { get { SynchronizeSelection(); return selectionHit; } }
         public bool HasPointer { get; private set; }
         public bool GridVisible { get; set; } = true;
-        public bool SnapEnabled { get; set; }
-        public bool FilterHeight { get; set; } = true;
+        public bool SnapEnabled { get; set; } = true;
+        public bool FilterHeight { get; set; }
         public bool IsOblique { get; private set; }
         public double ActiveHeight { get; private set; }
         public double GridSpacing { get; private set; }
@@ -55,6 +62,8 @@ namespace TrafficSim.App
         public Vector2 ScreenPointer => pointer.ReadValue<Vector2>();
         public PickHit? HoveredHit => CurrentHit;
         public bool IsSceneDragActive { get; set; }
+        public bool ManagedSelection { get; set; }
+        public bool SelectionGestureActive { get; set; }
         public bool SnapSuppressed => navigation?.FindAction("DisableSnap")?.IsPressed() ?? false;
         public ViewportPanel Panel { get; set; }
         public MapArea Area => application.Document.Area;
@@ -97,7 +106,7 @@ namespace TrafficSim.App
             bool keyboardBlocked = Panel && Panel.TextEntryFocused;
             if (!Application.isFocused) { dragging = false; HasPointer = false; DrawGrid(); return; }
 
-            if (!keyboardBlocked)
+            if (!keyboardBlocked && !SelectionGestureActive)
             {
                 if (home.WasPressedThisFrame()) Focus(Area.Centre);
                 if (reset.WasPressedThisFrame()) ResetView();
@@ -106,7 +115,6 @@ namespace TrafficSim.App
                 if (grid.WasPressedThisFrame()) GridVisible = !GridVisible;
                 if (snap.WasPressedThisFrame()) SnapEnabled = !SnapEnabled;
                 if (focusAction.WasPressedThisFrame() && SelectionPoint.HasValue) Focus(SelectionPoint.Value);
-                if (cancel.WasPressedThisFrame()) { SelectionPoint = null; SelectionHit = null; }
                 yaw = Mathf.Repeat(yaw + rotate.ReadValue<float>() * 90 * Time.unscaledDeltaTime, 360);
                 Vector2 move = Vector2.ClampMagnitude(pan.ReadValue<Vector2>(), 1);
                 float angle = yaw * Mathf.Deg2Rad;
@@ -119,7 +127,7 @@ namespace TrafficSim.App
             if (dragging && inWindow && !overUi && TryPointOnPlane(previousPointer, ActiveHeight, out var from) && TryPointOnPlane(position, ActiveHeight, out var to))
                 OffsetFocus(from.X - to.X, from.Z - to.Z);
             previousPointer = position;
-            if (inWindow && !overUi && !keyboardBlocked)
+            if (inWindow && !overUi && !keyboardBlocked && !SelectionGestureActive)
             {
                 float zoom = scroll.ReadValue<float>();
                 if (zoom != 0) ZoomAt(position, zoom);
@@ -129,8 +137,7 @@ namespace TrafficSim.App
             if (select.WasPressedThisFrame() && HasPointer)
             {
                 Panel?.ReleaseTextFocus();
-                SelectionPoint = PointerPoint;
-                SelectionHit = CurrentHit;
+                if(!ManagedSelection) SelectHit(CurrentHit,PointerPoint);
             }
             DrawGrid();
         }
@@ -141,7 +148,7 @@ namespace TrafficSim.App
             if (ReferenceEquals(displayedDocument, document)) return;
             if (displayedDocument != null && document.Id != displayedDocument.Id)
             {
-                Picker.Clear(); SelectionPoint = null; SelectionHit = null;
+                Picker.Clear(); seenSelection=null; selectionHit=null;
                 Focus(document.Area.Centre);
             }
             Roads.Synchronize(document);
@@ -154,7 +161,19 @@ namespace TrafficSim.App
             ApplyCamera();
         }
         public void SelectRoad(TrafficSim.Core.EntityId id, WorldPoint point)
-        { SelectionPoint = point; SelectionHit = new PickHit(id, null, PickKind.Road, point, id); }
+        { SelectRoads(new[]{id},id,point,false); }
+        public void SelectRoads(IEnumerable<TrafficSim.Core.EntityId> ids,TrafficSim.Core.EntityId? active=null,WorldPoint? point=null,bool record=true)
+        { application.History.Select(ids,active,point,record); SynchronizeSelection(); }
+        public void SelectHit(PickHit? hit,WorldPoint point,bool record=true)
+        {
+            SelectRoads(hit.HasValue?new[]{hit.Value.OwnerId}:Array.Empty<TrafficSim.Core.EntityId>(),hit?.OwnerId,point,record);
+            selectionHit=hit;seenSelection=Selection;
+        }
+        private void SynchronizeSelection()
+        {
+            var current=Selection;if(ReferenceEquals(seenSelection,current))return;seenSelection=current;
+            selectionHit=current.Active.HasValue?new PickHit(current.Active.Value,null,PickKind.Road,current.Point??default,current.Active.Value):(PickHit?)null;
+        }
         public void ResetView()
         {
             yaw = 0; size = 100; IsOblique = false; SetActiveHeight(0); Focus(Area.Centre);
@@ -206,7 +225,7 @@ namespace TrafficSim.App
             if (!available) return;
             var ray = worldCamera.ScreenPointToRay(screen);
             Bounds3 query = VisibleBounds();
-            if (Picker.TryPick(ray, Frame, query, ActiveHeight, heightTolerance, FilterHeight, out var hit))
+            if (Picker.TryPick(ray, Frame, query, ActiveHeight, heightTolerance, false, out var hit))
             {
                 CurrentHit = hit; PointerPoint = hit.Point; HasPointer = Area.Contains(hit.Point); return;
             }
@@ -228,7 +247,7 @@ namespace TrafficSim.App
         }
         private void DrawGrid()
         {
-            GridSpacing = MapGridView.ChooseSpacing(2.0 * size / Math.Max(1, worldCamera.pixelHeight));
+            GridSpacing = snapMetres;
             gridView?.Draw(worldCamera, Frame, Area, Terrain.HeightAt(FocusPoint.X, FocusPoint.Z), GridSpacing, GridVisible, HasPointer ? (WorldPoint?)PointerPoint : null, SelectionPoint);
         }
     }

@@ -15,8 +15,6 @@ namespace TrafficSim.App
         private readonly RoadEditorViewport viewport;
         private readonly RoadRenderWorld rendering;
         private readonly RoadSnapResolver resolver;
-        private Lane[] portLanes;
-        private double portWidth;
         public bool RoadSnapping { get; set; } = true;
         public bool TangentSnapping { get; set; } = true;
         public bool AngleLocked { get; set; }
@@ -31,9 +29,9 @@ namespace TrafficSim.App
         { this.viewport = viewport; this.rendering = rendering; resolver = new RoadSnapResolver(viewport.Camera, viewport.Frame); }
         public void Reset() { resolver.Reset(); Current = null; Description = "Cel: brak"; Warning = null; rendering.ShowSnap(null, null, null); }
         public void ClearLocks() { AngleLocked = false; LengthLocked = false; }
-        public BuildAttachment? Resolve(MapDocument document, IReadOnlyList<WorldPoint> knots, double endHeight, double laneWidth, Vector3d? preferred, out WorldPoint point)
+        public BuildAttachment? Resolve(MapDocument document, IReadOnlyList<WorldPoint> knots, double endHeight, RoadProfileDefinition profile, Vector3d? preferred, out WorldPoint point)
         {
-            viewport.TryPointOnPlane(viewport.ScreenPointer, viewport.ActiveHeight, out var raw);
+            viewport.TryPointOnPlane(viewport.ScreenPointer, knots.Count==0?viewport.ActiveHeight:endHeight, out var raw);
             raw = new WorldPoint(raw.X, knots.Count == 0 ? viewport.ActiveHeight : endHeight, raw.Z);
             bool disabled = viewport.Input.FindAction("DisableSnap", true).IsPressed();
             var constraints = new PlacementConstraints(AngleLocked ? AngleDegrees * Math.PI / 180 : (double?)null,
@@ -55,8 +53,15 @@ namespace TrafficSim.App
             }
             if (disabled) resolver.Reset();
             Current = disabled ? null : resolver.Resolve(document, viewport.Roads, id => rendering.GeometryFor(id)?.Axis, raw, free, viewport.ScreenPointer,
-                knots, origin, constraints, RoadSnapping, viewport.Input.FindAction("LanePorts", true).IsPressed(), viewport.SnapEnabled,
-                viewport.Input.FindAction("CycleSnap", true).WasPressedThisFrame(), viewport.FilterHeight, viewport.ActiveHeight, viewport.PickHeightTolerance);
+                knots, origin, constraints, RoadSnapping, true, viewport.SnapEnabled,
+                viewport.Input.FindAction("CycleSnap", true).WasPressedThisFrame(), viewport.FilterHeight, viewport.ActiveHeight, viewport.PickHeightTolerance,
+                accept:key=>
+                {
+                    if(key.Kind!=SnapKind.LanePort)return true;
+                    var road=(Road)document.Entities[key.Road];var lane=road.Lanes.First(l=>l.Id==key.Lane);
+                    double length=origin.HasValue?Math.Max(0.01,Vector3d.Between(origin.Value,raw).HorizontalLength):100;
+                    return LanePortPlacement.CanMatch(lane.Direction,key.Index==0,profile.Lanes,knots.Count==0,length,lane.Access);
+                });
             point = Current?.Point ?? free; Warning = null;
             if (!Current.HasValue || Current.Value.Key.Kind == SnapKind.Grid)
             {
@@ -72,15 +77,20 @@ namespace TrafficSim.App
                 if (endpoint && TangentSnapping) tangent = LanePortPlacement.Direction(snap.Tangent, snap.Parameter == 0, knots.Count == 0);
                 if (snap.Key.Kind == SnapKind.LanePort)
                 {
-                    if (portLanes == null || portWidth != laneWidth) { portLanes = RoadAuthoring.TwoWayLanes(laneWidth); portWidth = laneWidth; }
-                    point = LanePortPlacement.AxisForPort(snap.Point, snap.Tangent, snap.Parameter == 0, road.Lanes.First(l => l.Id == snap.Key.Lane).Direction, portLanes, knots.Count == 0);
+                    try { point = LanePortPlacement.AxisForPort(snap.Point, snap.Tangent, snap.Parameter == 0, road.Lanes.First(l => l.Id == snap.Key.Lane).Direction, profile.Lanes, knots.Count == 0,
+                        profile.Anchor,profile.Offset,origin.HasValue?Math.Max(0.01,Vector3d.Between(origin.Value,point).HorizontalLength):100,snap.AxisPoint,road.Lanes.First(l=>l.Id==snap.Key.Lane).Access); }
+                    catch(ArgumentException e) { point=free; Current=null; Description=e.Message; rendering.ShowSnap(null,null,null); return null; }
                     if (origin.HasValue && !constraints.Allows(origin.Value, point))
                     { point = free; Current = null; Description = "Port poza blokadą kąta/długości"; rendering.ShowSnap(null,null,null); return null; }
                 }
-                Warning = Math.Abs(road.Lanes.Sum(l => l.WidthMetres.Value ?? 3.5) - 2 * laneWidth) > 0.01 ?
-                    "Różna szerokość jezdni — przejście przekroju powstanie w E5." : "Połączenie geometryczne; połączenia ruchu powstaną w E6/E7.";
+                var targetAxis=rendering.GeometryFor(road.Id).Axis;
+                double targetWidth=RoadCrossSection.At(road,targetAxis.StationAtParameter(snap.Parameter),targetAxis.Length).Width;
+                double ownLength=origin.HasValue?Math.Max(0.01,Vector3d.Between(origin.Value,point).HorizontalLength):100;
+                double ownWidth=profile.Lanes.Sum(l=>l.WidthAt(knots.Count==0?0:ownLength,ownLength));
+                Warning = Math.Abs(targetWidth-ownWidth) > 0.01 ?
+                    "Połączą się dopasowane zaczepy; pozostałe pasy wymagają kontynuacji lub zwężenia." : null;
             }
-            Description = "Cel: " + (snap.Key.Kind == SnapKind.LanePort ? "port pasa (Ctrl)" : snap.Key.Kind == SnapKind.Axis ? "oś drogi" : snap.Key.Kind == SnapKind.StrokePoint ? "punkt ciągu" : "koniec / węzeł drogi") +
+            Description = "Cel: " + (snap.Key.Kind == SnapKind.LanePort ? "zaczep pasa" : snap.Key.Kind == SnapKind.Axis ? "oś drogi" : snap.Key.Kind == SnapKind.StrokePoint ? "punkt ciągu" : "koniec / węzeł drogi") +
                 (resolver.CandidateCount > 1 ? " · Tab: następny" : "");
             rendering.ShowSnap(snap.Point, tangent, roadId);
             return new BuildAttachment(point, roadId, snap.Parameter, tangent, snap.Key.Lane.IsEmpty ? (EntityId?)null : snap.Key.Lane, snap.AxisPoint);

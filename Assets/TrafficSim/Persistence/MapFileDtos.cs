@@ -63,6 +63,12 @@ namespace TrafficSim.Persistence
         [DataMember(Name = "id", IsRequired = true)] public string Id;
         [DataMember(Name = "direction", IsRequired = true)] public string Direction;
         [DataMember(Name = "widthMetres", IsRequired = true)] public ValueDto WidthMetres;
+        [DataMember(Name = "kind")] public string Kind;
+        [DataMember(Name = "access")] public int Access;
+        [DataMember(Name = "rightMarking")] public string RightMarking;
+        [DataMember(Name = "turns")] public int Turns;
+        [DataMember(Name = "carriageway")] public int Carriageway;
+        [DataMember(Name = "widthProfile")] public WidthProfileDto WidthProfile;
     }
     [DataContract]
     internal sealed class RoadDto
@@ -72,6 +78,32 @@ namespace TrafficSim.Persistence
         [DataMember(Name = "segments", IsRequired = true)] public SegmentDto[] Segments;
         [DataMember(Name = "lanes", IsRequired = true)] public LaneDto[] Lanes;
         [DataMember(Name = "elevation")] public ElevationDto[] Elevation;
+        [DataMember(Name = "anchor")] public string Anchor;
+        [DataMember(Name = "lateralOffset")] public double LateralOffset;
+        [DataMember(Name = "leftMarking")] public string LeftMarking;
+        [DataMember(Name = "laneRelations")] public LaneRelationDto[] LaneRelations;
+    }
+    [DataContract]
+    internal sealed class WidthProfileDto
+    {
+        [DataMember(Name="coordinate",IsRequired=true)] public string Coordinate;
+        [DataMember(Name="keys",IsRequired=true)] public WidthKeyDto[] Keys;
+    }
+    [DataContract]
+    internal sealed class WidthKeyDto
+    {
+        [DataMember(Name="position",IsRequired=true)] public double Position;
+        [DataMember(Name="width",IsRequired=true)] public double Width;
+    }
+    [DataContract]
+    internal sealed class LaneRelationDto
+    {
+        [DataMember(Name="id",IsRequired=true)] public string Id;
+        [DataMember(Name="from",IsRequired=true)] public string From;
+        [DataMember(Name="to",IsRequired=true)] public string To;
+        [DataMember(Name="kind",IsRequired=true)] public string Kind;
+        [DataMember(Name="start",IsRequired=true)] public double Start;
+        [DataMember(Name="end",IsRequired=true)] public double End;
     }
     [DataContract]
     internal sealed class ElevationDto

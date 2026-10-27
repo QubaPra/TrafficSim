@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using TrafficSim.Core;
 
@@ -35,7 +36,7 @@ namespace TrafficSim.Geometry
         public IReadOnlyList<AlignmentSample> Samples { get; }
         public double Length => Samples[Samples.Count - 1].Station;
         public double SpatialLength => Samples[Samples.Count - 1].SpatialDistance;
-        private AlignmentTable(ReferenceAlignment alignment, ElevationProfile elevation, List<double> parameters, CancellationToken cancellation)
+        private AlignmentTable(ReferenceAlignment alignment, ElevationProfile elevation, List<double> parameters, CancellationToken cancellation, IEnumerable<double> extraStations = null)
         {
             Alignment = alignment; Elevation = elevation;
             var stations = new List<double> { 0 };
@@ -47,14 +48,14 @@ namespace TrafficSim.Geometry
             }
             if (stations[stations.Count - 1] < 0.01) throw new ArgumentException("Droga jest zbyt krótka lub pionowa.");
             // Insert exact profile breakpoints in the approximate horizontal arc-length table.
-            foreach (var key in elevation.Keys)
+            foreach (double keyStation in elevation.Keys.Select(k => k.Station).Concat(extraStations ?? Array.Empty<double>()).Distinct().OrderBy(s => s))
             {
                 cancellation.ThrowIfCancellationRequested();
-                if (key.Station <= 0 || key.Station >= stations[stations.Count - 1]) continue;
-                int index = Lower(stations, key.Station);
-                if (Math.Abs(stations[index] - key.Station) < 1e-9) continue;
-                double t = (key.Station - stations[index - 1]) / (stations[index] - stations[index - 1]);
-                parameters.Insert(index, parameters[index - 1] + (parameters[index] - parameters[index - 1]) * t); stations.Insert(index, key.Station);
+                if (keyStation <= 0 || keyStation >= stations[stations.Count - 1]) continue;
+                int index = Lower(stations, keyStation);
+                if (Math.Abs(stations[index] - keyStation) < 1e-9) continue;
+                double t = (keyStation - stations[index - 1]) / (stations[index] - stations[index - 1]);
+                parameters.Insert(index, parameters[index - 1] + (parameters[index] - parameters[index - 1]) * t); stations.Insert(index, keyStation);
             }
             var samples = new List<AlignmentSample>(); double spatial = 0;
             for (int i = 0; i < parameters.Count; i++)
@@ -99,6 +100,7 @@ namespace TrafficSim.Geometry
             }
         }
         public WorldPoint AxisPoint(double parameter) { Location(parameter, out int i, out double t); return CurveMath.Evaluate(Alignment.Segments[i], t); }
+        public AlignmentTable RefineAtStations(IEnumerable<double> stations, CancellationToken cancellation = default) => new AlignmentTable(Alignment, Elevation, Samples.Select(s => s.Parameter).ToList(), cancellation, stations);
         public Vector3d AxisDerivative(double parameter) { Location(parameter, out int i, out double t); return CurveMath.Derivative(Alignment.Segments[i], t); }
         private void Location(double parameter, out int i, out double t)
         {

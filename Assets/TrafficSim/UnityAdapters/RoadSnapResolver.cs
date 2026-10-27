@@ -23,7 +23,7 @@ namespace TrafficSim.UnityAdapters
         public void Reset() { selector.Reset(); cycled = false; }
         public PlacementSnap? Resolve(MapDocument document, RoadSpatialIndex roads, Func<EntityId, AlignmentTable> getAxis,
             WorldPoint raw, WorldPoint freePoint, Vector2 screen, IReadOnlyList<WorldPoint> stroke, WorldPoint? start,
-            PlacementConstraints constraints, bool roadSnap, bool lanePorts, bool grid, bool cycle, bool filterHeight, double activeHeight, double heightTolerance, double radius = 12)
+            PlacementConstraints constraints, bool roadSnap, bool lanePorts, bool grid, bool cycle, bool filterHeight, double activeHeight, double heightTolerance, double radius = 12,Func<SnapKey,bool> accept=null)
         {
             candidates.Clear();
             if (previousPorts != lanePorts || (cycled && (screen - cyclePosition).magnitude > radius * 1.45)) Reset();
@@ -56,13 +56,13 @@ namespace TrafficSim.UnityAdapters
                         var point = axis.PointAt(i); var tangent = axis.AxisDerivative(i).Normalized;
                         Add(new SnapKey(SnapKind.RoadEnd, id, index: i), point, point, tangent, i);
                         if (!lanePorts || (i != 0 && i != road.Alignment.Segments.Count)) continue;
-                        double offset = -road.Lanes.Sum(l => l.WidthMetres.Value ?? 3.5) / 2;
+                        var section=RoadCrossSection.At(road,axis.StationAtParameter(i),axis.Length);
                         var right = new Vector3d(tangent.Z, 0, -tangent.X).Normalized;
-                        foreach (var lane in road.Lanes)
+                        for(int laneIndex=0;laneIndex<road.Lanes.Count;laneIndex++)
                         {
-                            double width = lane.WidthMetres.Value ?? 3.5;
-                            var port = (right * (offset + width / 2)).AddTo(point);
-                            Add(new SnapKey(SnapKind.LanePort, id, lane.Id, i), port, point, tangent, i); offset += width;
+                            var lane=road.Lanes[laneIndex]; if(!lane.IsTrafficLane || section.Widths[laneIndex]<0.05)continue;
+                            var port = (right * section.Centre(laneIndex)).AddTo(point);
+                            Add(new SnapKey(SnapKind.LanePort, id, lane.Id, i), port, point, tangent, i);
                         }
                     }
                     double parameter = axis.NearestParameter(raw);
@@ -76,6 +76,7 @@ namespace TrafficSim.UnityAdapters
             return selector.Choose(candidates, radius, cycle);
             void Add(SnapKey key, WorldPoint point, WorldPoint axisPoint, Vector3d tangent, double parameter)
             {
+                if(accept!=null&&!accept(key))return;
                 if (filterHeight && Math.Abs(point.Y - activeHeight) > heightTolerance) return;
                 if (key.Kind != SnapKind.LanePort && start.HasValue && !constraints.Allows(start.Value, point)) return;
                 var projected = camera.WorldToScreenPoint(frame.ToLocal(point)); if (projected.z <= 0) return;

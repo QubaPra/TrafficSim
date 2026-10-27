@@ -17,6 +17,8 @@ Small previews validate immediately while moving; larger ones use the background
 
 Height editing keeps the camera and ground grid fixed. Raised roads have shadows, a visible deck/visual piers and a signed height reference to ground Y=0. These visual supports are not yet the engineering/clearance system planned for E9.
 
+E5 adds the “Pasy i przekrój” panel: 12 profiles, per-lane settings, width tapers, merge/split/lane-change relations and direction markings. Map format v4 migrates older documents. Profile edits report affected references and apply as one undoable operation.
+
 ## Documentation
 
 - [Implementation plan](Docs/PLAN_IMPLEMENTACJI.md)
@@ -24,6 +26,7 @@ Height editing keeps the camera and ground grid fixed. Raised roads have shadows
 - [E2 controls and manual verification](Docs/WORLD_VIEW.md)
 - [E3 road creation, geometry and manual verification](Docs/ROAD_GEOMETRY.md)
 - [E4 snapping, continuation and preview controls](Docs/ROAD_BUILDING.md)
+- [E5 lane profiles and manual verification](Docs/LANES_AND_PROFILES.md)
 - [Project settings and development workflow](Docs/PROJECT_SETUP.md)
 - [Unity / Codex integration and compatibility fixes](Docs/UNITY_INTEGRATION.md)
 - [Instructions for coding agents](AGENTS.md)
