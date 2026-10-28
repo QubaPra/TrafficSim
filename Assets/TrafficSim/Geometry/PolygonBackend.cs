@@ -44,6 +44,13 @@ namespace TrafficSim.Geometry
             }).OrderByDescending(p=>Math.Abs(PlanarPolygons.Area(p))).ThenBy(p=>p[0].X).ThenBy(p=>p[0].Y).ToArray();
             return Array.AsReadOnly(paths);
         }
+        public static IReadOnlyList<IReadOnlyList<Point2d>> CloseGaps(IEnumerable<IReadOnlyList<Point2d>> contours,double toleranceMetres)
+        {
+            if(double.IsNaN(toleranceMetres)||toleranceMetres<=0||toleranceMetres>0.005)throw new ArgumentOutOfRangeException(nameof(toleranceMetres));
+            var expanded=Clipper.InflatePaths(Paths(contours),toleranceMetres*Scale,JoinType.Round,EndType.Polygon);
+            var closed=Clipper.InflatePaths(expanded,-toleranceMetres*Scale,JoinType.Round,EndType.Polygon);
+            return Combine(closed.Where(p=>p.Count>=3).Select(p=>(IReadOnlyList<Point2d>)p.Select(q=>new Point2d(q.X/Scale,q.Y/Scale)).ToArray()),null,PolygonOperation.Union);
+        }
         public static PolygonMesh Triangulate(IEnumerable<IReadOnlyList<Point2d>> contours)
         {
             var paths=contours.ToArray();if(paths.Length==0)return new PolygonMesh(Array.Empty<Point2d>(),Array.Empty<int>());

@@ -48,6 +48,11 @@ namespace TrafficSim.App
         }
         public bool RefreshRoundaboutConnectors()=>EditJunction(j=>
         {if(j.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");return JunctionEditing.Rebuild(app.Document,j,j.Settings);},"Regeneruj automatyczne tory ronda");
+        public bool SetRoundaboutShape(RoundaboutShape shape)
+        {
+            if(Mode==RoadToolMode.JunctionT&&JunctionSettings.Roundabout!=null)return SetRoundaboutSettings(JunctionSettings.Roundabout.With(shape:shape));
+            return EditJunction(j=>JunctionEditing.SetRoundaboutShape(app.Document,j,shape),"Zmień kształt obwiedni ronda");
+        }
         public bool SetRoundaboutLaneChange(EntityId id,bool enabled)=>EditJunction(j=>JunctionEditing.SetRoundaboutLaneChange(app.Document,j,id,enabled),"Zmień blokadę zmiany pasa na obwiedni");
         public bool SetRoundaboutRingLane(EntityId id,int? lane)=>EditJunction(j=>JunctionEditing.SetRoundaboutRingLane(app.Document,j,id,lane),"Zmień jawne podpięcie pasa ronda");
         public bool SetRoundaboutBypass(EntityId approach,bool remove=false)=>EditJunction(j=>JunctionEditing.SetRoundaboutBypass(app.Document,j,approach,remove),remove?"Usuń pas omijający":"Dodaj wydzielony prawoskręt omijający");
@@ -459,6 +464,7 @@ namespace TrafficSim.App
                         {if(exit==null)throw new ArgumentException("Najedź na niebieski zaczep pasa wyjeżdżającego.");return JunctionEditing.AddMovement(document,source,h.Lane,exit.Lane);}
                         return h.Kind==JunctionHandleKind.ApproachPosition||h.Kind==JunctionHandleKind.ApproachDirection?
                             JunctionEditing.MoveApproach(document,source,h.Approach,destination,h.Kind==JunctionHandleKind.ApproachDirection):
+                            h.Kind==JunctionHandleKind.RingShape?JunctionEditing.MoveRoundaboutShapePoint(document,source,h.Segment,destination):
                             h.Kind==JunctionHandleKind.IslandVertex?JunctionEditing.MoveIslandVertex(document,source,h.Island,h.Segment,destination):
                             h.Kind==JunctionHandleKind.IslandCentre?JunctionEditing.MoveIsland(document,source,h.Island,destination):
                             h.Kind==JunctionHandleKind.CornerFirst||h.Kind==JunctionHandleKind.CornerSecond?JunctionEditing.MoveCornerControl(document,source,h.FromArm,h.ToArm,h.Kind==JunctionHandleKind.CornerFirst,destination):

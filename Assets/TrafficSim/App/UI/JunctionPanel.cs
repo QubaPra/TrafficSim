@@ -24,6 +24,7 @@ namespace TrafficSim.App
         private EntityId? conversionOwner;
         private RoundaboutSettings conversionSettings;
         private bool conversionExpanded;
+        private bool expandedRoundShape;
         private readonly System.Collections.Generic.HashSet<int> expandedApproaches=new System.Collections.Generic.HashSet<int>();
         public JunctionPanel(VisualElement document,RoadEditingTool tool)
         {
@@ -100,6 +101,14 @@ namespace TrafficSim.App
                 Number(root,"roundIslandDiameter","Wyspa: średnica [m]",2*r.IslandRadius,v=>Round(r.With(radius:v/2)),"Minimum 1 m średnicy wyspy centralnej. Średnica całej jezdni jest większa o pas i pierścień.");
                 Number(root,"roundLaneWidth","Pas obwiedni [m]",r.LaneWidth,v=>Round(r.With(width:v)),"Szerokość każdego pasa. Numeracja: 1 przy wyspie, ostatni przy zewnętrznej krawędzi.");
                 Number(root,"roundApronWidth","Pierścień [m]",r.ApronWidth,v=>Round(r.With(apron:v)),"Zero usuwa przejezdny pierścień. Jezdnia obwiedniowa pozostaje poza nim.");
+                var shapePanel=new Foldout{text="Kształt obwiedni",value=expandedRoundShape,name="roundShape"};root.Add(shapePanel);shapePanel.RegisterValueChangedCallback(e=>expandedRoundShape=e.newValue);
+                void Shape(RoundaboutShape value){tool.SetRoundaboutShape(value);displayed=null;Refresh();}
+                Number(shapePanel,"roundShapeX","Skala osi X",r.Shape.AxisX,v=>Shape(r.Shape.With(x:v)),"Skala wyspy w lokalnej osi X. Pasy zachowują stałą szerokość w metrach.");
+                Number(shapePanel,"roundShapeZ","Skala osi Z",r.Shape.AxisZ,v=>Shape(r.Shape.With(z:v)),"Skala wyspy w lokalnej osi Z. To zmiana całej obwiedni, nie tylko konturu wyspy.");
+                Number(shapePanel,"roundShapeRotation","Obrót kształtu [°]",r.Shape.Rotation,v=>Shape(r.Shape.With(rotation:v)),"Obrót kształtu względem wlotów. Nie obraca całego węzła.");
+                shapePanel.Add(new Button(()=>Shape(new RoundaboutShape())){name="roundShapeCircle",text="Przywróć koło",focusable=false,tooltip="Usuwa modelowanie obwiedni i skale osi; zachowuje średnicę bazową, pasy, ręczne tory i zakazy, o ile geometria nadal pasuje."});
+                shapePanel.Add(new Button(()=>Shape(new RoundaboutShape(1.4,1))){name="roundShapeEllipse",text="Szablon elipsy",focusable=false,tooltip="Elipsa o proporcjach 1,4:1. W razie potrzeby odsuwa wloty, dopasowując połączone drogi."});
+                if(selected!=null)shapePanel.Add(new Button(()=>{tool.JunctionControlsMode=JunctionControlMode.Ring;displayed=null;Refresh();}){name="editRoundShape",text="Modeluj ośmioma uchwytami",focusable=false,tooltip="Przeciągaj promieniowo. Zmieniasz wyspę, pierścień i prawdziwe pasy obwiedni. Alt pomija siatkę. Wcięcia i zbyt ciasne łuki są odrzucane."});
                 if(r.ApronWidth>0)
                 {
                     Number(root,"roundApronHeight","Pierścień: Y [m]",r.ApronHeight,v=>Round(r.With(height:v)),"Wysokość ponad jezdnią; wyspa centralna ma własną wysokość.");
@@ -136,7 +145,8 @@ namespace TrafficSim.App
                     }
                 }
             }
-            var mode=new DropdownField("Uchwyty",new System.Collections.Generic.List<string>{"Wloty","Narożniki i obrys","Tor przejazdu","Wyspy"},(int)tool.JunctionControlsMode){name="junctionControlsMode"};mode.AddToClassList("number");root.Add(mode);
+            var modes=new System.Collections.Generic.List<string>{"Wloty","Narożniki i obrys","Tor przejazdu","Wyspy"};if(displayed.Roundabout!=null)modes.Add("Obwiednia ronda");else if(tool.JunctionControlsMode==JunctionControlMode.Ring)tool.JunctionControlsMode=JunctionControlMode.Approaches;
+            var mode=new DropdownField("Uchwyty",modes,(int)tool.JunctionControlsMode){name="junctionControlsMode"};mode.AddToClassList("number");root.Add(mode);
             mode.RegisterValueChangedCallback(_=>{tool.JunctionControlsMode=(JunctionControlMode)mode.index;displayed=null;Refresh();});
             for(int i=0;tool.JunctionControlsMode==JunctionControlMode.Approaches&&i<displayed.Approaches.Count;i++)
             {

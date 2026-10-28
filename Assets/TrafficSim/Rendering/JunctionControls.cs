@@ -10,8 +10,8 @@ using EntityId=TrafficSim.Core.EntityId;
 
 namespace TrafficSim.Rendering
 {
-    public enum JunctionControlMode { Approaches, Corners, Movement, Islands }
-    public enum JunctionHandleKind { ApproachPosition, ApproachDirection, CornerFirst, CornerSecond, PathControl, LaneEntry, LaneExit, IslandVertex, IslandCentre }
+    public enum JunctionControlMode { Approaches, Corners, Movement, Islands, Ring }
+    public enum JunctionHandleKind { ApproachPosition, ApproachDirection, CornerFirst, CornerSecond, PathControl, LaneEntry, LaneExit, IslandVertex, IslandCentre, RingShape }
     public sealed class JunctionEditHandle
     {
         public EntityId Id { get; }=EntityId.New();
@@ -52,6 +52,8 @@ namespace TrafficSim.Rendering
                         var p=junction.Settings.Start(junction.Centre,i);Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.ApproachPosition,p,i));
                         Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.ApproachDirection,(junction.Settings.Outward(i)*8).AddTo(p),i));
                     }
+                    if(mode==JunctionControlMode.Ring&&junction.Roundabout!=null)
+                    {var curve=new RoundaboutCurve(junction.Settings);for(int i=0;i<8;i++){var p=curve.At(i*Math.PI/4,0).point;Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.RingShape,new WorldPoint(junction.Centre.X+p.X,junction.Centre.Y+0.15,junction.Centre.Z+p.Y),segment:i));}}
                     if(mode==JunctionControlMode.Corners&&junction.Roundabout==null)foreach(var c in geometry.Corners)
                     {Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.CornerFirst,c.Curve.Control1,from:c.FromArm,to:c.ToArm));Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.CornerSecond,c.Curve.Control2,from:c.FromArm,to:c.ToArm));}
                     if(mode==JunctionControlMode.Movement&&movement.HasValue)

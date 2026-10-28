@@ -149,7 +149,7 @@ namespace TrafficSim.Network
                 var rounds=map.Entities.Values.OfType<Junction>().Where(j=>j.Roundabout!=null).OrderBy(j=>j.Id).ToArray();writer.Write(rounds.Length);
                 foreach(var round in rounds)
                 {
-                    writer.Write(round.Id.ToString());writer.Write(round.Settings.Roundabout.LaneCount);writer.Write(round.Roundabout.LaneChanges.Count);
+                    writer.Write(round.Id.ToString());writer.Write(round.Settings.Roundabout.LaneCount);var shape=round.Settings.Roundabout.Shape;writer.Write(shape.AxisX);writer.Write(shape.AxisZ);writer.Write(shape.Rotation);foreach(double value in shape.Radii)writer.Write(value);writer.Write(round.Roundabout.LaneChanges.Count);
                     foreach(var rule in round.Roundabout.LaneChanges.OrderBy(c=>c.Id)){writer.Write(rule.Id.ToString());writer.Write(rule.Road.ToString());writer.Write(rule.From.ToString());writer.Write(rule.To.ToString());writer.Write(rule.Enabled);writer.Write(rule.Start);writer.Write(rule.End);}
                     writer.Write(round.Roundabout.Bypasses.Count);foreach(var bypass in round.Roundabout.Bypasses.OrderBy(b=>b.Id)){writer.Write(bypass.Id.ToString());writer.Write(bypass.FromApproach.ToString());writer.Write(bypass.ToApproach.ToString());}
                 }

@@ -23,6 +23,24 @@ namespace TrafficSim.Network
     /// <summary>Regenerates junctions and their local attachment graph as one immutable authoring transaction.</summary>
     public static class JunctionEditing
     {
+        public static JunctionEditPlan SetRoundaboutShape(MapDocument map,Junction source,RoundaboutShape shape)
+        {
+            if(source.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");var parameters=source.Settings.Roundabout.With(shape:shape);var settings=source.Settings.WithRoundabout(parameters);
+            try{return Rebuild(map,source,settings);}
+            catch(ArgumentException)
+            {
+                double reach=Math.Max(parameters.OuterRadius+12,2.1*parameters.OuterRadius);var approaches=new List<JunctionApproach>();double yaw=settings.YawDegrees*Math.PI/180;
+                for(int i=0;i<source.Arms.Count;i++)
+                {var a=settings.Approaches[i];var d=Vector3d.Between(source.Centre,settings.Start(source.Centre,i));double length=d.HorizontalLength;if(length<1)throw;var shift=d*(Math.Max(0,reach-length)/length);approaches.Add(a.With(offsetX:a.OffsetX+Math.Cos(yaw)*shift.X+Math.Sin(yaw)*shift.Z,offsetZ:a.OffsetZ-Math.Sin(yaw)*shift.X+Math.Cos(yaw)*shift.Z));}
+                return Rebuild(map,source,settings.WithApproaches(approaches));
+            }
+        }
+        public static JunctionEditPlan MoveRoundaboutShapePoint(MapDocument map,Junction source,int index,WorldPoint point)
+        {
+            if(source.Roundabout==null||index<0||index>=8)throw new ArgumentException("Wybierz uchwyt obwiedni ronda.");var r=source.Settings.Roundabout;var shape=r.Shape;double a=(source.Settings.YawDegrees+shape.Rotation)*Math.PI/180,theta=index*Math.PI/4;var d=Vector3d.Between(source.Centre,point);
+            double x=(Math.Cos(a)*d.X+Math.Sin(a)*d.Z)/shape.AxisX,z=(-Math.Sin(a)*d.X+Math.Cos(a)*d.Z)/shape.AxisZ,target=(x*Math.Cos(theta)+z*Math.Sin(theta))/r.IslandRadius;
+            return SetRoundaboutShape(map,source,shape.WithPoint(index,(6*target-shape.Radii[(index+7)%8]-shape.Radii[(index+1)%8])/4));
+        }
         public static JunctionEditPlan SetRoundaboutRingLane(MapDocument map,Junction source,EntityId id,int? lane)
         {
             if(source.Roundabout==null||source.Roundabout.Bypasses.Any(b=>b.Id==id))throw new ArgumentException("Wybierz lokalny wjazd lub wyjazd ronda.");

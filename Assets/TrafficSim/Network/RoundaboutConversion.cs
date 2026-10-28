@@ -37,6 +37,7 @@ namespace TrafficSim.Network
             }
             var settings=source.Settings.WithApproaches(approaches).WithRoundabout(parameters);
             var circle=JunctionIsland.Create(JunctionIslandKind.Raised,JunctionIslandShape.Circle,parameters.IslandRadius*2);
+            if(!parameters.Shape.IsCircle)circle=circle.With(contour:new RoundaboutCurve(parameters.IslandRadius,parameters.Shape).IslandContour(0));
             var layout=new RoundaboutLayout(circle.Id,EntityId.New(),Array.Empty<RoundaboutSection>());
             var seed=new Junction(source.Id,source.Centre,settings,source.Arms,Array.Empty<JunctionMovement>(),islands:source.Islands.Append(circle),roundabout:layout);
             var proposal=JunctionEditing.Rebuild(map,source,settings,authoring:seed);

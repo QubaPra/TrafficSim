@@ -212,6 +212,15 @@ namespace TrafficSim.Persistence
         [DataMember] public int LaneCount;
         [DataMember] public RoundLaneChangeDto[] Changes;
         [DataMember] public RoundBypassDto[] Bypasses;
+        [DataMember] public RoundShapeDto Shape;
+    }
+    [DataContract]
+    internal sealed class RoundShapeDto
+    {
+        [DataMember(IsRequired=true)] public double X;
+        [DataMember(IsRequired=true)] public double Z;
+        [DataMember(IsRequired=true)] public double Rotation;
+        [DataMember(IsRequired=true)] public double[] Radii;
     }
     [DataContract]
     internal sealed class RingSectionDto

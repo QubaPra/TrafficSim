@@ -1,5 +1,7 @@
 # E6 — topologia, podział/scalanie i kompilacja sieci
 
+Aktualizacja E8.3b: kompilator **8**, format mapy **v11**. Niekołowa obwiednia zachowuje te same ID odcinków/pasów i dokładnie kolejne kontynuacje. Szerokości wynikają z odsunięć po normalnej, a długości z rzeczywistych krzywych. [Kształt obwiedni](ROUNDABOUT_SHAPES.md).
+
 Aktualizacja E8.2: kompilator **7**, format mapy **v10**. Każdy pas obwiedni ma własną geometrię i ciągłość; jawne relacje zmian pasów respektują blokady i długość okna. Snapshot eksportuje także wydzielone pasy omijające oraz pasy obwiedni przecinane przez lokalne wjazdy/wyjazdy. Nie rozstrzyga to jeszcze pierwszeństwa w przyszłej symulacji. [Ronda wielopasmowe](MULTILANE_ROUNDABOUTS.md).
 
 Aktualizacja E8.1: kompilator 6 dodał zamkniętą obwiednię ronda, role lokalnych ruchów oraz wielokonturowe wyspy/pierścienie. Trasa korzysta z rzeczywistych pasów obwiedni. [Rondo jednopasmowe](ROUNDABOUTS.md).
