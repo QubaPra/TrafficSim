@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using TrafficSim.Core;
 using TrafficSim.Geometry;
 
@@ -14,8 +15,9 @@ namespace TrafficSim.Network
             int count=source.Settings.Approaches.Max(a=>Math.Max(a.Incoming,a.Outgoing));
             return new RoundaboutSettings(laneCount:Math.Min(3,Math.Max(1,count)));
         }
-        public static JunctionEditPlan Plan(MapDocument map,Junction source,RoundaboutSettings parameters)
+        public static JunctionEditPlan Plan(MapDocument map,Junction source,RoundaboutSettings parameters,bool assist=false,CancellationToken cancellation=default)
         {
+            cancellation.ThrowIfCancellationRequested();
             if(!map.Entities.TryGetValue(source.Id,out var saved)||!ReferenceEquals(source,saved))throw new InvalidOperationException("Nieaktualne skrzyżowanie. Ponów podgląd konwersji.");
             if(source.Roundabout!=null)throw new ArgumentException("Ten węzeł jest już rondem.");
             if(parameters==null)throw new ArgumentNullException(nameof(parameters));
@@ -36,11 +38,34 @@ namespace TrafficSim.Network
                 approaches.Add(approach.With(offsetX:approach.OffsetX+Math.Cos(yaw)*move.X+Math.Sin(yaw)*move.Z,offsetZ:approach.OffsetZ-Math.Sin(yaw)*move.X+Math.Cos(yaw)*move.Z));
             }
             var settings=source.Settings.WithApproaches(approaches).WithRoundabout(parameters);
-            var circle=JunctionIsland.Create(JunctionIslandKind.Raised,JunctionIslandShape.Circle,parameters.IslandRadius*2);
-            if(!parameters.Shape.IsCircle)circle=circle.With(contour:new RoundaboutCurve(parameters.IslandRadius,parameters.Shape).IslandContour(0));
-            var layout=new RoundaboutLayout(circle.Id,EntityId.New(),Array.Empty<RoundaboutSection>());
-            var seed=new Junction(source.Id,source.Centre,settings,source.Arms,Array.Empty<JunctionMovement>(),islands:source.Islands.Append(circle),roundabout:layout);
-            var proposal=JunctionEditing.Rebuild(map,source,settings,authoring:seed);
+            JunctionEditPlan Build(JunctionSettings candidate)
+            {
+                cancellation.ThrowIfCancellationRequested();var circle=JunctionIsland.Create(JunctionIslandKind.Raised,JunctionIslandShape.Circle,parameters.IslandRadius*2);
+                if(!parameters.Shape.IsCircle)circle=circle.With(contour:new RoundaboutCurve(parameters.IslandRadius,parameters.Shape).IslandContour(0));
+                var layout=new RoundaboutLayout(circle.Id,EntityId.New(),Array.Empty<RoundaboutSection>());
+                var seed=new Junction(source.Id,source.Centre,candidate,source.Arms,Array.Empty<JunctionMovement>(),islands:source.Islands.Append(circle),roundabout:layout);
+                return JunctionEditing.Rebuild(map,source,candidate,authoring:seed);
+            }
+            JunctionEditPlan proposal;
+            try{proposal=Build(settings);}
+            catch(ArgumentException)when(assist)
+            {
+                var physical=settings.Approaches.Select((a,i)=>{var p=settings.Start(source.Centre,i);return(index:i,angle:Math.Atan2(p.Z-source.Centre.Z,p.X-source.Centre.X));}).OrderBy(p=>p.angle).ToArray();
+                JunctionSettings Aligned(bool spread)
+                {
+                    double step=2*Math.PI/physical.Length;double phase=Math.Atan2(physical.Select((p,i)=>Math.Sin(p.angle-i*step)).Sum(),physical.Select((p,i)=>Math.Cos(p.angle-i*step)).Sum());var list=settings.Approaches.ToArray();
+                    for(int k=0;k<physical.Length;k++)
+                    {
+                        int i=physical[k].index;var original=settings.Approaches[i];var point=settings.Start(source.Centre,i);double angle=spread?phase+k*step:physical[k].angle;double distance=Vector3d.Between(source.Centre,point).HorizontalLength;
+                        if(spread)distance=Math.Max(distance,Math.Max(parameters.OuterRadius+12,2.1*parameters.OuterRadius));
+                        double local=angle-yaw;list[i]=original.With(angle:local*180/Math.PI,distance:Math.Max(8,Math.Min(200,distance)),offsetX:Math.Cos(local)*(distance-Math.Max(8,Math.Min(200,distance))),offsetZ:Math.Sin(local)*(distance-Math.Max(8,Math.Min(200,distance))));
+                    }
+                    return settings.WithApproaches(list);
+                }
+                try{proposal=Build(Aligned(false));}
+                catch(ArgumentException){proposal=Build(Aligned(true));}
+            }
+            cancellation.ThrowIfCancellationRequested();
             if(proposal.Deletes.Count!=0)throw new ArgumentException("Konwersja usunęłaby istniejące połączenie lub regułę. Popraw ograniczenia przed ponowieniem podglądu.");
             var entities=proposal.Upserts.ToDictionary(e=>e.Id);var mappings=new List<RoadStationRemap>();
             foreach(var road in proposal.Upserts.OfType<Road>().Where(r=>map.Entities.ContainsKey(r.Id)))
@@ -67,7 +92,8 @@ namespace TrafficSim.Network
             var all=map.Entities.Values.Where(e=>!entities.ContainsKey(e.Id)).Concat(entities.Values).ToArray();var roads=all.OfType<Road>().ToDictionary(r=>r.Id);var geometry=proposal.Geometries.ToDictionary(p=>p.Key,p=>p.Value);
             foreach(var junction in entities.Values.OfType<Junction>())geometry[junction.Id]=JunctionGeometry.Build(junction,roads);
             int external=proposal.Upserts.OfType<Road>().Count(r=>map.Entities.ContainsKey(r.Id)&&!source.Arms.Contains(r.Id));
-            var plan=new JunctionEditPlan(map,proposal.Junction,entities.Values,proposal.Deletes,$"Konwersja w rondo: {source.Arms.Count} wloty, {parameters.LaneCount} pasy obwiedni; dopasowane odcinki zewnętrzne: {external}. Automatyczne przejazdy zastąpi obwiednia. ID wlotów, pasów, połączenia i reguły pozostają. Ctrl+Z cofa całość.",geometry,mappings);
+            int rotated=Enumerable.Range(0,source.Arms.Count).Count(i=>Vector3d.Dot(source.Settings.Outward(i),proposal.Junction.Settings.Outward(i))<0.999999);
+            var plan=new JunctionEditPlan(map,proposal.Junction,entities.Values,proposal.Deletes,$"Konwersja w rondo: {source.Arms.Count} wloty, {parameters.LaneCount} pasy obwiedni; dopasowane odcinki zewnętrzne: {external}; zmienione kierunki wlotów: {rotated}. Automatyczne przejazdy zastąpi obwiednia. Wyspa zachowuje wybrany rozmiar. ID wlotów, pasów, połączenia i reguły pozostają. Ctrl+Z cofa całość.",geometry,mappings);
             plan.Apply(map,map.Revision);return plan;
         }
         private static RoadEnd? AttachedEnd(MapDocument map,Junction source,EntityId road)

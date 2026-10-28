@@ -139,6 +139,21 @@ namespace TrafficSim.Network
             LaneTurns turns=LaneTurns.None;foreach(var m in movements.Where(m=>m.From.LaneId==l.Id&&m.Enabled))turns|=m.Turn==JunctionTurn.Straight?LaneTurns.Straight:m.Turn==JunctionTurn.Left?LaneTurns.Left:LaneTurns.Right;
             return new Lane(l.Id,l.Direction,l.WidthMetres,l.Kind,l.Access,l.RightMarking,turns,l.WidthProfile,l.Carriageway);
         }));
+        internal static Road PreserveOwnedMetadata(MapDocument map,Road road,bool preserveRelations=true)
+        {
+            if(!map.Entities.TryGetValue(road.Id,out var saved)||!(saved is Road before))return road;
+            var previous=before.Lanes.ToDictionary(l=>l.Id);var ids=road.Lanes.Select(l=>l.Id).ToHashSet();
+            var lanes=road.Lanes.Select(l=>
+            {
+                if(!previous.TryGetValue(l.Id,out var old))return l;
+                if(old.WidthProfile!=null)throw new ArgumentException("Wlot lub obwiednia ma niestandardowy profil szerokości. Użyj osobnej drogi przejściowej przed przebudową węzła.");
+                bool sameWidth=old.WidthMetres.Value.HasValue&&l.WidthMetres.Value.HasValue?Math.Abs(old.WidthMetres.Value.Value-l.WidthMetres.Value.Value)<1e-9:old.WidthMetres.Value==l.WidthMetres.Value;
+                var width=sameWidth?old.WidthMetres:new MeasuredValue(l.WidthMetres.Value,DataStatus.Manual);
+                return new Lane(l.Id,l.Direction,width,l.Kind,old.Access,l.RightMarking,l.Turns,carriageway:old.Carriageway);
+            });
+            var relations=preserveRelations?before.LaneRelations.Where(r=>ids.Contains(r.From)&&ids.Contains(r.To)).Concat(road.LaneRelations.Where(r=>!previous.ContainsKey(r.From)||!previous.ContainsKey(r.To))):road.LaneRelations;
+            return new Road(road.Id,before.Name,road.Alignment,lanes,road.Elevation,road.Anchor,road.LateralOffset,road.LeftMarking,relations);
+        }
         public static JunctionProposal Create(MapDocument source,WorldPoint centre,JunctionSettings settings,Junction previous=null,EntityId? id=null,RoadSpatialIndex spatial=null,bool preserveAttachments=false,IReadOnlyList<EntityId> armIds=null,bool deferPlacement=false,bool resolveIslandConflicts=false)
         {
             if(settings.Roundabout!=null)
@@ -157,7 +172,7 @@ namespace TrafficSim.Network
                 var direction=settings.Outward(arm);var approach=settings.Approaches[arm];var p=approach.Profile();
                 if(source.Entities.TryGetValue(ids[arm],out var existing)&&existing is Road oldRoad)p=RoadProfiles.MatchToRoad(p,oldRoad);else p=p.Instantiate();
                 var start=settings.Start(at,arm);var a=new WorldPoint(start.X,0,start.Z);var b=(direction*approach.Length).AddTo(a);
-                roads[arm]=p.Apply(RoadAuthoring.Segment(ids[arm],"Wlot "+(arm+1),AlignmentSegment.Line(a,b),p.Lanes,settings.Height,settings.Height));
+                roads[arm]=PreserveOwnedMetadata(source,p.Apply(RoadAuthoring.Segment(ids[arm],"Wlot "+(arm+1),AlignmentSegment.Line(a,b),p.Lanes,settings.Height,settings.Height)));
             }
             for(int from=0;from<count;from++)for(int to=0;to<count;to++)
             {

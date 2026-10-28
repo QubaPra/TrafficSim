@@ -1,5 +1,7 @@
 # E8.3a — konwersja istniejącego skrzyżowania w rondo
 
+Aktualizacja E8.3c: panel ma opcjonalne dopasowanie kierunków i rozstawu wlotów. Najpierw zachowuje dotychczasowy układ, potem może go zmienić w podglądzie bez powiększania wyspy. [Kompozycje i dopasowanie](ROUNDABOUT_COMPOSITIONS.md). Zachowanie kierunków opisane poniżej dotyczy trybu bez dopasowania.
+
 Stan: zaakceptowane po odbiorze użytkownika. E8.2 zaakceptowano i zapisano w `88bf792`. Ten krok obejmuje konwersję z podglądem i zachowaniem sieci zewnętrznej; nieregularna obwiednia pozostaje osobnym krokiem E8.3b.
 
 ## Obsługa
@@ -14,7 +16,7 @@ Stan: zaakceptowane po odbiorze użytkownika. E8.2 zaakceptowano i zapisano w `8
 
 `RoundaboutConversion.Plan` buduje niezmienny `JunctionEditPlan`, korzystając z przebudowy E7.3. Zachowuje ID węzła, wlotów, wszystkich pasów wlotów i zewnętrznych połączeń. Powstają rzeczywiste odcinki zamkniętej obwiedni i lokalne wjazdy/wyjazdy E8.2, a wcześniejsze automatyczne przejazdy między wlotami zostają zastąpione nową topologią. Ich ID nie są przenoszone na odmienne semantycznie ruchy.
 
-Wloty zbyt blisko środka są odsuwane do co najmniej 10 m poza zewnętrzną krawędź pierścienia. Odstęp dodatkowo rośnie z promieniem najdalszego pasa, tak aby zmieścić styczny łuk wjazdu/wyjazdu przy większej wyspie. Kąty i przekroje pozostają; ta sama transakcja dopasowuje podłączone drogi i sąsiednie węzły. Dalsze końce zwykłych dojazdów pozostają na miejscu. Zbyt krótkie lub sprzecznie podłączone drogi odrzucają operację. Nie ma automatycznego przycinania obcych dróg w celu zmieszczenia ronda.
+Wloty zbyt blisko środka są odsuwane do co najmniej 10 m poza zewnętrzną krawędź pierścienia. Odstęp dodatkowo rośnie z promieniem najdalszego pasa, tak aby zmieścić styczny łuk wjazdu/wyjazdu przy większej wyspie. Przekroje pozostają; kierunki pozostają w trybie bez dopasowania; ta sama transakcja dopasowuje podłączone drogi i sąsiednie węzły. Dalsze końce zwykłych dojazdów pozostają na miejscu. Zbyt krótkie lub sprzecznie podłączone drogi odrzucają operację. Nie ma automatycznego przycinania obcych dróg w celu zmieszczenia ronda.
 
 Reguły prędkości zachowują ID i wartości wraz ze statusem/źródłem pomiaru; stacje podążają za parametrem osi, a na przebudowanych odcinkach obwiedni są proporcjonalnie przenoszone według długości. `Remapping` planu jawnie opisuje zakres starej osi, nową stację i identyczności pasów dla zmienionych istniejących dróg. Zachowane zostają nazwy wlotów, metadane szerokości, dostęp klas pojazdów i relacje pasów. Nowe strzałki wynikają z lokalnych wjazdów/wyjazdów.
 

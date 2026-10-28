@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-28. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane i zapisane w `afc8a0a`. E7 zamknięty po odbiorze; E8.1 i poprawki zaakceptowane w `95718c3`; E8.2 zaakceptowany w `88bf792`; E8.3a zaakceptowany w `8f23c40`; E8.3b zaakceptowany; kolejny krok E8.3c.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-28. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane i zapisane w `afc8a0a`. E7 zamknięty po odbiorze; E8.1 i poprawki zaakceptowane w `95718c3`; E8.2 zaakceptowany w `88bf792`; E8.3a zaakceptowany w `8f23c40`; E8.3b zaakceptowany w `12a1f17`; E8.3c zaakceptowany, 326 zaliczonych testów i kontrola Play Mode; E8 zamknięty w udokumentowanym zakresie. Kolejny etap E9.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -17,7 +17,7 @@ Aktywna lista etapów:
 - [x] E5 — przekroje, pasy i ich edycja (zaakceptowany).
 - [x] E6 — topologia i kompilacja sieci (zaakceptowany).
 - [x] E7 — uniwersalne skrzyżowania: niezależne wloty, obrys i pobocza, edycja ręczna, automatyka i wyspy (zaakceptowany w opisanych granicach).
-- [ ] E8 — ronda i złożone połączenia zbudowane z tego samego modelu.
+- [x] E8 — ronda i złożone połączenia zbudowane z tego samego modelu.
 - [ ] E9 — wysokości, mosty i wiadukty.
 - [ ] E10 — znaki, przejścia i sygnalizacja.
 - [ ] E11 — źródła, ujścia i kotwice pomiarów.
@@ -415,7 +415,7 @@ E8 wykorzystuje wloty, regiony, wyspy, ręczne przejazdy i regenerację z E7. Ro
 - **E8.3:** podłączanie istniejących dróg i przekształcanie węzła w rondo z pełnym podglądem/remappingiem; nieregularny obrys, ręczne korekty i kompozycje kilku lokalnych węzłów. Ze względu na zmianę topologii i osobną walidację kształtu etap ma poniższe kroki odbioru. Układy turbinowe odwzorowywać wspólnymi narzędziami, jeśli model je obsługuje; wyspecjalizowany generator nie jest warunkiem 1.0.
 - **E8.3a — zaakceptowany:** konwersja istniejącego T/X/nieregularnego węzła w kołowe rondo, asynchroniczny podgląd pełnej transakcji, dopasowanie dojazdów i sąsiednich węzłów, jawny remapping stacji/pasów, zatwierdzenie/anulowanie i historia. Zachować reguły i metadane; odrzucać nieprzenoszalne zakazy, ręczne pary/tory i obrys. [Obsługa i kontrakt](ROUNDABOUT_CONVERSION.md).
 - **E8.3b — zaakceptowany:** eliptyczna i modelowana ośmioma uchwytami gładka wypukła obwiednia. Skale osi, obrót względem wlotów i lokalny spline zmieniają rzeczywiste pasy z metrycznymi odsunięciami i zachowaniem ID, blokad oraz reguł. Walidacja krzywizny, obwiedni auta i przyłączeń odrzuca konflikt atomowo. Zapis v11, migracja v10, kompilator v8; 313 zaliczonych testów i kontrola Play Mode. [Obsługa, model i ograniczenia](ROUNDABOUT_SHAPES.md). Wklęsłe pierścienie, swobodne zamknięte spline oraz lokalnie zanikające pasy wymagają dalszej jawnej topologii i nie są uznane za wdrożone.
-- **E8.3c:** weryfikacja kompozycji połączonych lokalnych węzłów/rond i dostępnych sposobów podpinania istniejących dróg; uzupełnić wykryte ograniczenia oraz udokumentować zakres odwzorowania złożonych układów. Dopiero po odbiorze całego E8 przejść do E9.
+- **E8.3c — zaakceptowany:** kompozycje dwóch rond i zwykłego węzła, dokowanie wolnego wlotu już podłączonego węzła do przesuniętej/pochylonej w planie drogi oraz opcjonalne promieniowe/równomierne dopasowanie konwersji. Zachowanie wybranej wyspy, dojazdów, pomiarów, dostępu i starych relacji; ochrona wewnętrznych kontynuacji pierścienia i rozdzielonych wysokości. [Obsługa i ograniczenia](ROUNDABOUT_COMPOSITIONS.md). Odbiór zamknął E8 w udokumentowanym zakresie. Wklęsłe/swobodne pierścienie, lokalne zanikanie pasów i generator turbinowy pozostają dalszym rozwojem; E9 nie jest rozpoczęte.
 
 Odbiór: rondo jedno- i dwupasowe z nierównymi kątami wlotów zachowuje kierunki, rzeczywistą długość obwiedni i wszystkie dozwolone ruchy. Zmiana wyspy/wlotu aktualizuje powiązane regiony i konflikty, zachowuje ręczne korekty i undo/redo. Brak torów przechodzących przez nieprzejezdną wyspę. Przyszłe pierwszeństwo włączania jest konfigurowane jako reguła, a nie wnioskowane z geometrii generatora.
 

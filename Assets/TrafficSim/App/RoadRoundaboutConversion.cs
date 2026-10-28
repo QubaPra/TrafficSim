@@ -11,13 +11,14 @@ namespace TrafficSim.App
         private long conversionResult=-1;
         public bool HasRoundaboutConversion=>conversionSource!=null;
         public RoundaboutSettings RoundaboutConversionSettings { get; private set; }
+        public bool RoundaboutConversionAssist { get; private set; }=true;
         public long RoundaboutConversionVersion { get; private set; }
         public bool CanApplyRoundaboutConversion=>conversionPlan!=null&&validator.CanCommit(app.Document);
-        public bool PreviewRoundaboutConversion(RoundaboutSettings settings)
+        public bool PreviewRoundaboutConversion(RoundaboutSettings settings,bool assist=true)
         {
             var source=SelectedJunction;if(source==null||source.Roundabout!=null){Status="Zaznacz zwykłe skrzyżowanie.";return false;}
-            Cancel();conversionSource=source;RoundaboutConversionSettings=settings;baseDocument=app.Document;var document=app.Document;
-            validator.Request(document,ct=>RoadBuildProposal.JunctionEdit(document,()=>RoundaboutConversion.Plan(document,source,settings),ct),Time.unscaledTimeAsDouble);
+            Cancel();conversionSource=source;RoundaboutConversionSettings=settings;RoundaboutConversionAssist=assist;baseDocument=app.Document;var document=app.Document;
+            validator.Request(document,ct=>RoadBuildProposal.JunctionEdit(document,()=>RoundaboutConversion.Plan(document,source,settings,assist,ct),ct),Time.unscaledTimeAsDouble);
             rendering.ShowJunctionPreview(JunctionDocking.RejectedMove(document,source,"Obliczanie konwersji…"));rendering.MarkPreviewPending();
             Status=PreviewDiagnostic="Obliczanie konwersji… Mapa jeszcze nie została zmieniona. Esc anuluje.";RoundaboutConversionVersion++;return true;
         }

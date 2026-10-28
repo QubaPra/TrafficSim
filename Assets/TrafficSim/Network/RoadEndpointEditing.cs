@@ -95,15 +95,17 @@ namespace TrafficSim.Network
         }
         public static void CheckAvailable(MapDocument document,EntityId own,RoadEnd ownEnd,LaneEndpoint target)
         {
-            if(target.End==RoadEnd.Start&&JunctionRules.Owner(document,target.RoadId)!=null)throw new ArgumentException("Wewnętrzne zaczepy T są połączone ruchami skrzyżowania. Użyj zewnętrznego końca wlotu.");
-            var graph=new RoadPorts(document.Entities.Values.OfType<Road>(),preferred:document.Entities.Values.OfType<LaneConnection>());
+            var owner=JunctionRules.Owner(document,target.RoadId);
+            if(owner!=null&&(target.End==RoadEnd.Start||owner.Roundabout?.Sections.Any(s=>s.RoadId==target.RoadId)==true))throw new ArgumentException("Wewnętrzne zaczepy węzła i obwiedni nie służą do dokowania. Użyj zewnętrznego końca wlotu.");
+            var graph=new RoadPorts(document.Entities.Values.OfType<Road>(),preferred:document.Entities.Values.OfType<LaneConnection>(),junctions:document.Entities.Values.OfType<Junction>());
             var port=graph.Ports.FirstOrDefault(p=>RoadPorts.Same(p.Endpoint,target));
             if(port?.Peer!=null && (port.Peer.Endpoint.RoadId!=own||port.Peer.Endpoint.End!=ownEnd))
                 throw new ArgumentException("Zaczep jest już połączony. Wybierz wolny zaczep albo odłącz istniejący koniec drogi.");
         }
         public static void CheckGroupAvailable(MapDocument document,Road source,RoadEnd end,Road target,RoadEnd targetEnd)
         {
-            var old=new RoadPorts(document.Entities.Values.OfType<Road>(),preferred:document.Entities.Values.OfType<LaneConnection>());
+            var owner=JunctionRules.Owner(document,target.Id);if(owner!=null&&(targetEnd==RoadEnd.Start||owner.Roundabout?.Sections.Any(s=>s.RoadId==target.Id)==true))throw new ArgumentException("Wybierz zewnętrzny zaczep wlotu; obwiednia ma własne kontynuacje.");
+            var old=new RoadPorts(document.Entities.Values.OfType<Road>(),preferred:document.Entities.Values.OfType<LaneConnection>(),junctions:document.Entities.Values.OfType<Junction>());
             var a=new EndFrame(source,end);var b=new EndFrame(target,targetEnd);
             foreach(var port in old.Ports.Where(p=>p.Endpoint.RoadId==target.Id&&p.Endpoint.End==targetEnd&&p.Peer!=null&&
                 (p.Peer.Endpoint.RoadId!=source.Id||p.Peer.Endpoint.End!=end)))

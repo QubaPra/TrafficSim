@@ -5,7 +5,7 @@ using TrafficSim.Geometry;
 
 namespace TrafficSim.Network
 {
-    /// <summary>Dock whole free junctions, or resize one free straight approach while keeping the rest of the network fixed.</summary>
+    /// <summary>Dock a free junction or align one unattached approach while retaining the other connections.</summary>
     public static class JunctionDocking
     {
         public static JunctionProposal RejectedMove(MapDocument map,Junction junction,string error)
@@ -35,10 +35,20 @@ namespace TrafficSim.Network
                     settings=settings.WithApproach(index,settings.Approaches[index].With(length:length));
                 else
                 {
-                    if(attached)throw new ArgumentException("Podłączony węzeł można dopasować tym narzędziem tylko przez prostą zmianę długości wolnego wlotu. Zmiana kąta całego węzła naruszyłaby pozostałe połączenia.");
-                    double rotation=Math.Atan2(frame.Tangent.X*desired.Z-frame.Tangent.Z*desired.X,Vector3d.Dot(frame.Tangent,desired));
-                    var offset=Vector3d.Between(centre,picked);double x=Math.Cos(rotation)*offset.X-Math.Sin(rotation)*offset.Z,z=Math.Sin(rotation)*offset.X+Math.Cos(rotation)*offset.Z;
-                    centre=new WorldPoint(destination.X-x,destination.Y,destination.Z-z);settings=settings.WithGlobal(yaw:settings.YawDegrees+rotation*180/Math.PI,height:destination.Y);
+                    if(attached)
+                    {
+                        var right=new Vector3d(desired.Z,0,-desired.X);var end=(right*-frame.Section.Centre(frame.Index(socket.LaneId))).AddTo(destination);var start=(desired*-settings.Approaches[index].Length).AddTo(end);
+                        double yaw=settings.YawDegrees*Math.PI/180,angle=Math.Atan2(desired.Z,desired.X)-yaw;var deltaStart=Vector3d.Between(centre,start);double x=Math.Cos(yaw)*deltaStart.X+Math.Sin(yaw)*deltaStart.Z,z=-Math.Sin(yaw)*deltaStart.X+Math.Cos(yaw)*deltaStart.Z;var a=settings.Approaches[index];
+                        if(Math.Abs(start.Y-settings.Height)>0.001)throw new ArgumentException("Podłączenie na innej wysokości wymaga drogi najazdowej.");
+                        double distance=Math.Max(8,Math.Min(200,Vector3d.Dot(deltaStart,desired)));
+                        settings=settings.WithApproach(index,a.With(angle:angle*180/Math.PI,distance:distance,offsetX:x-Math.Cos(angle)*distance,offsetZ:z-Math.Sin(angle)*distance));
+                    }
+                    else
+                    {
+                        double rotation=Math.Atan2(frame.Tangent.X*desired.Z-frame.Tangent.Z*desired.X,Vector3d.Dot(frame.Tangent,desired));
+                        var offset=Vector3d.Between(centre,picked);double x=Math.Cos(rotation)*offset.X-Math.Sin(rotation)*offset.Z,z=Math.Sin(rotation)*offset.X+Math.Cos(rotation)*offset.Z;
+                        centre=new WorldPoint(destination.X-x,destination.Y,destination.Z-z);settings=settings.WithGlobal(yaw:settings.YawDegrees+rotation*180/Math.PI,height:destination.Y);
+                    }
                 }
             }
             else

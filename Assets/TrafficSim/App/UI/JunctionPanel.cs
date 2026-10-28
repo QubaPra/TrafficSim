@@ -24,6 +24,7 @@ namespace TrafficSim.App
         private EntityId? conversionOwner;
         private RoundaboutSettings conversionSettings;
         private bool conversionExpanded;
+        private bool conversionAssist=true;
         private bool expandedRoundShape;
         private readonly System.Collections.Generic.HashSet<int> expandedApproaches=new System.Collections.Generic.HashSet<int>();
         public JunctionPanel(VisualElement document,RoadEditingTool tool)
@@ -49,11 +50,11 @@ namespace TrafficSim.App
         {
             if(conversionOwner!=selected.Id)
             {conversionOwner=selected.Id;conversionSettings=RoundaboutConversion.SuggestedSettings(selected);conversionExpanded=false;}
-            if(tool.HasRoundaboutConversion)conversionSettings=tool.RoundaboutConversionSettings;
+            if(tool.HasRoundaboutConversion){conversionSettings=tool.RoundaboutConversionSettings;conversionAssist=tool.RoundaboutConversionAssist;}
             var body=new Foldout{text="Przekształć w rondo",value=conversionExpanded||tool.HasRoundaboutConversion,name="roundConversion"};root.Add(body);
-            body.RegisterValueChangedCallback(e=>conversionExpanded=e.newValue);
+            body.RegisterValueChangedCallback(e=>{if(e.target==body)conversionExpanded=e.newValue;});
             void Change(RoundaboutSettings value)
-            {conversionSettings=value;if(tool.HasRoundaboutConversion)tool.PreviewRoundaboutConversion(value);displayed=null;Refresh();}
+            {conversionSettings=value;if(tool.HasRoundaboutConversion)tool.PreviewRoundaboutConversion(value,conversionAssist);displayed=null;Refresh();}
             void Number(string key,string label,double value,Action<double> change,string tip)
             {
                 var field=new DoubleField(label){name=key,isDelayed=true,formatString="0.###",tooltip=tip};field.AddToClassList("number");field.SetValueWithoutNotify(value);body.Add(field);
@@ -63,7 +64,8 @@ namespace TrafficSim.App
             Number("conversionDiameter","Wyspa: średnica [m]",conversionSettings.IslandRadius*2,v=>Change(conversionSettings.With(radius:v/2)),"Wyspa od 1 m średnicy. Podgląd dopasuje połączone dojazdy, zachowując ich dalsze końce.");
             Number("conversionWidth","Pas obwiedni [m]",conversionSettings.LaneWidth,v=>Change(conversionSettings.With(width:v)),"Wloty zachowują własne przekroje. Liczba pasów obwiedni musi wystarczyć dla każdego wjazdu i wyjazdu.");
             Number("conversionApron","Pierścień [m]",conversionSettings.ApronWidth,v=>Change(conversionSettings.With(apron:v)),"Przejezdny pierścień poza wyspą; przy małej wyspie zapewnia minimalny promień obwiedni.");
-            body.Add(new Button(()=>{conversionExpanded=true;tool.PreviewRoundaboutConversion(conversionSettings);displayed=null;Refresh();}){name="previewRoundConversion",text=tool.HasRoundaboutConversion?"Przelicz podgląd":"Pokaż podgląd",focusable=false,tooltip="Pokazuje całą zmianę bez edycji mapy. Ręczne tory, pary, narożniki i zakazy wymagają rozwiązania przed konwersją; nie zostaną po cichu usunięte."});
+            var assist=new Toggle("Dopasuj kierunki i rozstaw wlotów"){name="conversionAssist",value=conversionAssist,focusable=false,tooltip="Najpierw zachowuje obecny układ. Gdy to niemożliwe, próbuje kierunków promieniowych, potem równomiernego rozstawu bez powiększania wyspy. Dalsze końce dojazdów pozostają. Całą zmianę zobaczysz przed zatwierdzeniem."};body.Add(assist);assist.RegisterValueChangedCallback(e=>{conversionAssist=e.newValue;if(tool.HasRoundaboutConversion)tool.PreviewRoundaboutConversion(conversionSettings,conversionAssist);displayed=null;Refresh();});
+            body.Add(new Button(()=>{conversionExpanded=true;tool.PreviewRoundaboutConversion(conversionSettings,conversionAssist);displayed=null;Refresh();}){name="previewRoundConversion",text=tool.HasRoundaboutConversion?"Przelicz podgląd":"Pokaż podgląd",focusable=false,tooltip="Pokazuje całą zmianę bez edycji mapy. Ręczne tory, pary, narożniki i zakazy wymagają rozwiązania przed konwersją; nie zostaną po cichu usunięte."});
             if(tool.HasRoundaboutConversion)
             {
                 var status=new Label(tool.PreviewState==RoadPreviewState.Pending?"Obliczanie…":tool.PreviewDiagnostic){name="conversionDiagnostic"};status.style.whiteSpace=WhiteSpace.Normal;body.Add(status);

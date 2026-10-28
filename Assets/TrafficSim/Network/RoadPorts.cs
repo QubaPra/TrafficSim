@@ -28,8 +28,8 @@ namespace TrafficSim.Network
         public IReadOnlyList<RoadPort> Ports { get; }
         public RoadPorts(IEnumerable<Road> roads,Func<Road,AlignmentTable> getAxis=null,double tolerance=0.2,IEnumerable<LaneConnection> preferred=null,IEnumerable<Junction> junctions=null)
         {
-            var ports=new List<RoadPort>();
-            foreach(var road in roads.OrderBy(r=>r.Id))
+            var ports=new List<RoadPort>();var ordered=roads.OrderBy(r=>r.Id).ToArray();var owners=(junctions??Array.Empty<Junction>()).ToArray();
+            foreach(var road in ordered)
             {
                 var axis=getAxis?.Invoke(road)??AlignmentTable.Build(road.Alignment,road.Elevation);
                 foreach(var end in new[]{RoadEnd.Start,RoadEnd.End})
@@ -41,12 +41,24 @@ namespace TrafficSim.Network
                 }
             }
             var buckets=new Dictionary<(long x,long y,long z),List<RoadPort>>();
-            var ring=(junctions??Array.Empty<Junction>()).SelectMany(j=>j.Roundabout?.Sections.Select(s=>s.RoadId)??Array.Empty<EntityId>()).ToHashSet();foreach(var port in ports)port.IsInternal=ring.Contains(port.Endpoint.RoadId);
-            foreach(var junction in junctions??Array.Empty<Junction>())foreach(var port in ports.Where(p=>junction.Arms.Contains(p.Endpoint.RoadId)&&p.Endpoint.End==RoadEnd.Start))
+            var ring=owners.SelectMany(j=>j.Roundabout?.Sections.Select(s=>s.RoadId)??Array.Empty<EntityId>()).ToHashSet();foreach(var port in ports)port.IsInternal=ring.Contains(port.Endpoint.RoadId);
+            var byRoad=ordered.ToDictionary(r=>r.Id);var internalPairs=new HashSet<(EntityId,EntityId,EntityId,EntityId)>();
+            foreach(var junction in owners.Where(j=>j.Roundabout!=null))
+            {
+                var sections=junction.Roundabout.Sections;
+                for(int i=0;i<sections.Count;i++)if(byRoad.TryGetValue(sections[i].RoadId,out var a)&&byRoad.TryGetValue(sections[(i+1)%sections.Count].RoadId,out var b))
+                    for(int k=0;k<Math.Min(a.Lanes.Count,b.Lanes.Count);k++)internalPairs.Add((a.Id,a.Lanes[k].Id,b.Id,b.Lanes[k].Id));
+            }
+            foreach(var junction in owners)foreach(var port in ports.Where(p=>junction.Arms.Contains(p.Endpoint.RoadId)&&p.Endpoint.End==RoadEnd.Start))
             {port.IsJunctionPort=true;if(junction.Movements.Any(m=>m.Enabled&&(Same(m.From,port.Endpoint)||Same(m.To,port.Endpoint))))port.State=PortState.Connected;}
             (long x,long y,long z) Cell(WorldPoint p)=>((long)Math.Floor(p.X/tolerance),(long)Math.Floor(p.Y/tolerance),(long)Math.Floor(p.Z/tolerance));
             foreach(var p in ports){var key=Cell(p.Point);if(!buckets.TryGetValue(key,out var list))buckets.Add(key,list=new List<RoadPort>());list.Add(p);}
-            bool Compatible(RoadPort a,RoadPort b)=>a.Exit!=b.Exit&&(a.Access&b.Access)!=VehicleAccess.None&&Vector3d.Dot(a.Travel,b.Travel)>0.98;
+            bool Compatible(RoadPort a,RoadPort b)
+            {
+                if(a.Exit==b.Exit||(a.Access&b.Access)==VehicleAccess.None||Vector3d.Dot(a.Travel,b.Travel)<=0.98)return false;
+                if(!a.IsInternal&&!b.IsInternal)return true;var from=a.Exit?a:b;var to=a.Exit?b:a;
+                return a.IsInternal&&b.IsInternal&&from.Endpoint.End==RoadEnd.End&&to.Endpoint.End==RoadEnd.Start&&internalPairs.Contains((from.Endpoint.RoadId,from.Endpoint.LaneId,to.Endpoint.RoadId,to.Endpoint.LaneId));
+            }
             var byEnd=ports.ToDictionary(p=>(p.Endpoint.RoadId,p.Endpoint.LaneId,p.Endpoint.End));
             foreach(var connection in (preferred??Array.Empty<LaneConnection>()).OrderBy(c=>c.Id))
             {
