@@ -34,6 +34,7 @@ namespace TrafficSim.App
         private float hoverSince;
         private RoadProfilePanel profiles;
         private SelectionOverlay selectionOverlay;
+        private MapFilePanel mapFiles;
         private Road[] displayedGroup=Array.Empty<Road>();
         private Button splitRoad,mergeRoads;
         private Label networkSummary,networkDetails;
@@ -50,6 +51,7 @@ namespace TrafficSim.App
             var current = document.rootVisualElement;
             if (ReferenceEquals(root, current)) return;
             root = current; root.pickingMode = PickingMode.Ignore; root.AddToClassList("document-root");
+            mapFiles=new MapFilePanel(root.Q<Foldout>("mapFiles"),application,roads);
             width = root.Q<DoubleField>("mapWidth"); length = root.Q<DoubleField>("mapLength"); height = root.Q<DoubleField>("pickHeight");
             coordinates = root.Q<Label>("coordinates"); message = root.Q<Label>("message");
             hoverTip = root.Q<Label>("hoverTip");
@@ -152,7 +154,7 @@ namespace TrafficSim.App
             get
             {
                 var focus = root?.focusController?.focusedElement as VisualElement;
-                return focus != null && (width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true);
+                return focus != null && (width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true || mapFiles?.HasTextFocus(focus)==true);
             }
         }
         public void ReleaseTextFocus() => root?.focusController?.focusedElement?.Blur();

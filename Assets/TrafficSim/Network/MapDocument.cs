@@ -78,12 +78,14 @@ namespace TrafficSim.Network
             }
             var owned=new HashSet<EntityId>();var roads=entities.Values.OfType<Road>().ToDictionary(r=>r.Id);
             foreach(var junction in entities.Values.OfType<Junction>())
-            {foreach(var arm in junction.Arms)if(!owned.Add(arm))throw new ArgumentException("Road belongs to two junctions.");JunctionRules.ValidateReferences(junction,roads);}
+            {foreach(var arm in junction.OwnedRoads)if(!owned.Add(arm))throw new ArgumentException("Road belongs to two junctions.");JunctionRules.ValidateReferences(junction,roads);}
+            var junctionArms=entities.Values.OfType<Junction>().SelectMany(j=>j.Arms).ToHashSet();
+            foreach(var junction in entities.Values.OfType<Junction>().Where(j=>j.Roundabout!=null))RoundaboutGenerator.ValidateConnections(junction,entities.Values.OfType<LaneConnection>());
             foreach (var entity in entities.Values)
             {
                 if (entity is LaneConnection connection)
                 {
-                    if(connection.From.End==RoadEnd.Start&&owned.Contains(connection.From.RoadId)||connection.To.End==RoadEnd.Start&&owned.Contains(connection.To.RoadId))throw new ArgumentException("Junction inner ports use explicit junction movements.");
+                    if(connection.From.End==RoadEnd.Start&&junctionArms.Contains(connection.From.RoadId)||connection.To.End==RoadEnd.Start&&junctionArms.Contains(connection.To.RoadId))throw new ArgumentException("Junction inner ports use explicit junction movements.");
                     var from = ResolveLane(entities, connection.From.RoadId, connection.From.LaneId);
                     var to = ResolveLane(entities, connection.To.RoadId, connection.To.LaneId);
                     bool fromExit = (from.Direction == LaneDirection.AlongAlignment) == (connection.From.End == RoadEnd.End);

@@ -10,7 +10,7 @@ namespace TrafficSim.Network
     {
         public static JunctionProposal RejectedMove(MapDocument map,Junction junction,string error)
         {
-            var roads=junction.Arms.Select(id=>(Road)map.Entities[id]).ToArray();
+            var roads=junction.OwnedRoads.Select(id=>(Road)map.Entities[id]).ToArray();
             return new JunctionProposal(map,junction,roads,JunctionGeometry.Build(junction,roads.ToDictionary(r=>r.Id)),error);
         }
         private static bool HasAttachments(MapDocument map,Junction junction)=>map.Entities.Values.Any(e=>

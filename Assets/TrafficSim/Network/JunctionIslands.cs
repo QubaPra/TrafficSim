@@ -36,7 +36,7 @@ namespace TrafficSim.Network
             var points=contour?.ToArray()??throw new ArgumentNullException(nameof(contour));
             if(points.Length<3||points.Length>128)throw new ArgumentException("Kontur wyspy wymaga 3–128 punktów.");
             foreach(var p in points)if(Math.Abs(Measurements.Finite(p.X,"island X"))>300||Math.Abs(Measurements.Finite(p.Y,"island Z"))>300)throw new ArgumentException("Kontur wyspy poza lokalnym zakresem ±300 m.");
-            for(int i=0;i<points.Length;i++){var a=points[i];var b=points[(i+1)%points.Length];if((a.X-b.X)*(a.X-b.X)+(a.Y-b.Y)*(a.Y-b.Y)<0.01)throw new ArgumentException("Punkty wyspy wymagają odstępu 0,1 m.");}
+            for(int i=0;i<points.Length;i++){var a=points[i];var b=points[(i+1)%points.Length];if((a.X-b.X)*(a.X-b.X)+(a.Y-b.Y)*(a.Y-b.Y)<0.0001)throw new ArgumentException("Punkty wyspy wymagają odstępu 0,01 m.");}
             double area=PlanarPolygons.Area(points);if(Math.Abs(area)<0.1)throw new ArgumentException("Wyspa wymaga co najmniej 0,1 m².");
             var world=points.Select(p=>new WorldPoint(p.X,0,p.Y)).ToArray();if(PolylineIntersections.HasSelfIntersection(world.Append(world[0]).ToArray(),true))throw new ArgumentException("Kontur wyspy przecina sam siebie.");
             if(area<0)Array.Reverse(points);Id=id;Kind=kind;Contour=Array.AsReadOnly(points);Height=height;Access=kind==JunctionIslandKind.Traversable?access:VehicleAccess.None;
@@ -49,16 +49,28 @@ namespace TrafficSim.Network
     {
         public JunctionIsland Island { get; }
         public IReadOnlyList<Point2d> Contour { get; }
+        public IReadOnlyList<IReadOnlyList<Point2d>> Contours { get; }
         public PolygonMesh Mesh { get; }
+        private readonly (Point2d[] points,double minX,double maxX,double minY,double maxY)[] triangles;
+        private readonly double minX,maxX,minY,maxY;
         internal JunctionIslandGeometry(JunctionIsland island,JunctionSettings settings)
-        {Island=island;Contour=island.LocalContour(settings);Mesh=PolygonBackend.Triangulate(new[]{Contour});}
+        :this(island,island.LocalContour(settings),null){}
+        internal JunctionIslandGeometry(JunctionIsland island,IReadOnlyList<Point2d> outer,IReadOnlyList<IReadOnlyList<Point2d>> contours)
+        {
+            Island=island;Contour=outer;Contours=contours??Array.AsReadOnly(new[]{outer});Mesh=PolygonBackend.Triangulate(Contours);
+            minX=outer.Min(p=>p.X);maxX=outer.Max(p=>p.X);minY=outer.Min(p=>p.Y);maxY=outer.Max(p=>p.Y);
+            triangles=Enumerable.Range(0,Mesh.Triangles.Count/3).Select(i=>
+            {var p=new[]{Mesh.Vertices[Mesh.Triangles[i*3]],Mesh.Vertices[Mesh.Triangles[i*3+1]],Mesh.Vertices[Mesh.Triangles[i*3+2]]};return(p,p.Min(q=>q.X),p.Max(q=>q.X),p.Min(q=>q.Y),p.Max(q=>q.Y));}).ToArray();
+        }
         internal bool Intersects(IReadOnlyList<Point2d> swept)
         {
-            if(!PlanarPolygons.BoundsOverlap(swept,Contour))return false;
-            for(int i=0;i<Mesh.Triangles.Count;i+=3)
+            double a=swept[0].X,b=a,c=swept[0].Y,d=c;
+            for(int i=1;i<swept.Count;i++){var p=swept[i];a=Math.Min(a,p.X);b=Math.Max(b,p.X);c=Math.Min(c,p.Y);d=Math.Max(d,p.Y);}
+            if(b<minX||a>maxX||d<minY||c>maxY)return false;
+            foreach(var triangle in triangles)
             {
-                var triangle=new[]{Mesh.Vertices[Mesh.Triangles[i]],Mesh.Vertices[Mesh.Triangles[i+1]],Mesh.Vertices[Mesh.Triangles[i+2]]};
-                if(PlanarPolygons.BoundsOverlap(swept,triangle)&&Math.Abs(PlanarPolygons.Area(PlanarPolygons.IntersectConvex(swept,triangle)))>1e-7)return true;
+                if(b<triangle.minX||a>triangle.maxX||d<triangle.minY||c>triangle.maxY)continue;
+                if(Math.Abs(PlanarPolygons.Area(PlanarPolygons.IntersectConvex(swept,triangle.points)))>1e-7)return true;
             }
             return false;
         }
@@ -71,10 +83,14 @@ namespace TrafficSim.Network
         public VehicleAccess Access { get; }
         public double Height { get; }
         public IReadOnlyList<WorldPoint> Contour { get; }
+        public IReadOnlyList<IReadOnlyList<WorldPoint>> Contours { get; }
         internal CompiledJunctionIsland(Junction junction,JunctionIsland island)
+        :this(junction,new JunctionIslandGeometry(island,junction.Settings)){}
+        internal CompiledJunctionIsland(Junction junction,JunctionIslandGeometry geometry)
         {
+            var island=geometry.Island;
             Id=island.Id;JunctionId=junction.Id;Kind=island.Kind;Access=island.Access;Height=island.Kind==JunctionIslandKind.Painted?0:island.Height;
-            Contour=Array.AsReadOnly(island.Contour.Select(p=>junction.Settings.Transform(junction.Centre,p.X,p.Y)).ToArray());
+            Contours=Array.AsReadOnly(geometry.Contours.Select(c=>(IReadOnlyList<WorldPoint>)Array.AsReadOnly(c.Select(p=>new WorldPoint(junction.Centre.X+p.X,junction.Centre.Y,junction.Centre.Z+p.Y)).ToArray())).ToArray());Contour=Contours[0];
         }
     }
     public static class JunctionIslandRules

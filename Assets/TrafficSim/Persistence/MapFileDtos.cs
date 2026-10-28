@@ -150,6 +150,7 @@ namespace TrafficSim.Persistence
         [DataMember(Name="approaches")] public ApproachDto[] Approaches;
         [DataMember(Name="corners")] public CornerDto[] Corners;
         [DataMember(Name="islands")] public IslandDto[] Islands;
+        [DataMember(Name="roundabout")] public RoundaboutDto Roundabout;
     }
     [DataContract]
     internal sealed class ApproachDto
@@ -195,5 +196,25 @@ namespace TrafficSim.Persistence
         [DataMember(Name="height",IsRequired=true)] public double Height;
         [DataMember(Name="access",IsRequired=true)] public int Access;
         [DataMember(Name="contour",IsRequired=true)] public PointDto[] Contour;
+    }
+    [DataContract]
+    internal sealed class RoundaboutDto
+    {
+        [DataMember(IsRequired=true)] public double IslandRadius;
+        [DataMember(IsRequired=true)] public double LaneWidth;
+        [DataMember(IsRequired=true)] public double ApronWidth;
+        [DataMember(IsRequired=true)] public double ApronHeight;
+        [DataMember(IsRequired=true)] public double Shoulder;
+        [DataMember(IsRequired=true)] public int Access;
+        [DataMember(IsRequired=true)] public string Central;
+        [DataMember(IsRequired=true)] public string Apron;
+        [DataMember(IsRequired=true)] public RingSectionDto[] Sections;
+    }
+    [DataContract]
+    internal sealed class RingSectionDto
+    {
+        [DataMember(IsRequired=true)] public string Road;
+        [DataMember(IsRequired=true)] public string Approach;
+        [DataMember(IsRequired=true)] public bool Entry;
     }
 }

@@ -1,6 +1,6 @@
 # E7.6 — szablony, styki krzywych i responsywna edycja
 
-Stan: zaimplementowany, do odbioru użytkownika przed commitem. E7.5 zaakceptowano i zapisano w `fa689eb`. Etap obejmuje również korekty odbioru: okrągłe/eliptyczne wyspy oraz automatyczne skrzyżowanie na styku odcinków krzywej. Ronda nadal należą do E8.
+Stan: zaakceptowany, commit `afc8a0a`. E7.5 zaakceptowano i zapisano w `fa689eb`. Etap obejmuje również korekty odbioru: okrągłe/eliptyczne wyspy oraz automatyczne skrzyżowanie na styku odcinków krzywej. Ronda nadal należą do E8.
 
 ## Co sprawdzić
 

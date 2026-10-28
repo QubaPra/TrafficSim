@@ -81,6 +81,16 @@ namespace TrafficSim.Rendering
                 var forward=new Vector3((float)t.X,0,(float)t.Z);var right=Vector3.Cross(Vector3.up,forward);
                 Line("Kierunek ruchu",new[]{p-forward*1.3f-right*0.65f,p,p-forward*1.3f+right*0.65f});
             }
+            foreach(var ring in geometry.CirculationPaths.Values)
+            {
+                void RingLine(Vector3[] points)
+                {
+                    var go=new GameObject("Kierunek obwiedni");go.transform.SetParent(root.transform,false);var line=go.AddComponent<LineRenderer>();line.sharedMaterial=guide;line.useWorldSpace=false;line.positionCount=points.Length;line.SetPositions(points);line.widthMultiplier=0.16f;line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                    var block=new MaterialPropertyBlock();block.SetColor("_BaseColor",new Color(0.35f,0.9f,1));line.SetPropertyBlock(block);paths.Add(line);
+                }
+                RingLine(ring.Samples.Select(s=>Local(s.Point)+Vector3.up*0.08f).ToArray());double parameter=ring.ParameterAtStation(ring.Length*0.5);var point=Local(ring.PointAt(parameter))+Vector3.up*0.1f;var t=ring.AxisDerivative(parameter).Normalized;var f=new Vector3((float)t.X,0,(float)t.Z);var right=Vector3.Cross(Vector3.up,f);
+                RingLine(new[]{point-f*1.1f-right*0.6f,point,point-f*1.1f+right*0.6f});
+            }
             Rebase();SetPaths(false);if(registered)picker.Register(junction.Id,junction.Id,null,PickKind.Junction,geometry.Bounds,Raycast);
         }
         public void Rebase(){if(root)root.transform.position=frame.ToLocal(Junction.Centre);}

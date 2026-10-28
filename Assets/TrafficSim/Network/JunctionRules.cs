@@ -8,8 +8,8 @@ namespace TrafficSim.Network
 {
     public static class JunctionRules
     {
-        public static Junction Owner(MapDocument map,EntityId road)=>map.Entities.Values.OfType<Junction>().FirstOrDefault(j=>j.Arms.Contains(road));
-        public static bool IsInner(MapDocument map,EntityId road,double parameter)=>parameter==0&&Owner(map,road)!=null;
+        public static Junction Owner(MapDocument map,EntityId road)=>map.Entities.Values.OfType<Junction>().FirstOrDefault(j=>j.OwnedRoads.Contains(road));
+        public static bool IsInner(MapDocument map,EntityId road,double parameter)=>Owner(map,road) is Junction owner&&(parameter==0||owner.Roundabout?.Sections.Any(s=>s.RoadId==road)==true);
         public static void ValidateReferences(Junction junction,IReadOnlyDictionary<EntityId,Road> roads)
         {
             for(int arm=0;arm<junction.Arms.Count;arm++)
@@ -24,6 +24,7 @@ namespace TrafficSim.Network
                 for(int i=0;i<road.Lanes.Count;i++)if(road.Lanes[i].Kind!=profile.Lanes[i].Kind||(road.Lanes[i].IsMotorLane&&road.Lanes[i].Direction!=profile.Lanes[i].Direction)||Math.Abs(frame.Section.Widths[i]-profile.Lanes[i].WidthMetres.Value.Value)>0.001)
                     throw new ArgumentException("Kierunki lub szerokości wlotu nie pasują do ustawień.");
             }
+            if(junction.Roundabout!=null){RoundaboutGenerator.ValidateReferences(junction,roads);return;}
             var pairs=new HashSet<(EntityId,EntityId)>();
             foreach(var m in junction.Movements)
             {
@@ -73,7 +74,7 @@ namespace TrafficSim.Network
             var proposed=new List<(WorldPoint[] points,int[] triangles)> { (geometry.Vertices.ToArray(),geometry.Triangles.ToArray()) };
             foreach(var road in roads){var g=RoadGeometry.Build(road);proposed.Add((g.Vertices.Select(v=>v.Position).ToArray(),g.SurfaceTriangles.ToArray()));}
             spatial=spatial??new RoadSpatialIndex();spatial.Synchronize(map);var nearby=new HashSet<EntityId>();spatial.Index.Query(Bounds(junction,true),nearby);
-            foreach(var existing in nearby.Where(id=>previous==null||!previous.Arms.Contains(id)).Select(id=>(Road)map.Entities[id]))
+            foreach(var existing in nearby.Where(id=>previous==null||!previous.OwnedRoads.Contains(id)).Select(id=>(Road)map.Entities[id]))
             {
                 var g=RoadGeometry.Build(existing);var points=g.Vertices.Select(v=>v.Position).ToArray();
                 if(proposed.Any(p=>JunctionGeometry.Overlap(p.points,p.triangles,points,g.SurfaceTriangles)))throw new ArgumentException("Skrzyżowanie nakłada się na istniejącą drogę. Wstaw je w wolnym miejscu i użyj zewnętrznych zaczepów.");

@@ -52,7 +52,7 @@ namespace TrafficSim.Rendering
                         var p=junction.Settings.Start(junction.Centre,i);Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.ApproachPosition,p,i));
                         Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.ApproachDirection,(junction.Settings.Outward(i)*8).AddTo(p),i));
                     }
-                    if(mode==JunctionControlMode.Corners)foreach(var c in geometry.Corners)
+                    if(mode==JunctionControlMode.Corners&&junction.Roundabout==null)foreach(var c in geometry.Corners)
                     {Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.CornerFirst,c.Curve.Control1,from:c.FromArm,to:c.ToArm));Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.CornerSecond,c.Curve.Control2,from:c.FromArm,to:c.ToArm));}
                     if(mode==JunctionControlMode.Movement&&movement.HasValue)
                     {
@@ -66,7 +66,7 @@ namespace TrafficSim.Rendering
                         for(int i=0;i<island.Contour.Count;i++){var p=island.Contour[i];Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.IslandVertex,At(p.X,p.Y),segment:i,island:island.Id));}
                         Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.IslandCentre,At(island.Contour.Average(p=>p.X),island.Contour.Average(p=>p.Y)),island:island.Id));
                     }
-                    if(mode==JunctionControlMode.Movement)foreach(var id in junction.Arms)
+                    if(mode==JunctionControlMode.Movement&&junction.Roundabout==null)foreach(var id in junction.Arms)
                     {
                         var road=(Road)document.Entities[id];var at=new RoadEndpointEditing.EndFrame(road,RoadEnd.Start);
                         foreach(var lane in road.Lanes.Where(l=>l.IsMotorLane))Add(new JunctionEditHandle(junction.Id,lane.Direction==LaneDirection.AgainstAlignment?JunctionHandleKind.LaneEntry:JunctionHandleKind.LaneExit,at.Port(lane.Id),lane:lane.Id));

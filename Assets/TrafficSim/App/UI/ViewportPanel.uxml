@@ -3,6 +3,7 @@
     <ui:VisualElement name="viewportRoot" class="viewport-root" picking-mode="Ignore">
         <ui:ScrollView name="sidebar" class="panel" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto">
             <ui:Label text="TrafficSim" class="title" />
+            <ui:Foldout name="mapFiles" text="Mapa · zapisz / otwórz" value="false" />
             <ui:Label name="modeName" text="Tryb: Wybierz" class="mode-name" />
             <ui:VisualElement class="row">
                 <ui:Button name="selectTool" text="Wybierz" tooltip="Shift+klik lub Shift+obrys dodaje drogi do zaznaczenia. Przeciągnięcie kotwicy z Shift przesuwa wspólne połączenie. I wstawia węzeł osi, Delete usuwa zaznaczenie." focusable="false" />

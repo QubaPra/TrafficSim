@@ -36,7 +36,7 @@ namespace TrafficSim.Network
             var roads=source.Entities.Values.OfType<Road>().ToDictionary(r=>r.Id);foreach(var road in changed)roads[road.Id]=road;
             var axes=new Dictionary<EntityId,AlignmentTable>();AlignmentTable Axis(EntityId id)
             {if(!axes.TryGetValue(id,out var axis)){axis=AlignmentTable.Build(roads[id].Alignment,roads[id].Elevation,cancellation:cancellation);axes.Add(id,axis);}return axis;}
-            var owners=source.Entities.Values.OfType<Junction>().SelectMany(j=>j.Arms.Select(id=>(id,j))).ToDictionary(p=>p.id,p=>p.j);
+            var owners=source.Entities.Values.OfType<Junction>().SelectMany(j=>j.OwnedRoads.Select(id=>(id,j))).ToDictionary(p=>p.id,p=>p.j);
             var working=source.WithEntities(source.Entities.Values.Where(e=>!roads.ContainsKey(e.Id)).Concat(roads.Values),source.Revision);
             var spatial=new RoadSpatialIndex();spatial.Synchronize(working);var nearby=new HashSet<EntityId>();var checkedPairs=new HashSet<(EntityId,EntityId)>();var crossings=new List<Crossing>();
             void Add(WorldPoint point,EntityId a,double sa,EntityId b,double sb)
@@ -84,7 +84,7 @@ namespace TrafficSim.Network
                         var end=a.PointAt(a.ParameterAtStation(s));if(Vector3d.Between(end,junction.Centre).Length>radius||Math.Abs(end.Y-junction.Centre.Y)>0.1)continue;
                         var geometry=JunctionGeometry.Build(junction,roads);var local=geometry.Outline.Select(v=>new Point2d(v.X-junction.Centre.X,v.Z-junction.Centre.Z)).ToArray();
                         if(!LassoGeometry.Contains(local,new Point2d(end.X-junction.Centre.X,end.Z-junction.Centre.Z)))continue;
-                        var crossing=crossings.FirstOrDefault(c=>c.Existing?.Id==junction.Id);if(crossing==null){crossing=new Crossing{Point=junction.Centre,Existing=junction};crossings.Add(crossing);}
+                        if(junction.Roundabout!=null)throw new ArgumentException("Dołącz drogę do wolnego zewnętrznego zaczepu ronda. Automatyczne wpinanie w pierścień wymaga osobnej przebudowy.");var crossing=crossings.FirstOrDefault(c=>c.Existing?.Id==junction.Id);if(crossing==null){crossing=new Crossing{Point=junction.Centre,Existing=junction};crossings.Add(crossing);}
                         if(crossing.Stations.ContainsKey(road.Id))throw new ArgumentException("Oba końce drogi są wewnątrz jednego skrzyżowania.");crossing.Stations.Add(road.Id,s);
                     }
                 }
@@ -112,7 +112,7 @@ namespace TrafficSim.Network
             for(int iteration=0;iteration<64;iteration++)
             {
                 cancellation.ThrowIfCancellationRequested();RoadTopologyChange merge=null;EntityId first=default,second=default;
-                var owned=current.Entities.Values.OfType<Junction>().SelectMany(j=>j.Arms).ToHashSet();var tried=new HashSet<(EntityId,EntityId)>();
+                var owned=current.Entities.Values.OfType<Junction>().SelectMany(j=>j.OwnedRoads).ToHashSet();var tried=new HashSet<(EntityId,EntityId)>();
                 foreach(var link in current.Entities.Values.OfType<LaneConnection>().OrderBy(c=>c.Id))
                 {
                     var a=link.From.RoadId;var b=link.To.RoadId;if(a==b||owned.Contains(a)||owned.Contains(b)||!involved.Contains(a)&&!involved.Contains(b))continue;

@@ -25,6 +25,13 @@ namespace TrafficSim.Network
     }
     public sealed class JunctionGeometry
     {
+        private sealed class Cached
+        {
+            public Road[] Roads;
+            public JunctionGeometry Validated,Unchecked;
+        }
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Junction,Cached> cache=new System.Runtime.CompilerServices.ConditionalWeakTable<Junction,Cached>();
+        private static readonly System.Collections.Concurrent.ConcurrentQueue<WeakReference<Junction>> recent=new System.Collections.Concurrent.ConcurrentQueue<WeakReference<Junction>>();
         public IReadOnlyList<WorldPoint> Outline { get; }
         public IReadOnlyList<WorldPoint> Vertices { get; }
         public IReadOnlyList<int> Triangles { get; }
@@ -32,20 +39,21 @@ namespace TrafficSim.Network
         public IReadOnlyList<JunctionSurface> Surfaces { get; }
         public IReadOnlyList<JunctionCornerShape> Corners { get; }
         public IReadOnlyDictionary<EntityId,AlignmentTable> Paths { get; }
+        public IReadOnlyDictionary<EntityId,AlignmentTable> CirculationPaths { get; }
         public IReadOnlyList<JunctionIslandGeometry> Islands { get; }
         public IReadOnlyDictionary<EntityId,VehicleAccess> MovementAccess { get; }
         private readonly IReadOnlyList<Point2d> carriagewayOutline;
         private readonly IReadOnlyDictionary<EntityId,VehicleAccess> laneAccess;
         public Bounds3 Bounds { get; }
-        private JunctionGeometry(WorldPoint origin,Point2d[] outline,List<List<Point2d>> lines,IReadOnlyList<IReadOnlyList<Point2d>> outer,IReadOnlyList<IReadOnlyList<Point2d>> core,Dictionary<EntityId,AlignmentTable> paths,List<JunctionCornerShape> corners,IReadOnlyList<JunctionIslandGeometry> islands,Dictionary<EntityId,VehicleAccess> access,Dictionary<EntityId,VehicleAccess> common,Point2d[] baseCarriageway)
+        internal JunctionGeometry(WorldPoint origin,Point2d[] outline,List<List<Point2d>> lines,IReadOnlyList<IReadOnlyList<Point2d>> outer,IReadOnlyList<IReadOnlyList<Point2d>> core,Dictionary<EntityId,AlignmentTable> paths,List<JunctionCornerShape> corners,IReadOnlyList<JunctionIslandGeometry> islands,Dictionary<EntityId,VehicleAccess> access,Dictionary<EntityId,VehicleAccess> common,Point2d[] baseCarriageway,Dictionary<EntityId,AlignmentTable> circulation=null)
         {
             Outline=Array.AsReadOnly(outer[0].Select(p=>new WorldPoint(origin.X+p.X,origin.Y,origin.Z+p.Y)).ToArray());
             var mesh=PolygonBackend.Triangulate(outer);Vertices=Array.AsReadOnly(mesh.Vertices.Select(p=>new WorldPoint(origin.X+p.X,origin.Y,origin.Z+p.Y)).ToArray());Triangles=mesh.Triangles;
             EdgeLines=Array.AsReadOnly(lines.Select(l=>(IReadOnlyList<WorldPoint>)Array.AsReadOnly(l.Select(p=>new WorldPoint(origin.X+p.X,origin.Y,origin.Z+p.Y)).ToArray())).ToArray());
             var holes=islands.Select(i=>i.Contour).ToArray();var driveable=holes.Length==0?core:PolygonBackend.Combine(core,holes,PolygonOperation.Difference);
-            Surfaces=Array.AsReadOnly(new[]{new JunctionSurface(JunctionSurfaceKind.Carriageway,driveable,origin),new JunctionSurface(JunctionSurfaceKind.Shoulder,PolygonBackend.Combine(outer,core,PolygonOperation.Difference),origin)}.Concat(islands.Select(i=>new JunctionSurface(i.Island.Kind==JunctionIslandKind.Raised?JunctionSurfaceKind.RaisedIsland:i.Island.Kind==JunctionIslandKind.Traversable?JunctionSurfaceKind.TraversableIsland:JunctionSurfaceKind.PaintedIsland,new[]{i.Contour},new WorldPoint(origin.X,origin.Y+(i.Island.Kind==JunctionIslandKind.Painted?0:i.Island.Height),origin.Z)))).ToArray());
+            Surfaces=Array.AsReadOnly(new[]{new JunctionSurface(JunctionSurfaceKind.Carriageway,driveable,origin),new JunctionSurface(JunctionSurfaceKind.Shoulder,PolygonBackend.Combine(outer,core,PolygonOperation.Difference),origin)}.Concat(islands.Select(i=>new JunctionSurface(i.Island.Kind==JunctionIslandKind.Raised?JunctionSurfaceKind.RaisedIsland:i.Island.Kind==JunctionIslandKind.Traversable?JunctionSurfaceKind.TraversableIsland:JunctionSurfaceKind.PaintedIsland,i.Contours,new WorldPoint(origin.X,origin.Y+(i.Island.Kind==JunctionIslandKind.Painted?0:i.Island.Height),origin.Z)))).ToArray());
             Paths=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,AlignmentTable>(paths);
-            Corners=corners.AsReadOnly();
+            Corners=corners.AsReadOnly();CirculationPaths=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,AlignmentTable>(circulation??new Dictionary<EntityId,AlignmentTable>());
             Islands=islands;MovementAccess=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,VehicleAccess>(access);laneAccess=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,VehicleAccess>(common);carriagewayOutline=Array.AsReadOnly(baseCarriageway);
             Bounds=new Bounds3(new WorldPoint(Outline.Min(p=>p.X),origin.Y,Outline.Min(p=>p.Z)),new WorldPoint(Outline.Max(p=>p.X),origin.Y,Outline.Max(p=>p.Z)));
         }
@@ -103,6 +111,26 @@ namespace TrafficSim.Network
         }
         public static JunctionGeometry Build(Junction junction,IReadOnlyDictionary<EntityId,Road> roads,bool validatePaths=true)
         {
+            var entry=cache.GetValue(junction,key=>
+            {
+                recent.Enqueue(new WeakReference<Junction>(key));
+                while(recent.Count>32&&recent.TryDequeue(out var previous))if(previous.TryGetTarget(out var old))cache.Remove(old);
+                return new Cached();
+            });
+            lock(entry)
+            {
+                var owned=junction.OwnedRoads.Select(id=>roads.TryGetValue(id,out var road)?road:throw new ArgumentException("Brakuje drogi należącej do węzła.")).ToArray();
+                if(entry.Roads==null||entry.Roads.Length!=owned.Length||owned.Where((r,i)=>!ReferenceEquals(r,entry.Roads[i])).Any())
+                {entry.Roads=owned;entry.Validated=entry.Unchecked=null;}
+                if(entry.Validated!=null)return entry.Validated;
+                if(!validatePaths&&entry.Unchecked!=null)return entry.Unchecked;
+                var geometry=BuildCore(junction,roads,validatePaths);
+                if(validatePaths)entry.Validated=geometry;else entry.Unchecked=geometry;return geometry;
+            }
+        }
+        private static JunctionGeometry BuildCore(Junction junction,IReadOnlyDictionary<EntityId,Road> roads,bool validatePaths)
+        {
+            if(junction.Roundabout!=null)return RoundaboutGeometry.Build(junction,roads,validatePaths);
             JunctionRules.ValidateReferences(junction,roads);
             var outerBoundary=Boundary(junction,roads,true);var coreBoundary=Boundary(junction,roads,false);
             var outer=PolygonBackend.Combine(new[]{outerBoundary.outline},null,PolygonOperation.Union);var core=PolygonBackend.Combine(new[]{coreBoundary.outline},null,PolygonOperation.Union);

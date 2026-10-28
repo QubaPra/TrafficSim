@@ -59,6 +59,23 @@ namespace TrafficSim.App
             }
             Number(root,"junctionYaw","Obrót [°]",displayed.YawDegrees,v=>Apply(displayed.WithGlobal(yaw:v)),"Obrót całego skrzyżowania; kąty wlotów są niezależne.");
             Number(root,"junctionHeight","Poziom Y [m]",displayed.Height,v=>Apply(displayed.WithGlobal(height:v)),"Wspólna płaska wysokość powierzchni. Podłączone drogi dopasowują się do wlotów; sprzeczne ograniczenia blokują zmianę.");
+            if(displayed.Roundabout!=null)
+            {
+                var r=displayed.Roundabout;
+                void Round(RoundaboutSettings value){tool.SetRoundaboutSettings(value);displayed=null;Refresh();}
+                Number(root,"roundIslandDiameter","Wyspa: średnica [m]",2*r.IslandRadius,v=>Round(r.With(radius:v/2)),"Minimum 1 m średnicy wyspy centralnej. Średnica całej jezdni jest większa o pas i pierścień.");
+                Number(root,"roundLaneWidth","Pas obwiedni [m]",r.LaneWidth,v=>Round(r.With(width:v)),"Jeden pas; kierunek przeciwny do wskazówek zegara.");
+                Number(root,"roundApronWidth","Pierścień [m]",r.ApronWidth,v=>Round(r.With(apron:v)),"Zero usuwa przejezdny pierścień. Jezdnia obwiedniowa pozostaje poza nim.");
+                if(r.ApronWidth>0)
+                {
+                    Number(root,"roundApronHeight","Pierścień: Y [m]",r.ApronHeight,v=>Round(r.With(height:v)),"Wysokość ponad jezdnią; wyspa centralna ma własną wysokość.");
+                    var access=new Foldout{text="Dostęp do pierścienia",value=false};root.Add(access);
+                    foreach(var bit in new[]{VehicleAccess.Cars,VehicleAccess.Heavy,VehicleAccess.Buses,VehicleAccess.Emergency,VehicleAccess.Bicycles})
+                    {var flag=bit;var field=new Toggle(flag==VehicleAccess.Cars?"Samochody":flag==VehicleAccess.Heavy?"Ciężarowe":flag==VehicleAccess.Buses?"Autobusy":flag==VehicleAccess.Emergency?"Uprzywilejowane":"Rowery"){value=(r.ApronAccess&flag)!=0};access.Add(field);field.RegisterValueChangedCallback(e=>Round(r.With(access:e.newValue?r.ApronAccess|flag:r.ApronAccess&~flag)));}
+                }
+                root.Add(new Label("Wjazdy i wyjazdy łączą się lokalnie z obwiednią."){tooltip="Podgląd grafu zawiera rzeczywisty pierścień. Pierwszeństwo i znaki będą edytowane wraz z regułami ruchu."});
+                if(selected!=null)root.Add(new Button(()=>{tool.RefreshRoundaboutConnectors();displayed=null;Refresh();}){name="refreshRoundConnectors",text="Regeneruj automatyczne tory",focusable=false,tooltip="Przelicza automatyczne wjazdy i wyjazdy, także po wczytaniu starszej mapy. Zachowuje ręczne tory i zakazy. Ctrl+Z cofa zmianę."});
+            }
             var mode=new DropdownField("Uchwyty",new System.Collections.Generic.List<string>{"Wloty","Narożniki i obrys","Tor przejazdu","Wyspy"},(int)tool.JunctionControlsMode){name="junctionControlsMode"};mode.AddToClassList("number");root.Add(mode);
             mode.RegisterValueChangedCallback(_=>{tool.JunctionControlsMode=(JunctionControlMode)mode.index;displayed=null;Refresh();});
             for(int i=0;tool.JunctionControlsMode==JunctionControlMode.Approaches&&i<displayed.Approaches.Count;i++)
@@ -89,9 +106,9 @@ namespace TrafficSim.App
                 var angles=displayed.Approaches.Select(a=>a.AngleDegrees).OrderBy(a=>a).ToArray();int gap=Enumerable.Range(0,angles.Length).OrderByDescending(i=>(i+1==angles.Length?angles[0]+360:angles[i+1])-angles[i]).First();
                 double next=(angles[gap]+((gap+1==angles.Length?angles[0]+360:angles[gap+1])-angles[gap])/2)%360;
                 var angle=new DoubleField("Nowy kąt [°]"){name="newApproachAngle",isDelayed=true,value=next};angle.AddToClassList("number");root.Add(angle);
-                var distance=new DoubleField("Odległość [m]"){name="newApproachDistance",isDelayed=true,value=Math.Max(35,displayed.Approaches.Max(a=>a.Distance))};distance.AddToClassList("number");root.Add(distance);
+                var distance=new DoubleField("Odległość [m]"){name="newApproachDistance",isDelayed=true,value=displayed.Roundabout==null?Math.Max(35,displayed.Approaches.Max(a=>a.Distance)):displayed.Approaches.Max(a=>a.Distance)};distance.AddToClassList("number");root.Add(distance);
                 root.Add(new Button(()=>{try{tool.AddJunctionApproach(new JunctionApproach(angle.value,distance:distance.value));}catch(ArgumentException e){tool.ReportStatus(e.Message);}displayed=null;Refresh();}){name="addJunctionApproach",text="Dodaj wlot",focusable=false,tooltip="Nowy wlot 1+1. Jeśli brak miejsca, rozsuń sąsiednie wloty lub zmień kąt. Parametry poprawisz po dodaniu."});
-                root.Add(new Button(()=>{try{tool.AddJunctionApproach(new JunctionApproach(angle.value,distance:distance.value),true);}catch(ArgumentException e){tool.ReportStatus(e.Message);}displayed=null;Refresh();}){name="addSpreadJunctionApproach",text="Dodaj i rozsuń wloty",focusable=false,tooltip="Powiększa odległości wszystkich wlotów, aż zmieszczą się narożniki i zakręty. Dopasowuje podłączone drogi, zachowuje kąty i ręczne poprawki. Całą zmianę cofniesz Ctrl+Z."});
+                root.Add(new Button(()=>{try{tool.AddJunctionApproach(new JunctionApproach(angle.value,distance:distance.value),true);}catch(ArgumentException e){tool.ReportStatus(e.Message);}displayed=null;Refresh();}){name="addSpreadJunctionApproach",text=displayed.Roundabout==null?"Dodaj i rozsuń wloty":"Dodaj i rozmieść wloty",focusable=false,tooltip="Rondo: najpierw zachowuje pozycje, a przy braku miejsca rozmieszcza wloty równomiernie kątowo; dopiero potem próbuje większej obwiedni. Dopasowuje podłączone drogi, Ctrl+Z cofa całość."});
             }
             var map=tool.GetComponent<RoadEditorApplication>().Document;
             if(selected!=null&&tool.JunctionControlsMode==JunctionControlMode.Islands)
@@ -116,7 +133,7 @@ namespace TrafficSim.App
                     var choice=new DropdownField("Wyspa",selected.Islands.Select((i,n)=>$"{n+1} · {names[(int)i.Kind]}").ToList(),index){name="editedIsland"};choice.AddToClassList("number");root.Add(choice);
                     choice.RegisterValueChangedCallback(_=>{islandId=selected.Islands[choice.index].Id;islandVertex=0;displayed=null;Refresh();});
                     void Change(JunctionIsland value){tool.SetJunctionIsland(value);displayed=null;Refresh();}
-                    var type=new DropdownField("Rodzaj",names,(int)island.Kind){name="islandKind"};type.AddToClassList("number");root.Add(type);type.RegisterValueChangedCallback(_=>Change(island.With(kind:(JunctionIslandKind)type.index,access:type.index==1&&island.Access==VehicleAccess.None?VehicleAccess.Emergency:island.Access)));
+                    var type=new DropdownField("Rodzaj",names,(int)island.Kind){name="islandKind"};type.AddToClassList("number");root.Add(type);type.SetEnabled(selected.Roundabout?.CentralIsland!=island.Id);type.RegisterValueChangedCallback(_=>Change(island.With(kind:(JunctionIslandKind)type.index,access:type.index==1&&island.Access==VehicleAccess.None?VehicleAccess.Emergency:island.Access)));
                     double cx=island.Contour.Average(p=>p.X),cz=island.Contour.Average(p=>p.Y);
                     Number(root,"islandX","Środek X [m]",cx,v=>Change(island.With(contour:island.Contour.Select(p=>new Point2d(p.X+v-cx,p.Y)))),"Lokalne osie skrzyżowania.");
                     Number(root,"islandZ","Środek Z [m]",cz,v=>Change(island.With(contour:island.Contour.Select(p=>new Point2d(p.X,p.Y+v-cz)))),"Można też przeciągnąć środkowy uchwyt.");
@@ -137,6 +154,7 @@ namespace TrafficSim.App
                 }
             }
             if(selected!=null&&tool.JunctionControlsMode==JunctionControlMode.Corners)
+            if(selected.Roundabout!=null)root.Add(new Label("Obwiednię zmieniaj promieniem, a wjazdy torami i wlotami."));else
             {
                 var corners=JunctionGeometry.AutomaticCorners(selected,selected.Arms.ToDictionary(id=>id,id=>(Road)map.Entities[id]));cornerIndex=Math.Min(cornerIndex,corners.Count-1);
                 var choices=corners.Select(c=>$"{selected.Arms.ToList().IndexOf(c.FromArm)+1} → {selected.Arms.ToList().IndexOf(c.ToArm)+1}").ToList();var field=new DropdownField("Narożnik",choices,cornerIndex){name="editedCorner"};field.AddToClassList("number");root.Add(field);
@@ -152,18 +170,19 @@ namespace TrafficSim.App
             {
                 root.Add(new Label("Połącz: zielony wjazd → niebieski wyjazd"){tooltip="Przeciągnij zaczep pasa na mapie albo wybierz parę poniżej. Różowe uchwyty kształtują wybrany tor."});
                 var names=selected.Movements.Select(m=>$"{selected.Arms.ToList().IndexOf(m.From.RoadId)+1}/{((Road)map.Entities[m.From.RoadId]).Lanes.Where(l=>l.IsMotorLane).ToList().FindIndex(l=>l.Id==m.From.LaneId)+1} → {selected.Arms.ToList().IndexOf(m.To.RoadId)+1}/{((Road)map.Entities[m.To.RoadId]).Lanes.Where(l=>l.IsMotorLane).ToList().FindIndex(l=>l.Id==m.To.LaneId)+1}").ToList();
+                if(selected.Roundabout!=null)names=selected.Movements.Select(m=>selected.Arms.Contains(m.From.RoadId)?$"Wjazd {selected.Arms.ToList().IndexOf(m.From.RoadId)+1} → obwiednia":$"Obwiednia → wyjazd {selected.Arms.ToList().IndexOf(m.To.RoadId)+1}").ToList();
                 if(names.Count>0)
                 {
                     int index=Math.Max(0,selected.Movements.ToList().FindIndex(m=>m.Id==tool.EditedJunctionMovement));var choice=new DropdownField("Przejazd",names,index){name="editedMovement"};choice.AddToClassList("number");root.Add(choice);var movement=selected.Movements[index];tool.EditedJunctionMovement=movement.Id;
                     choice.RegisterValueChangedCallback(_=>{tool.EditedJunctionMovement=selected.Movements[choice.index].Id;displayed=null;Refresh();});
                     root.Add(new Label(movement.ManualPath?"Tor ręczny · różowe uchwyty":"Tor automatyczny · przeciągnięcie tworzy nadpisanie"){tooltip="Końce pozostają na pasach. Skrajne uchwyty zachowują styczne; punkt wewnętrzny pozwala zmienić przebieg."});
                     root.Add(new Button(()=>{tool.InsertJunctionPathPoint(movement.Id);displayed=null;Refresh();}){name="insertMovementPoint",text="Dodaj punkt toru",focusable=false});
-                    if(selected.Islands.Count>0)root.Add(new Button(()=>{tool.RouteJunctionMovementAroundIslands(movement.Id);displayed=null;Refresh();}){name="routeAroundIslands",text="Proponuj objazd wysp i włącz",focusable=false,tooltip="Próbuje prostego objazdu z dwoma segmentami i sprawdza obwiednię pojazdu. Wynik jest ręcznym torem do dalszej korekty; brak miejsca nie zmienia mapy."});
+                    if(selected.Roundabout==null&&selected.Islands.Count>0)root.Add(new Button(()=>{tool.RouteJunctionMovementAroundIslands(movement.Id);displayed=null;Refresh();}){name="routeAroundIslands",text="Proponuj objazd wysp i włącz",focusable=false,tooltip="Próbuje prostego objazdu z dwoma segmentami i sprawdza obwiednię pojazdu. Wynik jest ręcznym torem do dalszej korekty; brak miejsca nie zmienia mapy."});
                     root.Add(new Button(()=>{tool.ResetJunctionPath(movement.Id);displayed=null;Refresh();}){name="resetMovementPath",text="Przywróć automatyczny tor",focusable=false});
                 }
                 var entries=selected.Arms.SelectMany((id,i)=>((Road)map.Entities[id]).Lanes.Where(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment).Select((l,n)=>(lane:l.Id,label:$"Wlot {i+1} · pas {n+1}"))).ToArray();
                 var exits=selected.Arms.SelectMany((id,i)=>((Road)map.Entities[id]).Lanes.Where(l=>l.IsMotorLane&&l.Direction==LaneDirection.AlongAlignment).Select((l,n)=>(lane:l.Id,label:$"Wlot {i+1} · pas {n+1}"))).ToArray();
-                if(entries.Length>0&&exits.Length>0)
+                if(selected.Roundabout==null&&entries.Length>0&&exits.Length>0)
                 {
                     var from=new DropdownField("Z pasa",entries.Select(p=>p.label).ToList(),0){name="movementFrom"};var to=new DropdownField("Do pasa",exits.Select(p=>p.label).ToList(),Math.Min(1,exits.Length-1)){name="movementTo"};from.AddToClassList("number");to.AddToClassList("number");root.Add(from);root.Add(to);
                     root.Add(new Button(()=>{tool.AddJunctionMovement(entries[from.index].lane,exits[to.index].lane);displayed=null;Refresh();}){name="connectMovement",text="Połącz pasy / odblokuj parę",focusable=false,tooltip="Nowa para zostaje zapisana jako ręczna. Wyłączenie w Dozwolone przejazdy blokuje ją także po regeneracji."});
@@ -176,7 +195,7 @@ namespace TrafficSim.App
                 foreach(var movement in selected.Movements)
                 {
                     int from=selected.Arms.ToList().IndexOf(movement.From.RoadId)+1,to=selected.Arms.ToList().IndexOf(movement.To.RoadId)+1;var id=movement.Id;
-                    var field=new Toggle($"{from} → {to} · "+(movement.Turn==JunctionTurn.Straight?"wprost":movement.Turn==JunctionTurn.Left?"lewo":"prawo")){value=movement.Enabled,focusable=false};details.Add(field);
+                    var field=new Toggle($"{from} → {to} · "+(movement.Turn==JunctionTurn.Straight?"wprost":movement.Turn==JunctionTurn.Left?"lewo":"prawo")){value=movement.Enabled,focusable=false};details.Add(field);if(selected.Roundabout!=null)field.label=from>0?$"Wjazd {from} → obwiednia":$"Obwiednia → wyjazd {to}";
                     field.RegisterValueChangedCallback(e=>{tool.SetJunctionMovement(id,e.newValue);displayed=null;Refresh();});
                 }
             }

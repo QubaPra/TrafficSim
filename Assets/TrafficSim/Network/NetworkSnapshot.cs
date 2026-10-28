@@ -66,16 +66,18 @@ namespace TrafficSim.Network
         public readonly MeasuredValue MetresPerSecond;
         public CompiledSpeedLimit(EntityId id,int lane,double station,MeasuredValue value){Id=id;Lane=lane;Station=station;MetresPerSecond=value;}
     }
+    public enum JunctionMovementRole { Crossing, RoundaboutEntry, RoundaboutExit }
     public sealed class CompiledJunctionMovement
     {
         public EntityId Id { get; }
         public EntityId JunctionId { get; }
         public JunctionTurn Turn { get; }
+        public JunctionMovementRole Role { get; }
         public IReadOnlyList<WorldPoint> Geometry { get; }
         public IReadOnlyList<double> Distances { get; }
         public double LengthMetres=>Distances[Distances.Count-1];
-        internal CompiledJunctionMovement(EntityId junction,JunctionMovement movement,AlignmentTable axis)
-        {Id=movement.Id;JunctionId=junction;Turn=movement.Turn;Geometry=Array.AsReadOnly(axis.Samples.Select(s=>s.Point).ToArray());Distances=Array.AsReadOnly(axis.Samples.Select(s=>s.SpatialDistance).ToArray());}
+        internal CompiledJunctionMovement(EntityId junction,JunctionMovement movement,AlignmentTable axis,JunctionMovementRole role=JunctionMovementRole.Crossing)
+        {Id=movement.Id;JunctionId=junction;Turn=movement.Turn;Role=role;Geometry=Array.AsReadOnly(axis.Samples.Select(s=>s.Point).ToArray());Distances=Array.AsReadOnly(axis.Samples.Select(s=>s.SpatialDistance).ToArray());}
         public WorldPoint PointAt(double progress)
         {
             double distance=Math.Max(0,Math.Min(1,progress))*LengthMetres;int lo=0,hi=Distances.Count-1;
@@ -86,7 +88,7 @@ namespace TrafficSim.Network
     /// <summary>Immutable CSR graph. Contains no scenes, mutable authoring collections or Unity references.</summary>
     public sealed class NetworkSnapshot
     {
-        public const int CompilerVersion=5;
+        public const int CompilerVersion=6;
         public EntityId MapId { get; }
         public MapCoordinates Coordinates { get; }
         public long SourceRevision { get; }
@@ -100,8 +102,9 @@ namespace TrafficSim.Network
         public IReadOnlyDictionary<EntityId,CompiledJunctionMovement> JunctionMovements { get; }
         public IReadOnlyList<JunctionConflict> JunctionConflicts { get; }
         public IReadOnlyList<CompiledJunctionIsland> JunctionIslands { get; }
-        internal NetworkSnapshot(MapDocument map,CompiledLane[] lanes,NetworkNode[] nodes,NetworkEdge[] edges,int[] offsets,CompiledSpeedLimit[] speeds,string fingerprint,CompiledJunctionMovement[] movements,JunctionConflict[] conflicts)
-        {MapId=map.Id;Coordinates=map.Coordinates;SourceRevision=map.Revision;Lanes=Array.AsReadOnly(lanes);Nodes=Array.AsReadOnly(nodes);Edges=Array.AsReadOnly(edges);Offsets=Array.AsReadOnly(offsets);SpeedLimits=Array.AsReadOnly(speeds);Fingerprint=fingerprint;LaneIndices=new ReadOnlyDictionary<EntityId,int>(lanes.Select((l,i)=>(l,i)).ToDictionary(p=>p.l.LaneId,p=>p.i));JunctionMovements=new ReadOnlyDictionary<EntityId,CompiledJunctionMovement>(movements.ToDictionary(m=>m.Id));JunctionConflicts=Array.AsReadOnly(conflicts);JunctionIslands=Array.AsReadOnly(map.Entities.Values.OfType<Junction>().OrderBy(j=>j.Id).SelectMany(j=>j.Islands.OrderBy(i=>i.Id).Select(i=>new CompiledJunctionIsland(j,i))).ToArray());}
+        public IReadOnlyList<CompiledRoundabout> Roundabouts { get; }
+        internal NetworkSnapshot(MapDocument map,CompiledLane[] lanes,NetworkNode[] nodes,NetworkEdge[] edges,int[] offsets,CompiledSpeedLimit[] speeds,string fingerprint,CompiledJunctionMovement[] movements,JunctionConflict[] conflicts,CompiledJunctionIsland[] islands)
+        {MapId=map.Id;Coordinates=map.Coordinates;SourceRevision=map.Revision;Lanes=Array.AsReadOnly(lanes);Nodes=Array.AsReadOnly(nodes);Edges=Array.AsReadOnly(edges);Offsets=Array.AsReadOnly(offsets);SpeedLimits=Array.AsReadOnly(speeds);Fingerprint=fingerprint;LaneIndices=new ReadOnlyDictionary<EntityId,int>(lanes.Select((l,i)=>(l,i)).ToDictionary(p=>p.l.LaneId,p=>p.i));JunctionMovements=new ReadOnlyDictionary<EntityId,CompiledJunctionMovement>(movements.ToDictionary(m=>m.Id));JunctionConflicts=Array.AsReadOnly(conflicts);JunctionIslands=Array.AsReadOnly(islands);Roundabouts=Array.AsReadOnly(map.Entities.Values.OfType<Junction>().Where(j=>j.Roundabout!=null).OrderBy(j=>j.Id).Select(j=>new CompiledRoundabout(map,j)).ToArray());}
         public IReadOnlyList<int> FindPath(int from,int to,VehicleAccess vehicle=VehicleAccess.Cars)
         {
             if(from<0||from>=Nodes.Count||to<0||to>=Nodes.Count)throw new ArgumentOutOfRangeException();

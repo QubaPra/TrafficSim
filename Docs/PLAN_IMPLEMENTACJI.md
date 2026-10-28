@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-27. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane. E7 zamknięty po odbiorze; kolejny etap E8.1.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-28. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane i zapisane w `afc8a0a`. E7 zamknięty po odbiorze; E8.1 i poprawki zaakceptowane; kolejny etap E8.2.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -16,7 +16,7 @@ Aktywna lista etapów:
 - [x] E4 — narzędzie budowy, przyciąganie i podgląd poprawności (zaakceptowany po poprawkach wizualnych).
 - [x] E5 — przekroje, pasy i ich edycja (zaakceptowany).
 - [x] E6 — topologia i kompilacja sieci (zaakceptowany).
-- [ ] E7 — uniwersalne skrzyżowania: niezależne wloty, obrys i pobocza, edycja ręczna, automatyka i wyspy.
+- [x] E7 — uniwersalne skrzyżowania: niezależne wloty, obrys i pobocza, edycja ręczna, automatyka i wyspy (zaakceptowany w opisanych granicach).
 - [ ] E8 — ronda i złożone połączenia zbudowane z tego samego modelu.
 - [ ] E9 — wysokości, mosty i wiadukty.
 - [ ] E10 — znaki, przejścia i sygnalizacja.
@@ -410,7 +410,7 @@ W każdym kroku geometria, ruchy i reguły pozostają osobne. Konflikty wylicza�
 
 E8 wykorzystuje wloty, regiony, wyspy, ręczne przejazdy i regenerację z E7. Rondo tworzy jezdnię obwiedniową z pasami i lokalnymi włączeniami/wyłączeniami. Nie zastępuje obwiedni skrótami łączącymi każdy wjazd z wyjazdem.
 
-- **E8.1:** rondo jednopasowe, edytowalna wyspa centralna i ewentualny przejezdny pierścień, niezależnie rozmieszczone wloty. Pierścień i wyspa mają różne uprawnienia i wysokości.
+- **E8.1 — zaakceptowany:** rondo jednopasowe, rzeczywiste pasy obwiedni i lokalne wjazdy/wyjazdy, edytowalna wyspa centralna i opcjonalny przejezdny pierścień, niezależne wloty. Snapshot zawiera uporządkowaną obwiednię i miejsca łączenia ruchu; pierścień i wyspa mają różne uprawnienia i wysokości. Zapis v9, migracja v8, kompilator v6. 275 zaliczonych testów po poprawkach odbioru: bufor geometrii, niezależny kierunek wlotu, pięć wlotów bez wymuszania dużej wyspy, stała szerokość dojazdu, C na zewnątrz, centralna wyspa od 1 m średnicy i przyciski zapisu/otwierania mapy. [Obsługa, architektura i ograniczenia](ROUNDABOUTS.md).
 - **E8.2:** ronda wielopasowe, asymetryczne wloty i wyloty, jawne zmiany pasów oraz ich blokady, poszerzenia i wydzielony pas omijający.
 - **E8.3:** podłączanie istniejących dróg i przekształcanie węzła w rondo z pełnym podglądem/remappingiem; nieregularny obrys, ręczne korekty i kompozycje kilku lokalnych węzłów. Układy turbinowe odwzorowywać wspólnymi narzędziami, jeśli model je obsługuje; wyspecjalizowany generator nie jest warunkiem 1.0.
 

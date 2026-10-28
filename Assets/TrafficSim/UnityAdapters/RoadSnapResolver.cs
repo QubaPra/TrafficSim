@@ -30,7 +30,7 @@ namespace TrafficSim.UnityAdapters
             candidates.Clear();
             if(!ReferenceEquals(jointSource,document))
             {
-                joints.Clear();var owned=document.Entities.Values.OfType<Junction>().SelectMany(j=>j.Arms).ToHashSet();
+                joints.Clear();var owned=document.Entities.Values.OfType<Junction>().SelectMany(j=>j.OwnedRoads).ToHashSet();
                 foreach(var link in document.Entities.Values.OfType<LaneConnection>())
                 {
                     if(owned.Contains(link.From.RoadId)||owned.Contains(link.To.RoadId))continue;

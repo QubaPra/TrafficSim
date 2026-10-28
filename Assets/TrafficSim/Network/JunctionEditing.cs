@@ -27,7 +27,30 @@ namespace TrafficSim.Network
         {
             var ids=source.Arms.Append(EntityId.New()).ToArray();
             if(!spread)return Rebuild(map,source,source.Settings.WithApproaches(source.Settings.Approaches.Append(approach)),ids);
-            double distance=Math.Max(35,Math.Max(approach.Distance,source.Settings.Approaches.Max(a=>a.Distance)));ArgumentException last=null;
+            if(source.Roundabout!=null)
+            {
+                var round=source.Settings.Roundabout;ArgumentException failure=null;
+                var approaches=source.Settings.Approaches.Append(approach).ToArray();
+                try{return Rebuild(map,source,source.Settings.WithApproaches(approaches),ids);}catch(ArgumentException error){failure=error;}
+                double Physical(JunctionApproach a)=>Math.Atan2(Math.Sin(a.AngleDegrees*Math.PI/180)*a.Distance+a.OffsetZ,Math.Cos(a.AngleDegrees*Math.PI/180)*a.Distance+a.OffsetX)*180/Math.PI;
+                double firstAngle=Physical(approach);var order=approaches.Select((a,i)=>(a,i,angle:(Physical(a)-firstAngle+360)%360)).OrderBy(p=>p.angle).ToArray();
+                var spaced=approaches.ToArray();
+                for(int i=0;i<order.Length;i++)
+                {
+                    var a=order[i].a;double x=Math.Cos(a.AngleDegrees*Math.PI/180)*a.Distance+a.OffsetX,z=Math.Sin(a.AngleDegrees*Math.PI/180)*a.Distance+a.OffsetZ;
+                    spaced[order[i].i]=a.With(angle:firstAngle+i*360.0/order.Length,distance:Math.Sqrt(x*x+z*z),offsetX:0,offsetZ:0);
+                }
+                try{return Rebuild(map,source,source.Settings.WithApproaches(spaced),ids);}catch(ArgumentException error){failure=error;}
+                for(int attempt=0;attempt<7;attempt++)
+                {
+                    double reach=round.OuterRadius+12;
+                    try{return Rebuild(map,source,source.Settings.WithRoundabout(round).WithApproaches(spaced.Select(a=>a.With(distance:Math.Max(a.Distance,reach)))),ids);}
+                    catch(ArgumentException error){failure=error;}
+                    if(round.IslandRadius>=100)break;round=round.With(radius:Math.Min(100,round.IslandRadius*1.25));
+                }
+                throw new ArgumentException("Brak miejsca na dodatkowy wlot nawet po powiększeniu ronda. "+failure.Message,failure);
+            }
+            double distance=source.Roundabout==null?Math.Max(35,Math.Max(approach.Distance,source.Settings.Approaches.Max(a=>a.Distance))):Math.Max(approach.Distance,source.Settings.Approaches.Max(a=>a.Distance));ArgumentException last=null;
             while(true)
             {
                 try{return Rebuild(map,source,source.Settings.WithApproaches(source.Settings.Approaches.Append(approach).Select(a=>a.With(distance:Math.Max(a.Distance,distance)))),ids);}
@@ -43,9 +66,10 @@ namespace TrafficSim.Network
         }
         public static JunctionEditPlan SetCorner(MapDocument map,Junction source,EntityId from,EntityId to,Point2d? first=null,Point2d? second=null,bool reset=false)
         {
+            if(source.Roundabout!=null)throw new ArgumentException("Obwiednię ronda zmieniaj jej parametrami, a wloty lokalnymi torami.");
             var old=source.Corners.FirstOrDefault(c=>c.FromArm==from&&c.ToArm==to);var corners=source.Corners.Where(c=>c.FromArm!=from||c.ToArm!=to);
             if(!reset)corners=corners.Append(new JunctionCorner(from,to,first??old?.First??default,second??old?.Second??default));
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,corners,source.Islands);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,corners,source.Islands,source.Roundabout);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan MoveApproach(MapDocument map,Junction source,int index,WorldPoint point,bool direction)
@@ -53,6 +77,8 @@ namespace TrafficSim.Network
             var approach=source.Settings.Approaches[index];var start=source.Settings.Start(source.Centre,index);double yaw=source.Settings.YawDegrees*Math.PI/180;
             double angle=approach.AngleDegrees*Math.PI/180;
             if(direction){var delta=Vector3d.Between(start,point);if(delta.HorizontalLength<1)throw new ArgumentException("Odsuń uchwyt kierunku od kotwicy wlotu.");angle=Math.Atan2(delta.Z,delta.X)-yaw;}else start=point;
+            if(direction&&source.Roundabout!=null)
+                return Rebuild(map,source,source.Settings.WithApproach(index,approach.With(angle:angle*180/Math.PI,distance:Vector3d.Between(source.Centre,start).HorizontalLength,offsetX:0,offsetZ:0)));
             var d=Vector3d.Between(source.Centre,start);double x=Math.Cos(yaw)*d.X+Math.Sin(yaw)*d.Z,z=-Math.Sin(yaw)*d.X+Math.Cos(yaw)*d.Z;
             return Rebuild(map,source,source.Settings.WithApproach(index,approach.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*approach.Distance,offsetZ:z-Math.Sin(angle)*approach.Distance)));
         }
@@ -71,6 +97,7 @@ namespace TrafficSim.Network
         }
         public static JunctionEditPlan AddMovement(MapDocument map,Junction source,EntityId fromLane,EntityId toLane)
         {
+            if(source.Roundabout!=null)throw new ArgumentException("Rondo używa lokalnych wjazdów i wyjazdów, bez bezpośrednich skrótów między wlotami.");
             var from=source.Arms.Select(id=>(Road)map.Entities[id]).FirstOrDefault(r=>r.Lanes.Any(l=>l.Id==fromLane&&l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment));
             var to=source.Arms.Select(id=>(Road)map.Entities[id]).FirstOrDefault(r=>r.Lanes.Any(l=>l.Id==toLane&&l.IsMotorLane&&l.Direction==LaneDirection.AlongAlignment));
             if(from==null||to==null||from.Id==to.Id)throw new ArgumentException("Wybierz pas wjeżdżający i wyjeżdżający różnych wlotów.");
@@ -78,13 +105,13 @@ namespace TrafficSim.Network
             var turn=Vector3d.Dot(incoming,outgoing)>Math.Cos(Math.PI/6)?JunctionTurn.Straight:incoming.X*outgoing.Z-incoming.Z*outgoing.X>0?JunctionTurn.Left:JunctionTurn.Right;
             var a=new LaneEndpoint(from.Id,fromLane,RoadEnd.Start);var b=new LaneEndpoint(to.Id,toLane,RoadEnd.Start);
             var movement=old?.WithEnabled(true)??new JunctionMovement(EntityId.New(),a,b,turn,DefaultPath(map,a,b),true,true);
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Where(m=>old==null||m.Id!=old.Id).Append(movement),source.Corners,source.Islands);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Where(m=>old==null||m.Id!=old.Id).Append(movement),source.Corners,source.Islands,source.Roundabout);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan SetPath(MapDocument map,Junction source,EntityId id,ReferenceAlignment path,bool automatic=false)
         {
             var movement=source.Movements.Single(m=>m.Id==id);var changed=movement.WithPath(automatic?DefaultPath(map,movement.From,movement.To):path,!automatic);
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==id?changed:m),source.Corners,source.Islands);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==id?changed:m),source.Corners,source.Islands,source.Roundabout);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan InsertPathKnot(MapDocument map,Junction source,EntityId id)
@@ -100,7 +127,7 @@ namespace TrafficSim.Network
         public static JunctionEditPlan SetIsland(MapDocument map,Junction source,JunctionIsland island,EntityId? remove=null)
         {
             var list=source.Islands.Where(i=>i.Id!=(island?.Id??remove)).ToList();if(island!=null)list.Add(island);
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,list);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,list,source.Roundabout);
             return Rebuild(map,source,source.Settings,authoring:author,resolveIslandConflicts:true);
         }
         public static JunctionEditPlan MoveIslandVertex(MapDocument map,Junction source,EntityId island,int vertex,WorldPoint point)
@@ -117,6 +144,7 @@ namespace TrafficSim.Network
         }
         public static JunctionEditPlan RouteAroundIslands(MapDocument map,Junction source,EntityId movementId)
         {
+            if(source.Roundabout!=null)throw new ArgumentException("Łącznik ronda poprawiaj jego ręcznymi punktami lub pozycją wlotu.");
             var movement=source.Movements.Single(m=>m.Id==movementId);var roads=source.Arms.ToDictionary(id=>id,id=>(Road)map.Entities[id]);var shape=JunctionGeometry.Build(source,roads,false);
             var from=new RoadEndpointEditing.EndFrame(roads[movement.From.RoadId],RoadEnd.Start);var to=new RoadEndpointEditing.EndFrame(roads[movement.To.RoadId],RoadEnd.Start);
             var start=from.Port(movement.From.LaneId);var end=to.Port(movement.To.LaneId);var incoming=from.Tangent*-1;var outgoing=to.Tangent;var direction=Vector3d.Between(start,end).Normalized;var right=new Vector3d(direction.Z,0,-direction.X);var middle=CurveMath.Lerp(start,end,0.5);
@@ -125,7 +153,7 @@ namespace TrafficSim.Network
                 var p=(right*(offset*sign)).AddTo(middle);double a=Vector3d.Between(start,p).Length/3*scale,b=Vector3d.Between(p,end).Length/3*scale;
                 var path=new ReferenceAlignment(new[]{AlignmentSegment.Bezier(start,(incoming*a).AddTo(start),(direction*-a).AddTo(p),p),AlignmentSegment.Bezier(p,(direction*b).AddTo(p),(outgoing*-b).AddTo(end),end)});
                 var candidate=movement.WithPath(path,true).WithEnabled(true);if(!shape.PathFits(source,candidate))continue;
-                var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==movementId?candidate:m),source.Corners,source.Islands);
+                var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==movementId?candidate:m),source.Corners,source.Islands,source.Roundabout);
                 return Rebuild(map,source,source.Settings,authoring:author);
             }
             throw new ArgumentException("Brak bezpiecznego prostego objazdu. Przesuń wyspę, powiększ plac lub popraw tor ręcznymi punktami.");
@@ -135,7 +163,7 @@ namespace TrafficSim.Network
             if(!map.Entities.TryGetValue(source.Id,out var current)||!ReferenceEquals(current,source))throw new InvalidOperationException("Nieaktualne skrzyżowanie.");
             var proposal=JunctionGenerator.Create(map,centre??source.Centre,settings,authoring??source,armIds:armIds,deferPlacement:true,resolveIslandConflicts:resolveIslandConflicts);
             if(!proposal.Valid)throw new ArgumentException(proposal.Error);
-            var removed=source.Arms.Except(proposal.Junction.Arms).ToHashSet();var upserts=proposal.Roads.ToDictionary(r=>r.Id,r=>(MapEntity)r);var junctions=new Dictionary<EntityId,Junction>{{source.Id,proposal.Junction}};var deletes=new HashSet<EntityId>(removed);
+            var removed=source.OwnedRoads.Except(proposal.Junction.OwnedRoads).ToHashSet();var upserts=proposal.Roads.ToDictionary(r=>r.Id,r=>(MapEntity)r);var junctions=new Dictionary<EntityId,Junction>{{source.Id,proposal.Junction}};var deletes=new HashSet<EntityId>(removed);
             var geometries=new Dictionary<EntityId,JunctionGeometry>{{source.Id,proposal.Geometry}};
             Road Road(EntityId id)=>upserts.TryGetValue(id,out var e)?(Road)e:(Road)map.Entities[id];
             bool Valid(LaneEndpoint e,bool exit)
@@ -144,8 +172,10 @@ namespace TrafficSim.Network
                 return lane!=null&&lane.IsTrafficLane&&((lane.Direction==LaneDirection.AlongAlignment)==(e.End==RoadEnd.End))==exit;
             }
             var links=new List<LaneConnection>();
+            var rootRing=source.Roundabout?.Sections.Select(s=>s.RoadId).ToHashSet()??new HashSet<EntityId>();
             foreach(var link in map.Entities.Values.OfType<LaneConnection>().OrderBy(c=>c.Id))
-            {if(Valid(link.From,true)&&Valid(link.To,false))links.Add(link);else deletes.Add(link.Id);}
+            {if(rootRing.Contains(link.From.RoadId)&&rootRing.Contains(link.To.RoadId))continue;if(Valid(link.From,true)&&Valid(link.To,false))links.Add(link);else deletes.Add(link.Id);}
+            if(proposal.Junction.Roundabout!=null)links.AddRange(RoundaboutGenerator.Continuations(proposal.Junction,proposal.Roads.ToDictionary(r=>r.Id),map.Entities.Values.OfType<LaneConnection>()));
             var adjacency=new Dictionary<(EntityId,RoadEnd),List<(LaneEndpoint own,LaneEndpoint other)>>();
             void Add(LaneEndpoint a,LaneEndpoint b){var key=(a.RoadId,a.End);if(!adjacency.TryGetValue(key,out var list))adjacency.Add(key,list=new List<(LaneEndpoint,LaneEndpoint)>());list.Add((a,b));}
             foreach(var link in links){Add(link.From,link.To);Add(link.To,link.From);}
@@ -192,6 +222,8 @@ namespace TrafficSim.Network
                         if(Math.Abs(end.Y-original.Centre.Y)>0.001)throw new ArgumentException("Połączone skrzyżowania są na wspólnym poziomie; zmiana wysokości wymaga najazdu.");
                         var rebuilt=JunctionGenerator.Create(map,original.Centre,original.Settings.WithApproach(index,approach),original,deferPlacement:true);
                         if(!rebuilt.Valid)throw new ArgumentException("Połączony węzeł: "+rebuilt.Error);junctions[original.Id]=rebuilt.Junction;geometries[original.Id]=rebuilt.Geometry;
+                        if(rebuilt.Junction.Roundabout!=null)
+                        {var ring=original.Roundabout.Sections.Select(s=>s.RoadId).ToHashSet();links.RemoveAll(c=>ring.Contains(c.From.RoadId)&&ring.Contains(c.To.RoadId));links.AddRange(RoundaboutGenerator.Continuations(rebuilt.Junction,rebuilt.Roads.ToDictionary(r=>r.Id),map.Entities.Values.OfType<LaneConnection>()));}
                         foreach(var road in rebuilt.Roads){var old=Road(road.Id);upserts[road.Id]=road;if(road.Id==before.Id||Changed(old,road,RoadEnd.End))Enqueue(road.Id,RoadEnd.End);}
                     }
                 }
@@ -209,8 +241,11 @@ namespace TrafficSim.Network
                 if(rule.LaneId.HasValue&&!next.Lanes.Any(l=>l.Id==rule.LaneId)){deletes.Add(rule.Id);continue;}
                 var a=AlignmentTable.Build(old.Alignment,old.Elevation);var b=AlignmentTable.Build(next.Alignment,next.Elevation);
                 if(rule.StationMetres>a.Length+1e-7)throw new ArgumentException("Reguła leży poza drogą. Popraw ją przed przebudową.");
-                upserts[rule.Id]=new SpeedLimit(rule.Id,next.Id,rule.LaneId,b.StationAtParameter(a.ParameterAtStation(rule.StationMetres)),rule.MetresPerSecond);
+                bool ring=junctions.Values.Any(j=>j.Roundabout?.Sections.Any(s=>s.RoadId==next.Id)==true);
+                upserts[rule.Id]=new SpeedLimit(rule.Id,next.Id,rule.LaneId,ring?rule.StationMetres/a.Length*b.Length:b.StationAtParameter(a.ParameterAtStation(rule.StationMetres)),rule.MetresPerSecond);
             }
+            foreach(var link in links)if(!map.Entities.TryGetValue(link.Id,out var old)||!ReferenceEquals(old,link)){deletes.Remove(link.Id);upserts[link.Id]=link;}
+            foreach(var link in map.Entities.Values.OfType<LaneConnection>())if(!links.Any(c=>c.Id==link.Id))deletes.Add(link.Id);
             foreach(var j in junctions.Values)upserts[j.Id]=j;
             int blocked=source.Movements.Count(m=>m.Enabled&&proposal.Junction.Movements.Any(n=>n.Id==m.Id&&!n.Enabled));
             var plan=new JunctionEditPlan(map,proposal.Junction,upserts.Values,deletes,$"Przebudowano węzły: {junctions.Count}, odcinki: {upserts.Values.OfType<Road>().Count()}. "+(blocked>0?$"Wyspa zablokowała {blocked} przejazdów; popraw ich tory i włącz je ręcznie. ":"")+$"Usunięte wloty: {removed.Count}, zależne obiekty: {deletes.Count-removed.Count}. Ctrl+Z cofa całość.",geometries);
@@ -218,8 +253,8 @@ namespace TrafficSim.Network
             foreach(var road in upserts.Values.OfType<Road>()){var g=RoadGeometry.Build(road);if(!map.Area.Contains(g.Bounds.Min)||!map.Area.Contains(g.Bounds.Max))throw new ArgumentException("Przebudowana nawierzchnia wychodzi poza mapę.");}
             foreach(var j in junctions.Values)
             {
-                var own=j.Arms.ToHashSet();var without=final.WithEntities(final.Entities.Values.Where(e=>e.Id!=j.Id&&!own.Contains(e.Id)&&!(e is LaneConnection c&&(own.Contains(c.From.RoadId)||own.Contains(c.To.RoadId)))&&!(e is SpeedLimit r&&own.Contains(r.RoadId))),final.Revision);
-                var roads=j.Arms.Select(id=>(Road)final.Entities[id]).ToArray();JunctionRules.ValidatePlacement(without,j,roads,geometries[j.Id],null);
+                var own=j.OwnedRoads.ToHashSet();var without=final.WithEntities(final.Entities.Values.Where(e=>e.Id!=j.Id&&!own.Contains(e.Id)&&!(e is LaneConnection c&&(own.Contains(c.From.RoadId)||own.Contains(c.To.RoadId)))&&!(e is SpeedLimit r&&own.Contains(r.RoadId))),final.Revision);
+                var roads=j.OwnedRoads.Select(id=>(Road)final.Entities[id]).ToArray();JunctionRules.ValidatePlacement(without,j,roads,geometries[j.Id],null);
             }
             return plan;
         }

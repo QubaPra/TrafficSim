@@ -18,6 +18,7 @@ namespace TrafficSim.Network
         public PortState State { get; internal set; }=PortState.Open;
         public RoadPort Peer { get; internal set; }
         public bool IsJunctionPort { get; internal set; }
+        public bool IsInternal { get; internal set; }
         internal RoadPort(Road road,Lane lane,RoadEnd end,WorldPoint point,Vector3d tangent,double width)
         {Endpoint=new LaneEndpoint(road.Id,lane.Id,end);Point=point;Travel=tangent*(lane.Direction==LaneDirection.AlongAlignment?1:-1);Exit=(lane.Direction==LaneDirection.AlongAlignment)==(end==RoadEnd.End);Access=lane.Access;Width=width;}
     }
@@ -40,6 +41,7 @@ namespace TrafficSim.Network
                 }
             }
             var buckets=new Dictionary<(long x,long y,long z),List<RoadPort>>();
+            var ring=(junctions??Array.Empty<Junction>()).SelectMany(j=>j.Roundabout?.Sections.Select(s=>s.RoadId)??Array.Empty<EntityId>()).ToHashSet();foreach(var port in ports)port.IsInternal=ring.Contains(port.Endpoint.RoadId);
             foreach(var junction in junctions??Array.Empty<Junction>())foreach(var port in ports.Where(p=>junction.Arms.Contains(p.Endpoint.RoadId)&&p.Endpoint.End==RoadEnd.Start))
             {port.IsJunctionPort=true;if(junction.Movements.Any(m=>m.Enabled&&(Same(m.From,port.Endpoint)||Same(m.To,port.Endpoint))))port.State=PortState.Connected;}
             (long x,long y,long z) Cell(WorldPoint p)=>((long)Math.Floor(p.X/tolerance),(long)Math.Floor(p.Y/tolerance),(long)Math.Floor(p.Z/tolerance));

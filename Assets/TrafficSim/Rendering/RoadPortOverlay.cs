@@ -40,7 +40,7 @@ namespace TrafficSim.Rendering
             double metres=2*camera.orthographicSize/Math.Max(1,camera.pixelHeight);
             if(ports!=null)foreach(var port in ports.Ports)
             {
-                if(port.IsJunctionPort)continue;
+                if(port.IsJunctionPort||port.IsInternal)continue;
                 if(!building&&port.State==PortState.Connected&&!selection.Contains(port.Endpoint.RoadId))continue;
                 var centre=frame.ToLocal(port.Point)+Vector3.up*0.22f;
                 var screen=camera.WorldToViewportPoint(centre);if(screen.z<=0||screen.x<0||screen.x>1||screen.y<0||screen.y>1)continue;

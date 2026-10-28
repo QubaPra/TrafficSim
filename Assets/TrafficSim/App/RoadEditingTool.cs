@@ -41,6 +41,13 @@ namespace TrafficSim.App
         public int JunctionTemplateIndex { get; private set; }
         public void SetJunctionTemplate(int index)
         {if(Mode!=RoadToolMode.JunctionT)SetMode(RoadToolMode.JunctionT);SetJunctionSettings(JunctionTemplates.Create(index,JunctionSettings));JunctionTemplateIndex=index;JunctionControlsMode=JunctionControlMode.Approaches;}
+        public bool SetRoundaboutSettings(RoundaboutSettings value)
+        {
+            var settings=Mode==RoadToolMode.Select?SelectedJunction?.Settings:JunctionSettings;if(settings?.Roundabout==null){Status="Zaznacz rondo.";return false;}
+            return SetJunctionSettings(settings.WithRoundabout(value).WithApproaches(settings.Approaches.Select(a=>a.With(distance:Math.Max(a.Distance,value.OuterRadius+12)))));
+        }
+        public bool RefreshRoundaboutConnectors()=>EditJunction(j=>
+        {if(j.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");return JunctionEditing.Rebuild(app.Document,j,j.Settings);},"Regeneruj automatyczne tory ronda");
         public bool ShowJunctionPaths { get=>rendering?.ShowJunctionPaths??true;set{if(rendering!=null)rendering.ShowJunctionPaths=value;} }
         public Junction SelectedJunction=>app!=null&&viewport.SelectionHit.HasValue&&app.Document.Entities.TryGetValue(viewport.SelectionHit.Value.OwnerId,out var e)?e as Junction:null;
         public bool JunctionGeometryLocked=>false;
@@ -396,7 +403,7 @@ namespace TrafficSim.App
             try{axis=AlignmentTable.Build(road.Alignment,road.Elevation);}
             catch(ArgumentException e){Status=e.Message;return;}
             var selected = viewport.SelectionPoint ?? axis.PointAt(road.Alignment.Segments.Count);
-            bool atStart = Vector3d.Between(selected, axis.PointAt(0)).Length < Vector3d.Between(selected, axis.PointAt(road.Alignment.Segments.Count)).Length;
+            bool atStart = JunctionRules.Owner(app.Document,road.Id)==null&&Vector3d.Between(selected, axis.PointAt(0)).Length < Vector3d.Between(selected, axis.PointAt(road.Alignment.Segments.Count)).Length;
             double parameter = atStart ? 0 : road.Alignment.Segments.Count; var point = axis.PointAt(parameter);
             var direction = LanePortPlacement.Direction(axis.AxisDerivative(parameter), atStart, true);
             SetMode(RoadToolMode.Curve); Continuing = true; continuationTangent = direction;
@@ -765,7 +772,7 @@ namespace TrafficSim.App
             var hit = viewport.SelectionHit;
             if(delete&&hit.HasValue&&hit.Value.Kind!=PickKind.Handle)
             {
-                var selected=viewport.Selection.Roads.Select(id=>JunctionRules.Owner(app.Document,id)?.Id??id).ToHashSet();var owned=selected.Where(id=>app.Document.Entities[id] is Junction).SelectMany(id=>((Junction)app.Document.Entities[id]).Arms).ToArray();selected.UnionWith(owned);
+                var selected=viewport.Selection.Roads.Select(id=>JunctionRules.Owner(app.Document,id)?.Id??id).ToHashSet();var owned=selected.Where(id=>app.Document.Entities[id] is Junction).SelectMany(id=>((Junction)app.Document.Entities[id]).OwnedRoads).ToArray();selected.UnionWith(owned);
                 var dependents=app.Document.Entities.Values.Where(e=>e is LaneConnection c&&(selected.Contains(c.From.RoadId)||selected.Contains(c.To.RoadId))||e is SpeedLimit r&&selected.Contains(r.RoadId)).Select(e=>e.Id);
                 if(selected.Count>0){Cancel();app.History.Execute("Usuń zaznaczenie",selected.Concat(dependents).Distinct().Select(EntityEdit.Delete),app.Document.Revision);Status="Usunięto zaznaczone obiekty. Ctrl+Z: cofnij.";}return;
             }
