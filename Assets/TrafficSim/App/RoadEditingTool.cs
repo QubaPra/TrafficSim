@@ -291,7 +291,7 @@ namespace TrafficSim.App
                 }
                 if (!overUi && Pressed("InsertKnot")) EditJoin(false);
                 if (!overUi && Pressed("Delete")) EditJoin(true);
-                if(viewport.PointerPressed)
+                if(viewport.PointerPressed&&!overUi)
                 {
                     var junctionHandle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindJunctionHandle(viewport.HoveredHit.Value.TargetId):null;
                     if(junctionHandle!=null){BeginJunctionControl(junctionHandle);return;}
@@ -395,7 +395,7 @@ namespace TrafficSim.App
             bool curve = Mode == RoadToolMode.Curve;
             var first = CopyTangent(firstBuildAttachment); var end = CopyTangent(target);
             var tangent = Placement.TangentSnapping ? continuationTangent : null;
-            RequestPreview(ct => RoadBuildProposal.Stroke(document, points, ids, id, lanes, point, curve, first, end, tangent, ct, profile,physical),
+            RequestPreview(ct => RoadBuildProposal.Stroke(document, points, ids, id, lanes, point, curve, first, end, tangent, ct, profile,physical,true),
                 points.Concat(new[] { point }).ToArray(), Placement.Warning,()=>
                 {
                     var a=points[points.Length-1];var start=new WorldPoint(a.X,0,a.Z);var finish=new WorldPoint(point.X,0,point.Z);
@@ -685,6 +685,7 @@ namespace TrafficSim.App
         private IEnumerable<EntityEdit> RoadEdits(IEnumerable<Road> roads,IEnumerable<EntityId> deleteIds,Junction junctionUpdate=null)
         {
             var updates=roads.ToDictionary(r=>r.Id);var deleted=new HashSet<EntityId>(deleteIds);
+            RoadVerticalEditing.ValidateJoins(app.Document,updates.Values);
             RoadClearance.ValidateChanges(app.Document,updates.Values,junctionUpdate==null?null:new[]{junctionUpdate},deleted);
             var finalRoads=app.Document.Entities.Values.OfType<Road>().Select(r=>updates.TryGetValue(r.Id,out var n)?n:r).Concat(updates.Values.Where(r=>!app.Document.Entities.ContainsKey(r.Id))).ToArray();
             var old=app.Document.Entities.Values.OfType<LaneConnection>().ToArray();

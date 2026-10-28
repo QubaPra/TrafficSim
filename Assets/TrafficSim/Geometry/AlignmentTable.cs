@@ -36,9 +36,13 @@ namespace TrafficSim.Geometry
         public IReadOnlyList<AlignmentSample> Samples { get; }
         public double Length => Samples[Samples.Count - 1].Station;
         public double SpatialLength => Samples[Samples.Count - 1].SpatialDistance;
-        private AlignmentTable(ReferenceAlignment alignment, ElevationProfile elevation, List<double> parameters, CancellationToken cancellation, IEnumerable<double> extraStations = null)
+        private readonly double[] planParameters;
+        private readonly double sampling;
+        private readonly int maxSamples;
+        private AlignmentTable(ReferenceAlignment alignment, ElevationProfile elevation, List<double> parameters, CancellationToken cancellation, IEnumerable<double> extraStations = null,double sampling=0.03,int maxSamples=32768)
         {
             Alignment = alignment; Elevation = elevation;
+            this.sampling=sampling;this.maxSamples=maxSamples;
             var stations = new List<double> { 0 };
             var previous = AxisPoint(parameters[0]);
             for (int i = 1; i < parameters.Count; i++)
@@ -47,13 +51,15 @@ namespace TrafficSim.Geometry
                 var next = AxisPoint(parameters[i]); stations.Add(stations[i - 1] + Vector3d.Between(previous, next).HorizontalLength); previous = next;
             }
             if (stations[stations.Count - 1] < 0.01) throw new ArgumentException("Droga jest zbyt krótka lub pionowa.");
+            planParameters=parameters.ToArray();
             // Insert exact profile breakpoints in the approximate horizontal arc-length table.
-            foreach (double keyStation in elevation.Keys.Select(k => k.Station).Concat(extraStations ?? Array.Empty<double>()).Distinct().OrderBy(s => s))
+            foreach (double keyStation in elevation.Keys.Select(k => k.Station).Concat(elevation.Interpolation==ElevationInterpolation.Smooth?elevation.RefinementStations(sampling,maxSamples):Array.Empty<double>()).Concat(extraStations ?? Array.Empty<double>()).Distinct().OrderBy(s => s))
             {
                 cancellation.ThrowIfCancellationRequested();
                 if (keyStation <= 0 || keyStation >= stations[stations.Count - 1]) continue;
                 int index = Lower(stations, keyStation);
-                if (Math.Abs(stations[index] - keyStation) < 1e-9) continue;
+                if (Math.Abs(stations[index] - keyStation) < 1e-9 || index>0&&Math.Abs(stations[index-1]-keyStation)<1e-9) continue;
+                if(parameters.Count>=maxSamples)throw new ArgumentException("Profil wysokości przekracza limit próbek geometrii.");
                 double t = (keyStation - stations[index - 1]) / (stations[index] - stations[index - 1]);
                 parameters.Insert(index, parameters[index - 1] + (parameters[index] - parameters[index - 1]) * t); stations.Insert(index, keyStation);
             }
@@ -77,7 +83,7 @@ namespace TrafficSim.Geometry
             tolerance ??= new GeometryToleranceProfile();
             var parameters = new List<double> { 0 };
             for (int i = 0; i < alignment.Segments.Count; i++) Subdivide(alignment.Segments[i], i, i + 1, 0);
-            return new AlignmentTable(alignment, elevation ?? ElevationProfile.Constant(0), parameters, cancellation);
+            return new AlignmentTable(alignment, elevation ?? ElevationProfile.Constant(0), parameters, cancellation,sampling:tolerance.SamplingMetres,maxSamples:tolerance.MaxSamples);
             void Subdivide(AlignmentSegment s, double a, double b, int depth)
             {
                 cancellation.ThrowIfCancellationRequested();
@@ -100,7 +106,9 @@ namespace TrafficSim.Geometry
             }
         }
         public WorldPoint AxisPoint(double parameter) { Location(parameter, out int i, out double t); return CurveMath.Evaluate(Alignment.Segments[i], t); }
-        public AlignmentTable RefineAtStations(IEnumerable<double> stations, CancellationToken cancellation = default) => new AlignmentTable(Alignment, Elevation, Samples.Select(s => s.Parameter).ToList(), cancellation, stations);
+        public AlignmentTable RefineAtStations(IEnumerable<double> stations, CancellationToken cancellation = default) => new AlignmentTable(Alignment, Elevation, planParameters.ToList(), cancellation, Samples.Select(s=>s.Station).Concat(stations),sampling,maxSamples);
+        public double GradeAt(double parameter,bool incoming=false)
+        {var d=AxisDerivative(parameter);return d.Y/d.HorizontalLength+Elevation.SlopeAtSide(StationAtParameter(parameter),incoming);}
         public Vector3d AxisDerivative(double parameter) { Location(parameter, out int i, out double t); return CurveMath.Derivative(Alignment.Segments[i], t); }
         private void Location(double parameter, out int i, out double t)
         {

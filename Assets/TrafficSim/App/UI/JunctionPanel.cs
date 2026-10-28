@@ -34,7 +34,7 @@ namespace TrafficSim.App
             document.Q<Button>("junctionToggle").clicked+=()=>{root.ToggleInClassList("hidden");Expand();};Refresh();
         }
         public bool HasTextFocus(VisualElement focus)=>focus!=null&&root.Contains(focus);
-        private void Expand()=>document.Q<ScrollView>("sidebar").EnableInClassList("expanded",new[]{"viewSettings","roadProperties","laneEditor","networkPanel","junctionPanel","physicalPanel"}.Any(n=>!document.Q(n).ClassListContains("hidden")&&(n!="physicalPanel"||document.Q<Foldout>(n).value)));
+        private void Expand()=>document.Q<ScrollView>("sidebar").EnableInClassList("expanded",new[]{"viewSettings","roadProperties","laneEditor","networkPanel","junctionPanel","physicalPanel","elevationPanel"}.Any(n=>!document.Q(n).ClassListContains("hidden")&&(n!="physicalPanel"&&n!="elevationPanel"||document.Q<Foldout>(n).value)));
         public void Refresh()
         {
             var junction=tool.Mode==RoadToolMode.Select?tool.SelectedJunction:null;var settings=junction?.Settings??tool.JunctionSettings;

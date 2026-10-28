@@ -47,7 +47,11 @@ namespace TrafficSim.Network
                 // Unchanged geometric knots are boundary conditions: attached branches there must not move.
                 foreach (var anchor in anchors) Put(anchor.Station, road.Elevation.HeightAt(anchor.Station));
                 foreach (var anchor in touching) Put(anchor.Station, height - axis.AxisPoint(anchor.Parameter).Y);
-                result.Add(road.With(elevation: new ElevationProfile(keys.Select(k => new ElevationKey(k.Key, k.Value)))));
+                result.Add(road.With(elevation: new ElevationProfile(keys.Select(k =>
+                {
+                    bool changed=touching.Any(a=>Math.Abs(a.Station-k.Key)<1e-7);var d=axis.AxisDerivative(axis.ParameterAtStation(k.Key));double? slope=road.Elevation.Interpolation==ElevationInterpolation.Smooth?(double?)(changed?-d.Y/d.HorizontalLength:road.Elevation.SlopeAtSide(k.Key,true)):null;
+                    return new ElevationKey(k.Key,k.Value,slope,road.Elevation.Interpolation==ElevationInterpolation.Smooth?(double?)(changed?-d.Y/d.HorizontalLength:road.Elevation.SlopeAtSide(k.Key,false)):null);
+                }),road.Elevation.Interpolation)));
                 void Put(double station, double value)
                 {
                     foreach (var near in keys.Keys.Where(k => Math.Abs(k - station) < 1e-7).ToArray()) keys.Remove(near);

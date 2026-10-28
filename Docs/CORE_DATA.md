@@ -1,5 +1,7 @@
 # E1 — rdzeń dokumentu i edycji
 
+Aktualizacja E9.2: format **v13** dodaje interpolację Smooth i opcjonalne jednostronne styczne profilu pionowego. Migracja v12 ustawia Linear bez regeneracji osi lub kluczy. Krzywe i ich spadki są zachowywane przez retiming/podział/scalanie; reguły pozostają w atomowym planie. [Edytor profilu](ROAD_ELEVATION_PROFILES.md).
+
 Aktualizacja E9.1: format **v12** dodaje `Road.Physical` z pionową grubością pomostu i wymaganą wolną wysokością. Migracja v11 zachowuje geometrię/ID i dodaje jawne wartości modelowe. Profil jest zachowywany przy przebudowie, cięciu i zmianie kierunku; scalanie wymaga zgodności. [Kontrola prześwitów](ROAD_CLEARANCE.md).
 
 Aktualizacja E8.3b: format **v11** dodaje niezmienny kształt obwiedni ronda: skale osi, lokalny obrót i osiem wag okresowego spline. Migracja v10 ustawia koło bez przebudowy zapisanych dróg i ID. Szczegóły: [ROUNDABOUT_SHAPES.md](ROUNDABOUT_SHAPES.md).

@@ -79,6 +79,7 @@ namespace TrafficSim.Persistence
         [DataMember(Name = "segments", IsRequired = true)] public SegmentDto[] Segments;
         [DataMember(Name = "lanes", IsRequired = true)] public LaneDto[] Lanes;
         [DataMember(Name = "elevation")] public ElevationDto[] Elevation;
+        [DataMember(Name = "elevationInterpolation")] public string ElevationInterpolation;
         [DataMember(Name = "anchor")] public string Anchor;
         [DataMember(Name = "lateralOffset")] public double LateralOffset;
         [DataMember(Name = "leftMarking")] public string LeftMarking;
@@ -118,6 +119,8 @@ namespace TrafficSim.Persistence
     {
         [DataMember(Name = "station", IsRequired = true)] public double Station;
         [DataMember(Name = "height", IsRequired = true)] public double Height;
+        [DataMember(Name="incomingSlope")] public double? IncomingSlope;
+        [DataMember(Name="outgoingSlope")] public double? OutgoingSlope;
     }
     [DataContract]
     internal sealed class EndpointDto

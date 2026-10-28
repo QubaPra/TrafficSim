@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 12;
+        public const int CurrentSchemaVersion = 13;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -85,7 +85,7 @@ namespace TrafficSim.Persistence
                 Id = r.Id.ToString(), Name = r.Name, Physical=new PhysicalDto{Thickness=r.Physical.DeckThickness,Clearance=r.Physical.RequiredClearance},
                 Anchor=r.Anchor.ToString(), LateralOffset=r.LateralOffset, LeftMarking=r.LeftMarking.ToString(),
                 LaneRelations=r.LaneRelations.Select(x=>new LaneRelationDto { Id=x.Id.ToString(),From=x.From.ToString(),To=x.To.ToString(),Kind=x.Kind.ToString(),Start=x.Start,End=x.End }).ToArray(),
-                Elevation = r.Elevation.Keys.Select(k => new ElevationDto { Station = k.Station, Height = k.Height }).ToArray(),
+                ElevationInterpolation=r.Elevation.Interpolation.ToString(), Elevation = r.Elevation.Keys.Select(k => new ElevationDto { Station = k.Station, Height = k.Height, IncomingSlope=k.IncomingSlope,OutgoingSlope=k.OutgoingSlope }).ToArray(),
                 Segments = r.Alignment.Segments.Select(s => new SegmentDto
                 {
                     Kind = s.Kind.ToString(), Start = ToDto(s.Start), Control1 = ToDto(s.Control1), Control2 = ToDto(s.Control2), End = ToDto(s.End)
@@ -162,7 +162,7 @@ namespace TrafficSim.Persistence
                     (VehicleAccess)l.Access,ParseEnum<BoundaryMarking>(l.RightMarking),(LaneTurns)l.Turns,
                     l.WidthProfile==null?null:new LaneWidthProfile(Required(l.WidthProfile.Keys).Select(k=>{Required(k);return new LaneWidthKey(k.Position,k.Width);}),ParseEnum<WidthCoordinate>(l.WidthProfile.Coordinate)),l.Carriageway); });
                 entities.Add(new Road(EntityId.Parse(r.Id), r.Name, new ReferenceAlignment(segments), lanes,
-                    new ElevationProfile(Required(r.Elevation).Select(k => { Required(k); return new ElevationKey(k.Station, k.Height); })),
+                    new ElevationProfile(Required(r.Elevation).Select(k => { Required(k); return new ElevationKey(k.Station, k.Height,k.IncomingSlope,k.OutgoingSlope); }),ParseEnum<ElevationInterpolation>(r.ElevationInterpolation)),
                     ParseEnum<CrossSectionAnchor>(r.Anchor),r.LateralOffset,ParseEnum<BoundaryMarking>(r.LeftMarking),
                     Required(r.LaneRelations).Select(x=>{Required(x);return new LaneRelation(EntityId.Parse(x.Id),EntityId.Parse(x.From),EntityId.Parse(x.To),ParseEnum<LaneRelationKind>(x.Kind),x.Start,x.End);}),new RoadPhysicalProfile(Required(r.Physical).Thickness,r.Physical.Clearance)));
             }
@@ -277,6 +277,12 @@ namespace TrafficSim.Persistence
                 foreach(var road in dto.Roads??throw new InvalidDataException("Missing roads."))
                 {if(road.Physical!=null)throw new InvalidDataException("V11 cannot declare V12 physical profiles.");road.Physical=new PhysicalDto{Thickness=0.45,Clearance=4.5};}
                 dto.SchemaVersion=12;
+            }
+            if(dto.SchemaVersion==12)
+            {
+                foreach(var road in dto.Roads??throw new InvalidDataException("Missing roads."))
+                {if(road.ElevationInterpolation!=null||(road.Elevation??throw new InvalidDataException("Missing elevation.")).Any(k=>k.IncomingSlope.HasValue||k.OutgoingSlope.HasValue))throw new InvalidDataException("V12 cannot declare V13 elevation tangents.");road.ElevationInterpolation="Linear";}
+                dto.SchemaVersion=13;
             }
             switch (dto.SchemaVersion)
             {

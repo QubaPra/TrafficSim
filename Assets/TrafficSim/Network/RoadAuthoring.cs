@@ -37,7 +37,7 @@ namespace TrafficSim.Network
             double startHeight = axis.Samples[0].Point.Y;
             double axisStart = road.Alignment.Segments[0].Start.Y, axisEnd = road.Alignment.Segments[road.Alignment.Segments.Count - 1].End.Y;
             return road.With(lanes: road.Lanes.Select(l => l.IsMotorLane?l.WithWidth(laneWidth):l),
-                elevation: new ElevationProfile(new[] { new ElevationKey(0, startHeight - axisStart), new ElevationKey(axis.Length, endHeight - axisEnd) }));
+                elevation: road.Elevation.Interpolation==ElevationInterpolation.Smooth?road.Elevation.AddLinear(0,endHeight-axis.PointAt(road.Alignment.Segments.Count).Y,axis.Length):new ElevationProfile(new[] { new ElevationKey(0, startHeight - axisStart), new ElevationKey(axis.Length, endHeight - axisEnd) }));
         }
         /// <summary>Interpolating cubic pieces. Joint tangent direction is shared; endpoint order does not prescribe a turn side.</summary>
         public static Road[] CurveThrough(IReadOnlyList<WorldPoint> points, IReadOnlyList<Road> previous, EntityId newId, IReadOnlyList<Lane> newLanes, Vector3d? startTangent = null, Vector3d? endTangent = null, CancellationToken cancellation = default)

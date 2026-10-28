@@ -32,8 +32,7 @@ namespace TrafficSim.Network
         public static Road WithAlignment(Road source,ReferenceAlignment alignment)
         {
             var oldAxis=AlignmentTable.Build(source.Alignment,source.Elevation);double length=AlignmentTable.Build(alignment).Length;
-            var stations=new[]{0.0,oldAxis.Length}.Concat(source.Elevation.Keys.Select(k=>k.Station).Where(s=>s>0&&s<oldAxis.Length)).Distinct().OrderBy(s=>s);
-            var elevation=new ElevationProfile(stations.Select(s=>new ElevationKey(s/oldAxis.Length*length,source.Elevation.HeightAt(s))));
+            var elevation=source.Elevation.Stretch(oldAxis.Length,length);
             var road=source.With(alignment:alignment,elevation:elevation);
             return road.With(laneRelations:RoadProfiles.RepairRelations(RoadProfileDefinition.FromRoad(road),length).Relations);
         }
@@ -56,11 +55,15 @@ namespace TrafficSim.Network
             var newControl=(direction*(end==RoadEnd.Start?arm:-arm)).AddTo(point);
             alignment=AlignmentEditing.Move(alignment,index,end==RoadEnd.Start?ControlKind.Control1:ControlKind.Control2,newControl,TangentMode.Free);
             var updated=WithAlignment(road,alignment);var axis=AlignmentTable.Build(updated.Alignment,updated.Elevation);
+            if(road.Elevation.Interpolation==ElevationInterpolation.Smooth)
+            {
+                var before=new EndFrame(road,end);double far=end==RoadEnd.Start?road.Alignment.Segments.Count:0;var old=before.Axis;updated=RoadVerticalEditing.RetargetEnd(updated,end,worldAxis.Y,tangent.Y/tangent.HorizontalLength);
+                return RoadVerticalEditing.RetargetEnd(updated,end==RoadEnd.Start?RoadEnd.End:RoadEnd.Start,old.PointAt(far).Y,old.GradeAt(far,end==RoadEnd.Start));
+            }
             double current=axis.PointAt(end==RoadEnd.Start?0:alignment.Segments.Count).Y,delta=worldAxis.Y-current;
             if(Math.Abs(delta)>1e-8)
             {
-                var stations=new[]{0.0,axis.Length}.Concat(updated.Elevation.Keys.Select(k=>k.Station)).Distinct().OrderBy(v=>v);
-                updated=updated.With(elevation:new ElevationProfile(stations.Select(v=>new ElevationKey(v,updated.Elevation.HeightAt(v)+delta*(end==RoadEnd.Start?1-v/axis.Length:v/axis.Length)))));
+                updated=updated.With(elevation:updated.Elevation.AddLinear(end==RoadEnd.Start?delta:0,end==RoadEnd.End?delta:0,axis.Length));
             }
             return updated;
         }
@@ -72,7 +75,7 @@ namespace TrafficSim.Network
             bool targetExit=(target.Lanes[other].Direction==LaneDirection.AlongAlignment)==(targetEnd==RoadEnd.End);
             if(exit==targetExit)throw new ArgumentException("Te zaczepy prowadzą ruch w przeciwną stronę: połącz wyjście z wejściem.");
             if((source.Lanes[own].Access&target.Lanes[other].Access)==VehicleAccess.None)throw new ArgumentException("Wybrane pasy nie mają wspólnej klasy pojazdów.");
-            var tangent=b.Tangent*(end==targetEnd?-1:1);var right=new Vector3d(tangent.Z,0,-tangent.X);
+            var planar=b.Tangent*(end==targetEnd?-1:1);double grade=target.Elevation.Interpolation==ElevationInterpolation.Linear?0:b.Axis.GradeAt(targetEnd==RoadEnd.Start?0:target.Alignment.Segments.Count,targetEnd==RoadEnd.End)*(end==targetEnd?-1:1);var tangent=new Vector3d(planar.X,grade*planar.HorizontalLength,planar.Z);var right=new Vector3d(planar.Z,0,-planar.X);
             var result=source;
             for(int i=0;i<4;i++)
             {

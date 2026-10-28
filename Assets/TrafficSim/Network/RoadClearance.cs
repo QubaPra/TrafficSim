@@ -52,7 +52,7 @@ namespace TrafficSim.Network
         private static Bounds3 Rough(Road road)=>Expand(roadBounds.GetValue(road,r=>
         {
             var points=r.Alignment.Segments.SelectMany(s=>new[]{s.Start,s.Control1,s.Control2,s.End}).ToArray();double width=r.Lanes.Sum(l=>l.WidthProfile?.Keys.Max(k=>k.Width)??l.WidthMetres.Value??0)+Math.Abs(r.LateralOffset);
-            return new BoundsBox(new Bounds3(new WorldPoint(points.Min(p=>p.X)-width,points.Min(p=>p.Y)+r.Elevation.Keys.Min(k=>k.Height),points.Min(p=>p.Z)-width),new WorldPoint(points.Max(p=>p.X)+width,points.Max(p=>p.Y)+r.Elevation.Keys.Max(k=>k.Height),points.Max(p=>p.Z)+width)));
+            var range=r.Elevation.HeightRange;return new BoundsBox(new Bounds3(new WorldPoint(points.Min(p=>p.X)-width,points.Min(p=>p.Y)+range.min,points.Min(p=>p.Z)-width),new WorldPoint(points.Max(p=>p.X)+width,points.Max(p=>p.Y)+range.max,points.Max(p=>p.Z)+width)));
         }).Value,road.Physical.DeckThickness,road.Physical.RequiredClearance);
         private static Bounds3 Rough(Junction j,IReadOnlyDictionary<EntityId,Road> roads)
         {

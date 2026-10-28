@@ -49,6 +49,7 @@
                 <ui:DoubleField name="deckThickness" label="Grubość pomostu [m]" value="0.45" class="number" tooltip="Pionowa odległość od nawierzchni do spodu pomostu, 0,05–5 m. Prześwit jest mierzony do tego spodu. To parametr modelu, niezależny od projektu konstrukcyjnego." />
                 <ui:DoubleField name="requiredClearance" label="Wymagany prześwit [m]" value="4.5" class="number" tooltip="Wymagana pionowa przestrzeń nad całym przekrojem tej drogi, 0,5–20 m. Wartość modelowa do edycji; nie jest automatycznym wyborem normy drogowej." />
             </ui:Foldout>
+            <ui:Foldout name="elevationPanel" text="Profil wysokości" value="false" class="hidden" />
             <ui:Button name="networkToggle" text="Sieć i diagnostyka" tooltip="Kompilacja grafu pasów i sprawdzenie szkicu lub gotowości sieci do przyszłej symulacji." focusable="false" />
             <ui:VisualElement name="networkPanel" class="hidden">
                 <ui:VisualElement class="row">

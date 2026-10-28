@@ -1,5 +1,7 @@
 # E6 — topologia, podział/scalanie i kompilacja sieci
 
+Aktualizacja E9.2: kompilator **10**, format mapy **v13**. Pozioma stacja jest niezależna od dogęszczenia pionowego, a geometria pasów i prześwity korzystają z dodatkowych próbek ekstremów/krzywizny profilu. Fingerprint zawiera także tryb i surowe styczne. [ROAD_ELEVATION_PROFILES.md](ROAD_ELEVATION_PROFILES.md).
+
 Aktualizacja E9.1: kompilator **9**, format **v12**. `CompiledLane.Physical` eksportuje parametry, a fingerprint uwzględnia profile wszystkich dróg, także niedrogowych powierzchni będących przeszkodą. Kolizje przestrzeni dróg są ostrzeżeniem szkicu i błędem kontroli gotowości. [ROAD_CLEARANCE.md](ROAD_CLEARANCE.md).
 
 Aktualizacja E8.3b: kompilator **8**, format mapy **v11**. Niekołowa obwiednia zachowuje te same ID odcinków/pasów i dokładnie kolejne kontynuacje. Szerokości wynikają z odsunięć po normalnej, a długości z rzeczywistych krzywych. [Kształt obwiedni](ROUNDABOUT_SHAPES.md).

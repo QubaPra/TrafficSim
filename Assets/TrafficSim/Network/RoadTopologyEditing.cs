@@ -85,8 +85,7 @@ namespace TrafficSim.Network
             var ids=source.Lanes.ToDictionary(l=>l.Id,l=>newLanes?EntityId.New():l.Id);
             var lanes=source.Lanes.Select(l=>new Lane(ids[l.Id],l.Direction,l.WidthMetres,l.Kind,l.Access,l.RightMarking,l.Turns,
                 Width(l,start,end,old.Length,Map),l.Carriageway)).ToArray();
-            var heights=new[]{start,end}.Concat(source.Elevation.Keys.Select(k=>k.Station).Concat(anchors).Where(s=>s>start&&s<end)).Distinct().OrderBy(s=>s);
-            var elevation=new ElevationProfile(heights.Select(s=>new ElevationKey(Map(s),source.Elevation.HeightAt(s))));
+            var elevation=source.Elevation.Remap(start,end,Map,anchors);
             return new Slice{Road=new Road(id,source.Name,alignment,lanes,elevation,source.Anchor,source.LateralOffset,source.LeftMarking,physical:source.Physical),Axis=axis,Station=Map,Lanes=ids};
         }
         private static LaneWidthProfile Width(Lane lane,double from,double to,double length,Func<double,double> map)
@@ -162,9 +161,15 @@ namespace TrafficSim.Network
             }
             var heights=new[]{0.0,aa.Length}.Concat(aRoad.Elevation.Keys.Select(k=>k.Station).Where(s=>s>0&&s<aa.Length)).Select(s=>new ElevationKey(MapA(s),aRoad.Elevation.HeightAt(s)))
                 .Concat(new[]{0.0,bb.Length}.Concat(bRoad.Elevation.Keys.Select(k=>k.Station).Where(s=>s>0&&s<bb.Length)).Select(s=>new ElevationKey(MapB(s),bRoad.Elevation.HeightAt(s)-delta.Y))).GroupBy(k=>k.Station).Select(g=>g.First()).OrderBy(k=>k.Station);
+            var elevation=new ElevationProfile(heights);
+            if(aRoad.Elevation.Interpolation==ElevationInterpolation.Smooth||bRoad.Elevation.Interpolation==ElevationInterpolation.Smooth)
+            {
+                var ap=aRoad.Elevation.Remap(0,aa.Length,MapA);var bp=bRoad.Elevation.Remap(0,bb.Length,MapB);double join=MapA(aa.Length);var keys=ap.Keys.Select((k,i)=>new ElevationKey(k.Station,k.Height,ap.IncomingSlope(i),ap.OutgoingSlope(i))).ToList();var last=keys.Last();keys[keys.Count-1]=new ElevationKey(last.Station,last.Height,last.IncomingSlope,bp.OutgoingSlope(0));
+                keys.AddRange(bp.Keys.Skip(1).Select((k,i)=>new ElevationKey(join+k.Station,k.Height-delta.Y,bp.IncomingSlope(i+1),bp.OutgoingSlope(i+1))));elevation=new ElevationProfile(keys,ElevationInterpolation.Smooth);
+            }
             LaneRelation Relation(LaneRelation r,bool second)=>new LaneRelation(r.Id,second?bIds[r.From]:r.From,second?bIds[r.To]:r.To,r.Kind,
                 (second?MapB(r.Start*bb.Length):MapA(r.Start*aa.Length))/combined.Length,(second?MapB(r.End*bb.Length):MapA(r.End*aa.Length))/combined.Length);
-            var merged=new Road(firstId,first.Name,alignment,laneList,new ElevationProfile(heights),aRoad.Anchor,aRoad.LateralOffset,aRoad.LeftMarking,aRoad.LaneRelations.Select(r=>Relation(r,false)).Concat(bRoad.LaneRelations.Select(r=>Relation(r,true))),first.Physical);
+            var merged=new Road(firstId,first.Name,alignment,laneList,elevation,aRoad.Anchor,aRoad.LateralOffset,aRoad.LeftMarking,aRoad.LaneRelations.Select(r=>Relation(r,false)).Concat(bRoad.LaneRelations.Select(r=>Relation(r,true))),first.Physical);
             var upserts=new List<MapEntity>{merged};
             LaneEndpoint Endpoint(LaneEndpoint e)
             {
@@ -195,10 +200,10 @@ namespace TrafficSim.Network
                 int old=road.Lanes.Count-1-i;var marking=old==0?road.LeftMarking:road.Lanes[old-1].RightMarking;
                 return new Lane(l.Id,l.Direction==LaneDirection.AlongAlignment?LaneDirection.AgainstAlignment:LaneDirection.AlongAlignment,l.WidthMetres,l.Kind,l.Access,marking,l.Turns,profile,l.Carriageway);
             });
-            var elevations=new[]{0.0,length}.Concat(road.Elevation.Keys.Select(k=>k.Station).Where(s=>s>0&&s<length).Select(s=>length-s)).Distinct().OrderBy(s=>s).Select(s=>new ElevationKey(s,road.Elevation.HeightAt(length-s)));
+            var elevations=new[]{0.0,length}.Concat(road.Elevation.Keys.Select(k=>k.Station).Where(s=>s>0&&s<length).Select(s=>length-s)).Distinct().OrderBy(s=>s).Select(s=>new ElevationKey(s,road.Elevation.HeightAt(length-s),road.Elevation.Interpolation==ElevationInterpolation.Smooth?(double?)-road.Elevation.SlopeAtSide(length-s,false):null,road.Elevation.Interpolation==ElevationInterpolation.Smooth?(double?)-road.Elevation.SlopeAtSide(length-s,true):null));
             var relations=road.LaneRelations.Select(r=>new LaneRelation(r.Id,r.Kind==LaneRelationKind.LaneChange?r.From:r.To,r.Kind==LaneRelationKind.LaneChange?r.To:r.From,
                 r.Kind==LaneRelationKind.Merge?LaneRelationKind.Split:r.Kind==LaneRelationKind.Split?LaneRelationKind.Merge:r.Kind,1-r.End,1-r.Start));
-            return new Road(road.Id,road.Name,alignment,lanes,new ElevationProfile(elevations),road.Anchor==CrossSectionAnchor.LeftEdge?CrossSectionAnchor.RightEdge:road.Anchor==CrossSectionAnchor.RightEdge?CrossSectionAnchor.LeftEdge:road.Anchor,-road.LateralOffset,road.Lanes.Last().RightMarking,relations,road.Physical);
+            return new Road(road.Id,road.Name,alignment,lanes,new ElevationProfile(elevations,road.Elevation.Interpolation),road.Anchor==CrossSectionAnchor.LeftEdge?CrossSectionAnchor.RightEdge:road.Anchor==CrossSectionAnchor.RightEdge?CrossSectionAnchor.LeftEdge:road.Anchor,-road.LateralOffset,road.Lanes.Last().RightMarking,relations,road.Physical);
         }
         private static Road Get(MapDocument map,EntityId id)=>map.Entities.TryGetValue(id,out var entity)&&entity is Road road?road:throw new ArgumentException("Nie znaleziono drogi.");
         private static void Validate(MapDocument source,RoadTopologyChange plan)

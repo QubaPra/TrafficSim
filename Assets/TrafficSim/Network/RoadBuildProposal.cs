@@ -52,6 +52,7 @@ namespace TrafficSim.Network
                     if(plan!=null){RoadClearance.ValidatePlan(plan,cancellation);return new RoadBuildProposal(source,plan.Upserts.OfType<Road>().Select(r=>(r,RoadGeometry.Build(r,cancellation:cancellation))).ToList(),null,plan.Summary,plan);}
                 }
                 JunctionRules.ValidateRoadEdits(source,proposed);
+                RoadVerticalEditing.ValidateJoins(source,proposed);
                 foreach (var road in proposed)
                 {
                     cancellation.ThrowIfCancellationRequested();
@@ -79,7 +80,7 @@ namespace TrafficSim.Network
             }
         }
         public static IEnumerable<Road> Stroke(MapDocument document, WorldPoint[] knots, EntityId[] previousIds, EntityId nextId, Lane[] lanes,
-            WorldPoint point, bool curve, BuildAttachment? first, BuildAttachment? target, Vector3d? initialTangent, CancellationToken cancellation, RoadProfileDefinition profile = null,RoadPhysicalProfile physical=null)
+            WorldPoint point, bool curve, BuildAttachment? first, BuildAttachment? target, Vector3d? initialTangent, CancellationToken cancellation, RoadProfileDefinition profile = null,RoadPhysicalProfile physical=null,bool smoothElevation=false)
         {
             var result = new Dictionary<EntityId, Road>(); var a = knots[knots.Length - 1];
             var start = new WorldPoint(a.X, 0, a.Z); var end = new WorldPoint(point.X, 0, point.Z);
@@ -105,7 +106,22 @@ namespace TrafficSim.Network
             }
             if(profile!=null && result.TryGetValue(nextId,out var created)) result[nextId]=RoadProfiles.RepairRelations(profile,AlignmentTable.Build(created.Alignment,created.Elevation,cancellation:cancellation).Length).Apply(created);
             AttachNew(first,RoadEnd.Start);AttachNew(target,RoadEnd.End);
-            Attach(first); Attach(target); return result.Values.Select(r=>r.With(physical:document.Entities.TryGetValue(r.Id,out var old)&&old is Road before?before.Physical:physical??RoadPhysicalProfile.Default));
+            Attach(first);Attach(target);
+            return result.Values.Select(r=>
+            {
+                bool exists=document.Entities.TryGetValue(r.Id,out var old)&&old is Road;var before=old as Road;var axis=AlignmentTable.Build(r.Alignment,r.Elevation);var elevation=r.Elevation;
+                if(exists&&previousIds.Contains(r.Id))
+                {double oldLength=AlignmentTable.Build(before.Alignment,before.Elevation).Length;elevation=before.Elevation.Stretch(oldLength,axis.Length);elevation=elevation.AddLinear(r.Elevation.HeightAt(0)-elevation.HeightAt(0),r.Elevation.HeightAt(axis.Length)-elevation.HeightAt(axis.Length),axis.Length);}
+                else if(!exists&&smoothElevation)
+                {
+                    double Grade(BuildAttachment? a,RoadEnd own)
+                    {if(!a.HasValue||!a.Value.RoadId.HasValue||!document.Entities.TryGetValue(a.Value.RoadId.Value,out var e)||!(e is Road peer)||peer.Elevation.Interpolation==ElevationInterpolation.Linear)return 0;var table=AlignmentTable.Build(peer.Alignment,peer.Elevation);bool start=a.Value.Parameter<0.001;if(!start&&a.Value.Parameter<peer.Alignment.Segments.Count-0.001)return 0;var end=start?RoadEnd.Start:RoadEnd.End;return table.GradeAt(start?0:peer.Alignment.Segments.Count,!start)*(own==end?-1:1);}
+                    double ga=Grade(first,RoadEnd.Start),gb=Grade(target,RoadEnd.End);
+                    if(previousIds.Length>0&&document.Entities.TryGetValue(previousIds.Last(),out var prior)&&prior is Road tail){var oldAxis=AlignmentTable.Build(tail.Alignment,tail.Elevation);double newLength=result.TryGetValue(tail.Id,out var rebuilt)?AlignmentTable.Build(rebuilt.Alignment).Length:oldAxis.Length;ga=tail.Elevation.Interpolation==ElevationInterpolation.Smooth?oldAxis.GradeAt(tail.Alignment.Segments.Count,true)*oldAxis.Length/newLength:0;}
+                    elevation=new ElevationProfile(new[]{new ElevationKey(0,r.Elevation.HeightAt(0),ga,ga),new ElevationKey(axis.Length,r.Elevation.HeightAt(axis.Length),gb,gb)},ElevationInterpolation.Smooth);
+                }
+                return r.With(elevation:elevation,physical:exists?before.Physical:physical??RoadPhysicalProfile.Default);
+            });
             void AttachNew(BuildAttachment? attachment,RoadEnd endOfNew)
             {
                 if(!attachment.HasValue||!attachment.Value.RoadId.HasValue)return;
