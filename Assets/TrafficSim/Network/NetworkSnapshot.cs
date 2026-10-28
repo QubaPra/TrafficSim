@@ -66,7 +66,7 @@ namespace TrafficSim.Network
         public readonly MeasuredValue MetresPerSecond;
         public CompiledSpeedLimit(EntityId id,int lane,double station,MeasuredValue value){Id=id;Lane=lane;Station=station;MetresPerSecond=value;}
     }
-    public enum JunctionMovementRole { Crossing, RoundaboutEntry, RoundaboutExit }
+    public enum JunctionMovementRole { Crossing, RoundaboutEntry, RoundaboutExit, RoundaboutBypass }
     public sealed class CompiledJunctionMovement
     {
         public EntityId Id { get; }
@@ -88,7 +88,7 @@ namespace TrafficSim.Network
     /// <summary>Immutable CSR graph. Contains no scenes, mutable authoring collections or Unity references.</summary>
     public sealed class NetworkSnapshot
     {
-        public const int CompilerVersion=6;
+        public const int CompilerVersion=7;
         public EntityId MapId { get; }
         public MapCoordinates Coordinates { get; }
         public long SourceRevision { get; }

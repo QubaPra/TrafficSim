@@ -63,8 +63,9 @@ namespace TrafficSim.App
             {
                 var r=displayed.Roundabout;
                 void Round(RoundaboutSettings value){tool.SetRoundaboutSettings(value);displayed=null;Refresh();}
+                var lanes=new DropdownField("Pasy obwiedni",new System.Collections.Generic.List<string>{"1","2","3"},r.LaneCount-1){name="roundLaneCount"};lanes.AddToClassList("number");root.Add(lanes);lanes.RegisterValueChangedCallback(_=>Round(r.With(lanes:lanes.index+1)));
                 Number(root,"roundIslandDiameter","Wyspa: średnica [m]",2*r.IslandRadius,v=>Round(r.With(radius:v/2)),"Minimum 1 m średnicy wyspy centralnej. Średnica całej jezdni jest większa o pas i pierścień.");
-                Number(root,"roundLaneWidth","Pas obwiedni [m]",r.LaneWidth,v=>Round(r.With(width:v)),"Jeden pas; kierunek przeciwny do wskazówek zegara.");
+                Number(root,"roundLaneWidth","Pas obwiedni [m]",r.LaneWidth,v=>Round(r.With(width:v)),"Szerokość każdego pasa. Numeracja: 1 przy wyspie, ostatni przy zewnętrznej krawędzi.");
                 Number(root,"roundApronWidth","Pierścień [m]",r.ApronWidth,v=>Round(r.With(apron:v)),"Zero usuwa przejezdny pierścień. Jezdnia obwiedniowa pozostaje poza nim.");
                 if(r.ApronWidth>0)
                 {
@@ -75,6 +76,32 @@ namespace TrafficSim.App
                 }
                 root.Add(new Label("Wjazdy i wyjazdy łączą się lokalnie z obwiednią."){tooltip="Podgląd grafu zawiera rzeczywisty pierścień. Pierwszeństwo i znaki będą edytowane wraz z regułami ruchu."});
                 if(selected!=null)root.Add(new Button(()=>{tool.RefreshRoundaboutConnectors();displayed=null;Refresh();}){name="refreshRoundConnectors",text="Regeneruj automatyczne tory",focusable=false,tooltip="Przelicza automatyczne wjazdy i wyjazdy, także po wczytaniu starszej mapy. Zachowuje ręczne tory i zakazy. Ctrl+Z cofa zmianę."});
+                if(selected!=null)
+                {
+                    var app=tool.GetComponent<RoadEditorApplication>();
+                    if(r.LaneCount>1)
+                    {
+                        var changes=new Foldout{text="Zmiany pasów na obwiedni",value=false};root.Add(changes);
+                        foreach(var section in selected.Roundabout.Sections)
+                        {
+                            var road=(Road)app.Document.Entities[section.RoadId];double metres=AlignmentTable.Build(road.Alignment,road.Elevation).Length;
+                            var body=new Foldout{text=$"Odcinek {selected.Roundabout.Sections.ToList().IndexOf(section)+1} · {metres:0.#} m",value=false};changes.Add(body);
+                            foreach(var rule in selected.Roundabout.LaneChanges.Where(c=>c.Road==road.Id))
+                            {
+                                var id=rule.Id;int from=road.Lanes.ToList().FindIndex(l=>l.Id==rule.From)+1,to=road.Lanes.ToList().FindIndex(l=>l.Id==rule.To)+1;bool available=rule.Available(metres);
+                                var toggle=new Toggle($"Pas {from} → {to}"+(available?"":" · za krótki odcinek")){name="roundChange_"+id,value=rule.Enabled,focusable=false,tooltip="Zmiana tylko na sąsiedni pas, w oknie 10–90% odcinka o długości co najmniej 12 m. Nie działa na bardzo krótkich odcinkach przy wjazdach."};body.Add(toggle);toggle.SetEnabled(available);
+                                toggle.RegisterValueChangedCallback(e=>{tool.SetRoundaboutLaneChange(id,e.newValue);displayed=null;Refresh();});
+                            }
+                        }
+                    }
+                    var skips=new Foldout{text="Wydzielony prawoskręt omijający",value=false};root.Add(skips);
+                    var fromApproach=new DropdownField("Z wlotu",Enumerable.Range(1,selected.Arms.Count).Select(n=>n.ToString()).ToList(),0){name="roundBypassFrom"};fromApproach.AddToClassList("number");skips.Add(fromApproach);
+                    skips.Add(new Button(()=>{tool.SetRoundaboutBypass(selected.Arms[fromApproach.index]);displayed=null;Refresh();}){name="addRoundBypass",text="Dodaj do następnego wlotu",focusable=false,tooltip="Rezerwuje skrajne pasy do omijania ronda, w razie potrzeby dodaje pas i odsuwa te dwa wloty. Pozostały ruch korzysta z obwiedni. Całość ma undo."});
+                    foreach(var bypass in selected.Roundabout.Bypasses)
+                    {
+                        var from=bypass.FromApproach;skips.Add(new Button(()=>{tool.SetRoundaboutBypass(from,true);displayed=null;Refresh();}){name="removeRoundBypass_"+bypass.Id,text=$"Usuń omijanie {selected.Arms.ToList().IndexOf(from)+1} → {selected.Arms.ToList().IndexOf(bypass.ToApproach)+1}",focusable=false});
+                    }
+                }
             }
             var mode=new DropdownField("Uchwyty",new System.Collections.Generic.List<string>{"Wloty","Narożniki i obrys","Tor przejazdu","Wyspy"},(int)tool.JunctionControlsMode){name="junctionControlsMode"};mode.AddToClassList("number");root.Add(mode);
             mode.RegisterValueChangedCallback(_=>{tool.JunctionControlsMode=(JunctionControlMode)mode.index;displayed=null;Refresh();});
@@ -170,11 +197,24 @@ namespace TrafficSim.App
             {
                 root.Add(new Label("Połącz: zielony wjazd → niebieski wyjazd"){tooltip="Przeciągnij zaczep pasa na mapie albo wybierz parę poniżej. Różowe uchwyty kształtują wybrany tor."});
                 var names=selected.Movements.Select(m=>$"{selected.Arms.ToList().IndexOf(m.From.RoadId)+1}/{((Road)map.Entities[m.From.RoadId]).Lanes.Where(l=>l.IsMotorLane).ToList().FindIndex(l=>l.Id==m.From.LaneId)+1} → {selected.Arms.ToList().IndexOf(m.To.RoadId)+1}/{((Road)map.Entities[m.To.RoadId]).Lanes.Where(l=>l.IsMotorLane).ToList().FindIndex(l=>l.Id==m.To.LaneId)+1}").ToList();
-                if(selected.Roundabout!=null)names=selected.Movements.Select(m=>selected.Arms.Contains(m.From.RoadId)?$"Wjazd {selected.Arms.ToList().IndexOf(m.From.RoadId)+1} → obwiednia":$"Obwiednia → wyjazd {selected.Arms.ToList().IndexOf(m.To.RoadId)+1}").ToList();
+                string RoundName(JunctionMovement m)
+                {
+                    var a=(Road)map.Entities[m.From.RoadId];var b=(Road)map.Entities[m.To.RoadId];int from=a.Lanes.Where(l=>l.IsMotorLane).ToList().FindIndex(l=>l.Id==m.From.LaneId)+1,to=b.Lanes.Where(l=>l.IsMotorLane).ToList().FindIndex(l=>l.Id==m.To.LaneId)+1;
+                    if(selected.Roundabout.Bypasses.Any(p=>p.Id==m.Id))return $"Omijanie {selected.Arms.ToList().IndexOf(a.Id)+1}/{from} → {selected.Arms.ToList().IndexOf(b.Id)+1}/{to}";
+                    return selected.Arms.Contains(a.Id)?$"Wjazd {selected.Arms.ToList().IndexOf(a.Id)+1}/{from} → pas obw. {to}":$"Pas obw. {from} → wyjazd {selected.Arms.ToList().IndexOf(b.Id)+1}/{to}";
+                }
+                if(selected.Roundabout!=null)names=selected.Movements.Select(RoundName).ToList();
                 if(names.Count>0)
                 {
                     int index=Math.Max(0,selected.Movements.ToList().FindIndex(m=>m.Id==tool.EditedJunctionMovement));var choice=new DropdownField("Przejazd",names,index){name="editedMovement"};choice.AddToClassList("number");root.Add(choice);var movement=selected.Movements[index];tool.EditedJunctionMovement=movement.Id;
                     choice.RegisterValueChangedCallback(_=>{tool.EditedJunctionMovement=selected.Movements[choice.index].Id;displayed=null;Refresh();});
+                    if(selected.Roundabout!=null&&!selected.Roundabout.Bypasses.Any(b=>b.Id==movement.Id))
+                    {
+                        var endpoint=selected.Arms.Contains(movement.From.RoadId)?movement.To:movement.From;var ring=(Road)map.Entities[endpoint.RoadId];int current=ring.Lanes.ToList().FindIndex(l=>l.Id==endpoint.LaneId);
+                        var lane=new DropdownField("Podpięcie do pasa",Enumerable.Range(1,ring.Lanes.Count).Select(n=>n.ToString()).ToList(),current){name="roundMovementLane",tooltip="1 przy wyspie, ostatni przy zewnętrznej krawędzi. Jawne podpięcie pozostaje po regeneracji, jeśli geometria jest poprawna."};lane.AddToClassList("number");root.Add(lane);
+                        lane.RegisterValueChangedCallback(_=>{tool.SetRoundaboutRingLane(movement.Id,lane.index);displayed=null;Refresh();});
+                        if(movement.ManualConnection)root.Add(new Button(()=>{tool.SetRoundaboutRingLane(movement.Id,null);displayed=null;Refresh();}){name="resetRoundMovementLane",text="Domyślne podpięcie pasa",focusable=false});
+                    }
                     root.Add(new Label(movement.ManualPath?"Tor ręczny · różowe uchwyty":"Tor automatyczny · przeciągnięcie tworzy nadpisanie"){tooltip="Końce pozostają na pasach. Skrajne uchwyty zachowują styczne; punkt wewnętrzny pozwala zmienić przebieg."});
                     root.Add(new Button(()=>{tool.InsertJunctionPathPoint(movement.Id);displayed=null;Refresh();}){name="insertMovementPoint",text="Dodaj punkt toru",focusable=false});
                     if(selected.Roundabout==null&&selected.Islands.Count>0)root.Add(new Button(()=>{tool.RouteJunctionMovementAroundIslands(movement.Id);displayed=null;Refresh();}){name="routeAroundIslands",text="Proponuj objazd wysp i włącz",focusable=false,tooltip="Próbuje prostego objazdu z dwoma segmentami i sprawdza obwiednię pojazdu. Wynik jest ręcznym torem do dalszej korekty; brak miejsca nie zmienia mapy."});
@@ -195,7 +235,7 @@ namespace TrafficSim.App
                 foreach(var movement in selected.Movements)
                 {
                     int from=selected.Arms.ToList().IndexOf(movement.From.RoadId)+1,to=selected.Arms.ToList().IndexOf(movement.To.RoadId)+1;var id=movement.Id;
-                    var field=new Toggle($"{from} → {to} · "+(movement.Turn==JunctionTurn.Straight?"wprost":movement.Turn==JunctionTurn.Left?"lewo":"prawo")){value=movement.Enabled,focusable=false};details.Add(field);if(selected.Roundabout!=null)field.label=from>0?$"Wjazd {from} → obwiednia":$"Obwiednia → wyjazd {to}";
+                    var field=new Toggle($"{from} → {to} · "+(movement.Turn==JunctionTurn.Straight?"wprost":movement.Turn==JunctionTurn.Left?"lewo":"prawo")){value=movement.Enabled,focusable=false};details.Add(field);if(selected.Roundabout!=null){bool bypass=selected.Roundabout.Bypasses.Any(b=>b.Id==movement.Id);field.label=bypass?$"Omijanie {from} → {to}":from>0?$"Wjazd {from} / pas {((Road)map.Entities[movement.From.RoadId]).Lanes.Where(l=>l.IsMotorLane).ToList().FindIndex(l=>l.Id==movement.From.LaneId)+1}":$"Wyjazd {to} / pas {((Road)map.Entities[movement.To.RoadId]).Lanes.Where(l=>l.IsMotorLane).ToList().FindIndex(l=>l.Id==movement.To.LaneId)+1}";}
                     field.RegisterValueChangedCallback(e=>{tool.SetJunctionMovement(id,e.newValue);displayed=null;Refresh();});
                 }
             }

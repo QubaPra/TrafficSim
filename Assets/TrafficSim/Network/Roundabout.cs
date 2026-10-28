@@ -14,20 +14,23 @@ namespace TrafficSim.Network
         public double ApronHeight { get; }
         public double Shoulder { get; }
         public VehicleAccess ApronAccess { get; }
-        public double LaneRadius=>IslandRadius+ApronWidth+LaneWidth/2;
-        public double OuterRadius=>IslandRadius+ApronWidth+LaneWidth;
-        public RoundaboutSettings(double islandRadius=8,double laneWidth=3.5,double apronWidth=1.5,double apronHeight=0.04,double shoulder=0.75,VehicleAccess apronAccess=VehicleAccess.Emergency|VehicleAccess.Heavy)
+        public int LaneCount { get; }
+        public double LaneRadius=>IslandRadius+ApronWidth+LaneWidth*LaneCount/2;
+        public double OuterRadius=>IslandRadius+ApronWidth+LaneWidth*LaneCount;
+        public double RadiusAt(int lane)=>IslandRadius+ApronWidth+LaneWidth*(lane+0.5);
+        public RoundaboutSettings(double islandRadius=8,double laneWidth=3.5,double apronWidth=1.5,double apronHeight=0.04,double shoulder=0.75,VehicleAccess apronAccess=VehicleAccess.Emergency|VehicleAccess.Heavy,int laneCount=1)
         {
             foreach(double value in new[]{islandRadius,laneWidth,apronWidth,apronHeight,shoulder})Measurements.Finite(value,"roundabout");
             if(islandRadius<0.5||islandRadius>100||laneWidth<3||laneWidth>5||apronWidth<0||apronWidth>5||apronHeight<0.02||apronHeight>0.15||shoulder<0||shoulder>3||(apronAccess&~VehicleAccess.All)!=0)throw new ArgumentException("Rondo: wyspa o promieniu 0,5–100 m, pas 3–5 m, pierścień 0–5 m, wysokość 0,02–0,15 m, pobocze 0–3 m.");
             if(islandRadius+apronWidth+laneWidth/2<6.5)throw new ArgumentException("Za ciasna obwiednia. Przy małej wyspie zwiększ przejezdny pierścień, aby zachować bezpieczny promień toru.");
-            IslandRadius=islandRadius;LaneWidth=laneWidth;ApronWidth=apronWidth;ApronHeight=apronHeight;Shoulder=shoulder;ApronAccess=apronAccess;
+            if(laneCount<1||laneCount>3)throw new ArgumentException("Obwiednia obsługuje 1–3 pasy.");
+            IslandRadius=islandRadius;LaneWidth=laneWidth;ApronWidth=apronWidth;ApronHeight=apronHeight;Shoulder=shoulder;ApronAccess=apronAccess;LaneCount=laneCount;
         }
-        public RoundaboutSettings With(double? radius=null,double? width=null,double? apron=null,double? height=null,double? shoulder=null,VehicleAccess? access=null)
+        public RoundaboutSettings With(double? radius=null,double? width=null,double? apron=null,double? height=null,double? shoulder=null,VehicleAccess? access=null,int? lanes=null)
         {
             double r=radius??IslandRadius,w=width??LaneWidth,a=apron??ApronWidth;
             if(!apron.HasValue&&(radius.HasValue||width.HasValue))a=Math.Max(a,6.5-r-w/2);
-            return new RoundaboutSettings(r,w,a,height??ApronHeight,shoulder??Shoulder,access??ApronAccess);
+            return new RoundaboutSettings(r,w,a,height??ApronHeight,shoulder??Shoulder,access??ApronAccess,lanes??LaneCount);
         }
     }
     public sealed class RoundaboutSection
@@ -43,10 +46,14 @@ namespace TrafficSim.Network
         public EntityId CentralIsland { get; }
         public EntityId Apron { get; }
         public IReadOnlyList<RoundaboutSection> Sections { get; }
-        public RoundaboutLayout(EntityId central,EntityId apron,IEnumerable<RoundaboutSection> sections)
+        public IReadOnlyList<RoundaboutLaneChange> LaneChanges { get; }
+        public IReadOnlyList<RoundaboutBypass> Bypasses { get; }
+        public RoundaboutLayout(EntityId central,EntityId apron,IEnumerable<RoundaboutSection> sections,IEnumerable<RoundaboutLaneChange> laneChanges=null,IEnumerable<RoundaboutBypass> bypasses=null)
         {
             CentralIsland=central;Apron=apron;Sections=Array.AsReadOnly(sections.ToArray());
             if(central.IsEmpty||apron.IsEmpty||central==apron||Sections.Any(s=>s==null)||Sections.Select(s=>s.RoadId).Distinct().Count()!=Sections.Count||Sections.Select(s=>(s.ApproachId,s.Entry)).Distinct().Count()!=Sections.Count)throw new ArgumentException("Niepoprawny układ obwiedni ronda.");
+            LaneChanges=Array.AsReadOnly((laneChanges??Array.Empty<RoundaboutLaneChange>()).ToArray());Bypasses=Array.AsReadOnly((bypasses??Array.Empty<RoundaboutBypass>()).ToArray());
+            if(LaneChanges.Any(c=>c==null)||LaneChanges.Select(c=>c.Id).Distinct().Count()!=LaneChanges.Count||LaneChanges.Select(c=>(c.Road,c.From,c.To)).Distinct().Count()!=LaneChanges.Count||Bypasses.Any(b=>b==null)||Bypasses.Select(b=>b.Id).Distinct().Count()!=Bypasses.Count||Bypasses.Select(b=>b.FromApproach).Distinct().Count()!=Bypasses.Count)throw new ArgumentException("Powtórzone lub niepoprawne relacje ronda.");
         }
     }
     public static class RoundaboutGenerator
@@ -56,14 +63,18 @@ namespace TrafficSim.Network
             var old=(previous??Array.Empty<LaneConnection>()).ToArray();var sections=junction.Roundabout.Sections;var links=new List<LaneConnection>();
             for(int i=0;i<sections.Count;i++)
             {
-                var a=roads[sections[i].RoadId];var b=roads[sections[(i+1)%sections.Count].RoadId];var from=new LaneEndpoint(a.Id,a.Lanes.Single().Id,RoadEnd.End);var to=new LaneEndpoint(b.Id,b.Lanes.Single().Id,RoadEnd.Start);
-                links.Add(old.FirstOrDefault(c=>RoadPorts.Same(c.From,from)&&RoadPorts.Same(c.To,to))??new LaneConnection(EntityId.New(),from,to));
+                var a=roads[sections[i].RoadId];var b=roads[sections[(i+1)%sections.Count].RoadId];
+                for(int lane=0;lane<a.Lanes.Count;lane++)
+                {
+                    var from=new LaneEndpoint(a.Id,a.Lanes[lane].Id,RoadEnd.End);var to=new LaneEndpoint(b.Id,b.Lanes[lane].Id,RoadEnd.Start);
+                    links.Add(old.FirstOrDefault(c=>RoadPorts.Same(c.From,from)&&RoadPorts.Same(c.To,to))??new LaneConnection(EntityId.New(),from,to));
+                }
             }
             return links.AsReadOnly();
         }
         internal static IReadOnlyList<Point2d> Circle(double radius)
         {int count=Math.Max(64,Math.Min(256,(int)Math.Ceiling(2*Math.PI*radius/0.3)));return Array.AsReadOnly(Enumerable.Range(0,count).Select(i=>new Point2d(radius*Math.Cos(i*2*Math.PI/count),radius*Math.Sin(i*2*Math.PI/count))).ToArray());}
-        private static ReferenceAlignment Arc(WorldPoint centre,double radius,double from,double to)
+        internal static ReferenceAlignment Arc(WorldPoint centre,double radius,double from,double to)
         {
             int count=Math.Max(1,(int)Math.Ceiling((to-from)/(Math.PI/4)));var segments=new List<AlignmentSegment>();
             WorldPoint P(double a)=>new WorldPoint(centre.X+radius*Math.Cos(a),0,centre.Z+radius*Math.Sin(a));
@@ -96,6 +107,21 @@ namespace TrafficSim.Network
             if(JunctionIslandRules.PathAccess(junction,table,obstacles,VehicleAccess.All)!=VehicleAccess.All)throw new ArgumentException("Łuk wjazdu/wyjazdu przecina wyspę. Rozsuń wloty lub popraw obwiednię.");
             return path;
         }
+        private static ReferenceAlignment BypassConnector(WorldPoint start,WorldPoint end,Vector3d incoming,Vector3d outgoing,Junction junction,IReadOnlyList<JunctionIslandGeometry> obstacles)
+        {
+            double Cross(Vector3d a,Vector3d b)=>a.X*b.Z-a.Z*b.X;var d=Vector3d.Between(start,end);double den=Cross(incoming,outgoing);double angle=-Math.Atan2(den,Vector3d.Dot(incoming,outgoing));
+            if(den>=-0.01||angle<0.1||angle>Math.PI-0.1)throw new ArgumentException("Prawoskręt wymaga zgodnych kierunków sąsiednich wlotów.");
+            double a=Cross(d,outgoing)/den,b=Cross(incoming,d)/den;if(a<=0||b<=0)throw new ArgumentException("Odsuń wloty, aby zmieścił się pas omijający.");var intersection=(incoming*a).AddTo(start);double max=Math.Min(a,b)/Math.Tan(angle/2);
+            foreach(double scale in new[]{0.8,0.9,0.98,0.65})
+            {
+                double radius=max*scale;if(radius<ConnectorMinimumRadius+0.01)continue;double offset=radius*Math.Tan(angle/2),handle=4.0/3*Math.Tan(angle/4)*radius;var p=(incoming*-offset).AddTo(intersection);var q=(outgoing*offset).AddTo(intersection);var segments=new List<AlignmentSegment>();
+                if(a-offset>=0.01)segments.Add(AlignmentSegment.Line(start,p));segments.Add(AlignmentSegment.Bezier(p,(incoming*handle).AddTo(p),(outgoing*-handle).AddTo(q),q));if(b-offset>=0.01)segments.Add(AlignmentSegment.Line(q,end));
+                var path=new ReferenceAlignment(segments);var axis=AlignmentTable.Build(path,tolerance:new GeometryToleranceProfile(0.02,0.5));double clearance=junction.Settings.Roundabout.OuterRadius+junction.Settings.Approaches.Max(s=>s.LaneWidth)/2+0.1;
+                if(axis.Samples.Any(s=>Vector3d.Between(junction.Centre,s.Point).HorizontalLength<clearance))continue;
+                if(JunctionIslandRules.PathAccess(junction,axis,obstacles,VehicleAccess.All)==VehicleAccess.All)return path;
+            }
+            throw new ArgumentException("Pas omijający nie mieści się poza obwiednią. Odsuń jego wloty lub zmniejsz rozmiar ronda.");
+        }
         public static JunctionProposal Create(MapDocument source,WorldPoint centre,JunctionSettings settings,Junction previous,EntityId? id,IReadOnlyList<EntityId> armIds,bool deferPlacement,bool resolveIslandConflicts)
         {
             if(previous!=null&&previous.Roundabout==null)throw new ArgumentException("Konwersja istniejącego skrzyżowania w rondo należy do osobnej operacji.");
@@ -106,10 +132,13 @@ namespace TrafficSim.Network
             var central=islands.SingleOrDefault(i=>i.Id==centralId);
             if(central==null){if(previous!=null)throw new ArgumentException("Rondo wymaga wyspy centralnej; nie można jej usunąć.");central=JunctionIsland.Create(JunctionIslandKind.Raised,JunctionIslandShape.Circle,parameters.IslandRadius*2);central=new JunctionIsland(centralId,central.Kind,central.Contour,0.15);islands.Add(central);}
             else if(Math.Abs(previous.Settings.Roundabout.IslandRadius-parameters.IslandRadius)>1e-9){double ratio=parameters.IslandRadius/previous.Settings.Roundabout.IslandRadius;central=central.With(contour:central.Contour.Select(p=>new Point2d(p.X*ratio,p.Y*ratio)));islands[islands.FindIndex(i=>i.Id==centralId)]=central;}
+            var bypasses=(previous?.Roundabout.Bypasses??Array.Empty<RoundaboutBypass>()).Where(b=>ids.Contains(b.FromApproach)&&ids.Contains(b.ToApproach)).ToArray();
             var angles=settings.Approaches.Select((a,i)=>{var p=settings.Start(at,i);return(angle:(Math.Atan2(p.Z-at.Z,p.X-at.X)*180/Math.PI+360)%360,index:i);}).OrderBy(a=>a.angle).ToArray();var events=new List<(double angle,EntityId arm,bool entry)>();
             for(int n=0;n<angles.Length;n++)
             {
-                int i=angles[n].index;var a=settings.Approaches[i];if(a.Incoming>1||a.Outgoing>1)throw new ArgumentException("Pierwszy etap ronda obsługuje jeden pas wjazdowy i jeden wyjazdowy na wlot.");
+                int i=angles[n].index;var a=settings.Approaches[i];int reservedIn=bypasses.Count(b=>b.FromApproach==ids[i]),reservedOut=bypasses.Count(b=>b.ToApproach==ids[i]);
+                if(a.Incoming>parameters.LaneCount+reservedIn||a.Outgoing>parameters.LaneCount+reservedOut)throw new ArgumentException("Liczba pasów wjazdu/wyjazdu nie może przekraczać liczby pasów obwiedni i wydzielonego prawoskrętu.");
+                if(reservedIn>0&&a.Incoming<2||reservedOut>0&&a.Outgoing<2)throw new ArgumentException("Wydzielony prawoskręt wymaga co najmniej dwóch pasów wjazdowych źródła i dwóch wyjazdowych celu.");
                 double before=(angles[n].angle-angles[(n+angles.Length-1)%angles.Length].angle+360)%360,after=(angles[(n+1)%angles.Length].angle-angles[n].angle+360)%360;
                 if(Math.Min(before,after)<10)throw new ArgumentException("Wloty ronda są zbyt blisko kątowo.");double delta=Math.Min(36,Math.Min(before,after)*0.47);
                 events.Add((((angles[n].angle-delta+360)%360)*Math.PI/180,ids[i],false));events.Add((((angles[n].angle+delta)%360)*Math.PI/180,ids[i],true));
@@ -117,23 +146,50 @@ namespace TrafficSim.Network
                 var profile=a.Profile();profile=source.Entities.TryGetValue(ids[i],out var old)&&old is Road oldRoad?RoadProfiles.MatchToRoad(profile,oldRoad):profile.Instantiate();var p=new WorldPoint(start.X,0,start.Z);var q=(settings.Outward(i)*a.Length).AddTo(p);
                 roads.Add(profile.Apply(RoadAuthoring.Segment(ids[i],"Wlot ronda "+(i+1),AlignmentSegment.Line(p,q),profile.Lanes,settings.Height,settings.Height)));
             }
-            events=events.OrderBy(e=>e.angle).ToList();var sections=new List<RoundaboutSection>();
+            events=events.OrderBy(e=>e.angle).ToList();var sections=new List<RoundaboutSection>();var changes=new List<RoundaboutLaneChange>();
             for(int i=0;i<events.Count;i++)
             {
-                var e=events[i];var old=previous?.Roundabout.Sections.SingleOrDefault(s=>s.ApproachId==e.arm&&s.Entry==e.entry);var roadId=old?.RoadId??EntityId.New();var profile=RoadProfiles.Create(1,parameters.LaneWidth,false);profile=source.Entities.TryGetValue(roadId,out var entity)&&entity is Road road?RoadProfiles.MatchToRoad(profile,road):profile.Instantiate();
-                double end=i+1==events.Count?events[0].angle+2*Math.PI:events[i+1].angle;var alignment=Arc(at,parameters.LaneRadius,e.angle,end);roads.Add(new Road(roadId,"Jezdnia obwiedniowa",alignment,profile.Lanes,ElevationProfile.Constant(settings.Height),leftMarking:BoundaryMarking.Solid));sections.Add(new RoundaboutSection(roadId,e.arm,e.entry));
+                var e=events[i];var old=previous?.Roundabout.Sections.SingleOrDefault(s=>s.ApproachId==e.arm&&s.Entry==e.entry);var roadId=old?.RoadId??EntityId.New();var profile=RoadProfiles.Create(parameters.LaneCount,parameters.LaneWidth,false);profile=source.Entities.TryGetValue(roadId,out var entity)&&entity is Road road?RoadProfiles.MatchToRoad(profile,road):profile.Instantiate();
+                double end=i+1==events.Count?events[0].angle+2*Math.PI:events[i+1].angle;var alignment=Arc(at,parameters.LaneRadius,e.angle,end);double length=AlignmentTable.Build(alignment).Length;var relations=new List<LaneRelation>();
+                for(int lane=0;lane+1<parameters.LaneCount;lane++)foreach(bool reverse in new[]{false,true})
+                {
+                    var from=profile.Lanes[reverse?lane+1:lane].Id;var to=profile.Lanes[reverse?lane:lane+1].Id;var rule=previous?.Roundabout.LaneChanges.SingleOrDefault(c=>c.Road==roadId&&c.From==from&&c.To==to)??new RoundaboutLaneChange(EntityId.New(),roadId,from,to);
+                    changes.Add(rule);if(rule.Enabled&&rule.Available(length))relations.Add(new LaneRelation(rule.Id,from,to,LaneRelationKind.LaneChange,rule.Start,rule.End));
+                }
+                roads.Add(new Road(roadId,"Jezdnia obwiedniowa",alignment,profile.Lanes,ElevationProfile.Constant(settings.Height),leftMarking:BoundaryMarking.Solid,laneRelations:relations));sections.Add(new RoundaboutSection(roadId,e.arm,e.entry));
             }
-            var layout=new RoundaboutLayout(centralId,apronId,sections);var seed=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,Array.Empty<JunctionMovement>(),islands:islands,roundabout:layout);var obstacles=RoundaboutGeometry.Islands(seed);
+            var layout=new RoundaboutLayout(centralId,apronId,sections,changes,bypasses);var seed=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,Array.Empty<JunctionMovement>(),islands:islands,roundabout:layout);var obstacles=RoundaboutGeometry.Islands(seed);
             for(int i=0;i<events.Count;i++)
             {
-                var e=events[i];var arm=roads.Single(r=>r.Id==e.arm);var ring=roads.Single(r=>r.Id==sections[e.entry?i:(i+events.Count-1)%events.Count].RoadId);var lane=arm.Lanes.FirstOrDefault(l=>l.IsMotorLane&&l.Direction==(e.entry?LaneDirection.AgainstAlignment:LaneDirection.AlongAlignment));if(lane==null)continue;
-                var ringLane=ring.Lanes.Single();var af=new RoadEndpointEditing.EndFrame(arm,RoadEnd.Start);var rf=new RoadEndpointEditing.EndFrame(ring,e.entry?RoadEnd.Start:RoadEnd.End);
+                var e=events[i];var arm=roads.Single(r=>r.Id==e.arm);var ring=roads.Single(r=>r.Id==sections[e.entry?i:(i+events.Count-1)%events.Count].RoadId);var lanes=arm.Lanes.Where(l=>l.IsMotorLane&&l.Direction==(e.entry?LaneDirection.AgainstAlignment:LaneDirection.AlongAlignment)).ToArray();if(lanes.Length==0)continue;
+                bool reserved=bypasses.Any(b=>e.entry?b.FromApproach==arm.Id:b.ToApproach==arm.Id);int count=lanes.Length-(reserved?1:0);
+                for(int k=0;k<lanes.Length;k++)
+                {
+                var lane=lanes[k];bool dedicated=reserved&&(e.entry?k==0:k==lanes.Length-1);int rank=e.entry?k-(reserved?1:0):k;
+                int target=e.entry?parameters.LaneCount-1-Math.Max(0,rank):parameters.LaneCount-count+Math.Min(rank,count-1);target=Math.Max(0,Math.Min(parameters.LaneCount-1,target));
+                var ringLane=ring.Lanes[target];var af=new RoadEndpointEditing.EndFrame(arm,RoadEnd.Start);var rf=new RoadEndpointEditing.EndFrame(ring,e.entry?RoadEnd.Start:RoadEnd.End);
                 var from=e.entry?new LaneEndpoint(arm.Id,lane.Id,RoadEnd.Start):new LaneEndpoint(ring.Id,ringLane.Id,RoadEnd.End);var to=e.entry?new LaneEndpoint(ring.Id,ringLane.Id,RoadEnd.Start):new LaneEndpoint(arm.Id,lane.Id,RoadEnd.Start);
                 var start=e.entry?af.Port(lane.Id):rf.Port(ringLane.Id);var end=e.entry?rf.Port(ringLane.Id):af.Port(lane.Id);var incoming=e.entry?af.Tangent*-1:rf.Tangent;var outgoing=e.entry?rf.Tangent:af.Tangent;
-                var old=previous?.Movements.SingleOrDefault(m=>e.entry?m.From.RoadId==arm.Id:m.To.RoadId==arm.Id);ReferenceAlignment path;
+                var old=previous?.Movements.SingleOrDefault(m=>e.entry?m.From.LaneId==lane.Id&&previous.Roundabout.Sections.Any(s=>s.RoadId==m.To.RoadId):m.To.LaneId==lane.Id&&previous.Roundabout.Sections.Any(s=>s.RoadId==m.From.RoadId));ReferenceAlignment path;
+                if(dedicated&&old==null)continue;
+                if(old?.ManualConnection==true)
+                {
+                    var endpoint=e.entry?old.To:old.From;var original=(Road)source.Entities[endpoint.RoadId];int index=original.Lanes.ToList().FindIndex(l=>l.Id==endpoint.LaneId);
+                    if(index<0||index>=ring.Lanes.Count)throw new ArgumentException("Zmiana usunęłaby ręcznie wybrane podpięcie pasa. Najpierw przywróć domyślne podpięcie.");
+                    ringLane=ring.Lanes[index];from=e.entry?new LaneEndpoint(arm.Id,lane.Id,RoadEnd.Start):new LaneEndpoint(ring.Id,ringLane.Id,RoadEnd.End);to=e.entry?new LaneEndpoint(ring.Id,ringLane.Id,RoadEnd.Start):new LaneEndpoint(arm.Id,lane.Id,RoadEnd.Start);start=e.entry?af.Port(lane.Id):rf.Port(ringLane.Id);end=e.entry?rf.Port(ringLane.Id):af.Port(lane.Id);
+                }
                 if(old?.ManualPath==true)path=JunctionPathEditing.Retarget(old.Path,start,end,incoming,outgoing,previous,at,settings);else path=Connector(start,end,incoming,outgoing,seed,obstacles,e.entry);
-                var move=new JunctionMovement(old?.Id??EntityId.New(),from,to,JunctionTurn.Right,path,old?.Enabled??true,false,old?.ManualPath??false);
+                var move=new JunctionMovement(old?.Id??EntityId.New(),from,to,JunctionTurn.Right,path,!dedicated&&(old?.Enabled??true),old?.ManualConnection??false,old?.ManualPath??false);
                 if(resolveIslandConflicts&&move.Enabled&&JunctionIslandRules.PathAccess(seed,AlignmentTable.Build(path),obstacles,VehicleAccess.All)==VehicleAccess.None)move=move.WithEnabled(false);moves.Add(move);
+                }
+            }
+            foreach(var bypass in bypasses)
+            {
+                int index=Array.FindIndex(angles,a=>ids[a.index]==bypass.FromApproach);if(ids[angles[(index+1)%angles.Length].index]!=bypass.ToApproach)throw new ArgumentException("Pas omijający może prowadzić tylko do następnego wlotu przeciwnie do wskazówek zegara.");
+                var a=roads.Single(r=>r.Id==bypass.FromApproach);var b=roads.Single(r=>r.Id==bypass.ToApproach);var fromLane=a.Lanes.First(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment);var toLane=b.Lanes.Last(l=>l.IsMotorLane&&l.Direction==LaneDirection.AlongAlignment);
+                var af=new RoadEndpointEditing.EndFrame(a,RoadEnd.Start);var bf=new RoadEndpointEditing.EndFrame(b,RoadEnd.Start);var old=previous?.Movements.SingleOrDefault(m=>m.Id==bypass.Id);
+                var path=old?.ManualPath==true?JunctionPathEditing.Retarget(old.Path,af.Port(fromLane.Id),bf.Port(toLane.Id),af.Tangent*-1,bf.Tangent,previous,at,settings):BypassConnector(af.Port(fromLane.Id),bf.Port(toLane.Id),af.Tangent*-1,bf.Tangent,seed,obstacles);
+                moves.Add(new JunctionMovement(bypass.Id,new LaneEndpoint(a.Id,fromLane.Id,RoadEnd.Start),new LaneEndpoint(b.Id,toLane.Id,RoadEnd.Start),JunctionTurn.Right,path,old?.Enabled??true,true,old?.ManualPath??false));
             }
             var junction=new Junction(seed.Id,at,settings,ids,moves,islands:islands,roundabout:layout);for(int i=0;i<ids.Length;i++)roads[i]=JunctionGenerator.Arrows(roads[i],moves);
             var geometry=JunctionGeometry.Build(junction,roads.ToDictionary(r=>r.Id));string error=null;
@@ -144,35 +200,55 @@ namespace TrafficSim.Network
                 if(!deferPlacement)JunctionRules.ValidatePlacement(source,junction,roads,geometry,previous,preserveAttachments:true);
             }
             catch(ArgumentException e){error=e.Message;}
-            return new JunctionProposal(source,junction,roads.ToArray(),geometry,error,"Rondo jednopasmowe · obwiednia, lokalne wjazdy i wyjazdy. Ctrl+Z cofa całość.");
+            return new JunctionProposal(source,junction,roads.ToArray(),geometry,error,"Rondo · obwiednia, lokalne wjazdy i wyjazdy. Ctrl+Z cofa całość.");
         }
-        internal static void ValidateConnections(Junction junction,IEnumerable<LaneConnection> connections)
+        internal static void ValidateConnections(Junction junction,IEnumerable<LaneConnection> connections,IReadOnlyDictionary<EntityId,Road> roads)
         {
             var sections=junction.Roundabout.Sections;var ids=sections.Select(s=>s.RoadId).ToHashSet();var links=connections.ToArray();
             for(int i=0;i<sections.Count;i++)
-                if(links.Count(c=>c.From.RoadId==sections[i].RoadId&&c.From.End==RoadEnd.End&&c.To.RoadId==sections[(i+1)%sections.Count].RoadId&&c.To.End==RoadEnd.Start)!=1)throw new ArgumentException("Każdy odcinek obwiedni wymaga dokładnie jednego połączenia z następnym.");
+            {
+                var next=links.Where(c=>c.From.RoadId==sections[i].RoadId&&c.From.End==RoadEnd.End&&c.To.RoadId==sections[(i+1)%sections.Count].RoadId&&c.To.End==RoadEnd.Start).ToArray();
+                if(next.Length!=junction.Settings.Roundabout.LaneCount||next.Select(c=>c.From.LaneId).Distinct().Count()!=junction.Settings.Roundabout.LaneCount)throw new ArgumentException("Każdy pas obwiedni wymaga dokładnie jednego połączenia z następnym odcinkiem.");
+            }
             foreach(var link in links.Where(c=>ids.Contains(c.From.RoadId)||ids.Contains(c.To.RoadId)))
             {
                 int index=sections.ToList().FindIndex(s=>s.RoadId==link.From.RoadId);
                 if(index<0||link.From.End!=RoadEnd.End||link.To.End!=RoadEnd.Start||link.To.RoadId!=sections[(index+1)%sections.Count].RoadId)throw new ArgumentException("Obwiednia może łączyć się bezpośrednio tylko ze swoim kolejnym odcinkiem; wjazdy i wyjazdy używają lokalnych torów.");
+                int lane=roads[link.From.RoadId].Lanes.ToList().FindIndex(l=>l.Id==link.From.LaneId);
+                if(lane<0||roads[link.To.RoadId].Lanes[lane].Id!=link.To.LaneId)throw new ArgumentException("Kontynuacja obwiedni musi zachować ten sam pas; przejście na inny pas wymaga jawnej relacji.");
             }
         }
         internal static void ValidateReferences(Junction junction,IReadOnlyDictionary<EntityId,Road> roads)
         {
             var layout=junction.Roundabout;if(layout.Sections.Count!=junction.Arms.Count*2||junction.OwnedRoads.Distinct().Count()!=junction.OwnedRoads.Count()||layout.Sections.Any(s=>!junction.Arms.Contains(s.ApproachId)||!roads.ContainsKey(s.RoadId)))throw new ArgumentException("Niekompletna obwiednia ronda.");
+            if(layout.LaneChanges.Any(c=>!layout.Sections.Any(s=>s.RoadId==c.Road))||layout.LaneChanges.Count!=layout.Sections.Count*2*(junction.Settings.Roundabout.LaneCount-1))throw new ArgumentException("Niekompletny zestaw jawnych zmian pasów.");
+            foreach(var bypass in layout.Bypasses)if(!junction.Arms.Contains(bypass.FromApproach)||!junction.Arms.Contains(bypass.ToApproach)||junction.Movements.Count(m=>m.Id==bypass.Id)!=1)throw new ArgumentException("Brakuje toru lub wlotu pasa omijającego.");
             for(int i=0;i<layout.Sections.Count;i++)
             {
                 var a=new RoadEndpointEditing.EndFrame(roads[layout.Sections[i].RoadId],RoadEnd.End);var b=new RoadEndpointEditing.EndFrame(roads[layout.Sections[(i+1)%layout.Sections.Count].RoadId],RoadEnd.Start);
                 if(Vector3d.Between(a.Point,b.Point).Length>0.001||Vector3d.Dot(a.Tangent,b.Tangent)<0.999)throw new ArgumentException("Odcinki obwiedni ronda muszą tworzyć ciągły zamknięty pierścień.");
             }
             if(!junction.Islands.Any(i=>i.Id==layout.CentralIsland&&i.Kind==JunctionIslandKind.Raised))throw new ArgumentException("Rondo wymaga wyniesionej wyspy centralnej.");
-            foreach(var section in layout.Sections){var road=roads[section.RoadId];if(road.Lanes.Count!=1||!road.Lanes[0].IsMotorLane||road.Lanes[0].Direction!=LaneDirection.AlongAlignment||Math.Abs(road.Lanes[0].WidthMetres.Value.Value-junction.Settings.Roundabout.LaneWidth)>0.001)throw new ArgumentException("Obwiednia ronda wymaga jednego skierowanego pasa.");}
+            foreach(var section in layout.Sections)
+            {
+                var road=roads[section.RoadId];if(road.Lanes.Count!=junction.Settings.Roundabout.LaneCount||road.Lanes.Any(l=>!l.IsMotorLane||l.Direction!=LaneDirection.AlongAlignment||Math.Abs(l.WidthMetres.Value.Value-junction.Settings.Roundabout.LaneWidth)>0.001))throw new ArgumentException("Liczba, kierunek lub szerokość pasów obwiedni nie pasują do parametrów.");
+                foreach(var rule in layout.LaneChanges.Where(c=>c.Road==road.Id))
+                {
+                    int a=road.Lanes.ToList().FindIndex(l=>l.Id==rule.From),b=road.Lanes.ToList().FindIndex(l=>l.Id==rule.To);if(a<0||b<0||Math.Abs(a-b)!=1)throw new ArgumentException("Zmiana pasa musi dotyczyć sąsiednich pasów obwiedni.");
+                    bool available=rule.Enabled&&rule.Available(AlignmentTable.Build(road.Alignment,road.Elevation).Length);
+                    if(road.LaneRelations.Any(r=>r.Id==rule.Id)!=available)throw new ArgumentException("Relacja zmiany pasa nie odpowiada jawnej blokadzie lub długości okna.");
+                }
+                if(road.LaneRelations.Any(r=>r.Kind!=LaneRelationKind.LaneChange||!layout.LaneChanges.Any(c=>c.Id==r.Id&&c.Enabled)))throw new ArgumentException("Obwiednia zawiera niejawną relację pasów.");
+            }
             var pairs=new HashSet<(EntityId,EntityId)>();foreach(var m in junction.Movements)
             {
                 bool entry=junction.Arms.Contains(m.From.RoadId)&&layout.Sections.Any(s=>s.RoadId==m.To.RoadId&&s.Entry&&s.ApproachId==m.From.RoadId)&&m.From.End==RoadEnd.Start&&m.To.End==RoadEnd.Start;
                 int ringIndex=layout.Sections.ToList().FindIndex(s=>s.RoadId==m.From.RoadId);var after=ringIndex<0?null:layout.Sections[(ringIndex+1)%layout.Sections.Count];
                 bool exit=junction.Arms.Contains(m.To.RoadId)&&m.From.End==RoadEnd.End&&m.To.End==RoadEnd.Start&&after!=null&&!after.Entry&&after.ApproachId==m.To.RoadId;
-                if(!entry&&!exit||!pairs.Add((m.From.LaneId,m.To.LaneId)))throw new ArgumentException("Rondo dopuszcza lokalny wjazd/wyjazd, bez skrótów między wlotami.");
+                var bypass=layout.Bypasses.SingleOrDefault(b=>b.Id==m.Id);bool skip=bypass!=null&&bypass.FromApproach==m.From.RoadId&&bypass.ToApproach==m.To.RoadId&&m.From.End==RoadEnd.Start&&m.To.End==RoadEnd.Start;
+                if(!entry&&!exit&&!skip||!pairs.Add((m.From.LaneId,m.To.LaneId)))throw new ArgumentException("Rondo dopuszcza lokalny wjazd/wyjazd i jawny pas omijający, bez innych skrótów.");
+                if(skip&&(roads[m.From.RoadId].Lanes.First(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment).Id!=m.From.LaneId||roads[m.To.RoadId].Lanes.Last(l=>l.IsMotorLane&&l.Direction==LaneDirection.AlongAlignment).Id!=m.To.LaneId))throw new ArgumentException("Pas omijający wymaga skrajnych pasów wjazdu i wyjazdu.");
+                if(m.Enabled&&!skip&&layout.Bypasses.Any(b=>entry?b.FromApproach==m.From.RoadId&&roads[m.From.RoadId].Lanes.First(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment).Id==m.From.LaneId:b.ToApproach==m.To.RoadId&&roads[m.To.RoadId].Lanes.Last(l=>l.IsMotorLane&&l.Direction==LaneDirection.AlongAlignment).Id==m.To.LaneId))throw new ArgumentException("Skrajny pas jest zarezerwowany dla prawoskrętu omijającego.");
                 var from=roads[m.From.RoadId].Lanes.Single(l=>l.Id==m.From.LaneId);var to=roads[m.To.RoadId].Lanes.Single(l=>l.Id==m.To.LaneId);
                 if((from.Direction==LaneDirection.AlongAlignment)!=(m.From.End==RoadEnd.End)||(to.Direction==LaneDirection.AlongAlignment)==(m.To.End==RoadEnd.End))throw new ArgumentException("Niezgodny kierunek przejazdu ronda.");
             }

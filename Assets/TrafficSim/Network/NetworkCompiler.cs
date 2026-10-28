@@ -98,7 +98,7 @@ namespace TrafficSim.Network
                     compiledIslands.AddRange(geometry.Islands.Select(i=>new CompiledJunctionIsland(junction,i)));
                     foreach(var move in junction.Movements.Where(m=>m.Enabled).OrderBy(m=>m.Id))
                     {
-                        int x=Endpoint(move.From),y=Endpoint(move.To);var compiled=new CompiledJunctionMovement(junction.Id,move,geometry.Paths[move.Id],junction.Roundabout==null?JunctionMovementRole.Crossing:junction.Arms.Contains(move.From.RoadId)?JunctionMovementRole.RoundaboutEntry:JunctionMovementRole.RoundaboutExit);movements.Add(compiled);
+                        int x=Endpoint(move.From),y=Endpoint(move.To);var compiled=new CompiledJunctionMovement(junction.Id,move,geometry.Paths[move.Id],junction.Roundabout==null?JunctionMovementRole.Crossing:junction.Roundabout.Bypasses.Any(b=>b.Id==move.Id)?JunctionMovementRole.RoundaboutBypass:junction.Arms.Contains(move.From.RoadId)?JunctionMovementRole.RoundaboutEntry:JunctionMovementRole.RoundaboutExit);movements.Add(compiled);
                         used.Add((move.From.RoadId,move.From.LaneId,move.From.End));used.Add((move.To.RoadId,move.To.LaneId,move.To.End));
                         edges.Add(new NetworkEdge(x,y,NetworkEdgeKind.Junction,move.Id,geometry.MovementAccess[move.Id],compiled.LengthMetres));
                     }
@@ -146,6 +146,13 @@ namespace TrafficSim.Network
                 writer.Write(conflicts.Count);foreach(var c in conflicts){writer.Write(c.Junction.ToString());writer.Write(c.First.ToString());writer.Write(c.Second.ToString());writer.Write((int)c.Kind);writer.Write(c.Bounds.Min.X);writer.Write(c.Bounds.Min.Z);writer.Write(c.Bounds.Max.X);writer.Write(c.Bounds.Max.Z);writer.Write(c.FirstFrom);writer.Write(c.FirstTo);writer.Write(c.SecondFrom);writer.Write(c.SecondTo);}
                 var islands=compiledIslands.OrderBy(i=>i.JunctionId).ThenBy(i=>i.Id).ToArray();writer.Write(islands.Length);
                 foreach(var island in islands){writer.Write(island.JunctionId.ToString());writer.Write(island.Id.ToString());writer.Write((int)island.Kind);writer.Write((int)island.Access);writer.Write(island.Height);writer.Write(island.Contours.Count);foreach(var contour in island.Contours){writer.Write(contour.Count);foreach(var p in contour){writer.Write(p.X);writer.Write(p.Y);writer.Write(p.Z);}}}
+                var rounds=map.Entities.Values.OfType<Junction>().Where(j=>j.Roundabout!=null).OrderBy(j=>j.Id).ToArray();writer.Write(rounds.Length);
+                foreach(var round in rounds)
+                {
+                    writer.Write(round.Id.ToString());writer.Write(round.Settings.Roundabout.LaneCount);writer.Write(round.Roundabout.LaneChanges.Count);
+                    foreach(var rule in round.Roundabout.LaneChanges.OrderBy(c=>c.Id)){writer.Write(rule.Id.ToString());writer.Write(rule.Road.ToString());writer.Write(rule.From.ToString());writer.Write(rule.To.ToString());writer.Write(rule.Enabled);writer.Write(rule.Start);writer.Write(rule.End);}
+                    writer.Write(round.Roundabout.Bypasses.Count);foreach(var bypass in round.Roundabout.Bypasses.OrderBy(b=>b.Id)){writer.Write(bypass.Id.ToString());writer.Write(bypass.FromApproach.ToString());writer.Write(bypass.ToApproach.ToString());}
+                }
                 writer.Flush();using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(stream.ToArray())).Replace("-","").ToLowerInvariant();
             }
         }

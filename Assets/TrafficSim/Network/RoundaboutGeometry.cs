@@ -33,10 +33,11 @@ namespace TrafficSim.Network
                 for(int i=1;i<movement.Path.Segments.Count;i++)if(Vector3d.Dot(CurveMath.Derivative(movement.Path.Segments[i-1],1).Normalized,CurveMath.Derivative(movement.Path.Segments[i],0).Normalized)<0.999)throw new ArgumentException("Wewnętrzne punkty łącznika ronda wymagają zgodnych stycznych.");
                 var table=AlignmentTable.Build(movement.Path,tolerance:new GeometryToleranceProfile(0.02,0.5));paths.Add(movement.Id,table);
                 if(PolylineIntersections.HasSelfIntersection(table.Samples.Select(s=>s.Point).ToArray(),false))throw new ArgumentException("Łącznik ronda tworzy pętlę. Zmień kąt lub odległość wlotu.");
-                var from=new RoadEndpointEditing.EndFrame(roads[movement.From.RoadId],movement.From.End);var to=new RoadEndpointEditing.EndFrame(roads[movement.To.RoadId],movement.To.End);bool entry=junction.Arms.Contains(movement.From.RoadId);
+                var from=new RoadEndpointEditing.EndFrame(roads[movement.From.RoadId],movement.From.End);var to=new RoadEndpointEditing.EndFrame(roads[movement.To.RoadId],movement.To.End);bool entry=junction.Arms.Contains(movement.From.RoadId);bool bypass=junction.Roundabout.Bypasses.Any(b=>b.Id==movement.Id);
                 var approach=junction.Settings.Approaches[junction.Arms.ToList().IndexOf(entry?movement.From.RoadId:movement.To.RoadId)];
                 common[movement.Id]=from.Road.Lanes.Single(l=>l.Id==movement.From.LaneId).Access&to.Road.Lanes.Single(l=>l.Id==movement.To.LaneId).Access;
                 masks[movement.Id]=JunctionIslandRules.PathAccess(junction,table,islands,common[movement.Id]);
+                if(bypass&&table.Samples.Any(s=>Vector3d.Between(origin,s.Point).HorizontalLength<r.OuterRadius+Math.Max(approach.LaneWidth,junction.Settings.Approaches[junction.Arms.ToList().IndexOf(movement.To.RoadId)].LaneWidth)/2+0.1))throw new ArgumentException("Pas omijający musi pozostać poza całą obwiednią, także po ręcznej edycji.");
                 if(validatePaths)
                 {
                     if(Vector3d.Between(table.PointAt(0),from.Port(movement.From.LaneId)).Length>0.001||Vector3d.Between(table.PointAt(movement.Path.Segments.Count),to.Port(movement.To.LaneId)).Length>0.001||Vector3d.Dot(table.AxisDerivative(0).Normalized,from.Tangent*(movement.From.End==RoadEnd.End?1:-1))<0.999||Vector3d.Dot(table.AxisDerivative(movement.Path.Segments.Count).Normalized,to.Tangent*(movement.To.End==RoadEnd.Start?1:-1))<0.999)throw new ArgumentException("Łącznik ronda nie pasuje do zaczepów i stycznych.");
@@ -47,12 +48,14 @@ namespace TrafficSim.Network
                     int index=Math.Min((int)sample.Parameter,movement.Path.Segments.Count-1);double t=sample.Parameter-index;var d=CurveMath.Derivative(movement.Path.Segments[index],t);var dd=CurveMath.SecondDerivative(movement.Path.Segments[index],t);double speed=d.HorizontalLength;
                     if(Math.Abs(sample.Point.Y-origin.Y)>0.001||speed<0.01||Math.Abs(d.X*dd.Z-d.Z*dd.X)/(speed*speed*speed)>1.0/RoundaboutGenerator.ConnectorMinimumRadius)throw new ArgumentException("Łącznik ronda wymaga płaskiego przebiegu i promienia co najmniej 3,5 m dla niskoprędkościowego łącznika.");
                 }
+                bool reserved=!movement.Enabled&&!bypass&&junction.Roundabout.Bypasses.Any(b=>entry?b.FromApproach==movement.From.RoadId&&from.Road.Lanes.First(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment).Id==movement.From.LaneId:b.ToApproach==movement.To.RoadId&&to.Road.Lanes.Last(l=>l.IsMotorLane&&l.Direction==LaneDirection.AlongAlignment).Id==movement.To.LaneId);
+                if(reserved)continue;
                 for(int i=1;i<table.Samples.Count;i++)
                 {
                     var a=table.Samples[i-1];var b=table.Samples[i];
                     void Add(List<IReadOnlyList<Point2d>> list,double extra)
                     {
-                        double wa=approach.LaneWidth/2,wb=r.LaneWidth/2;double x=table.Length>0?a.Station/table.Length:0,y=table.Length>0?b.Station/table.Length:1;
+                        double wa=approach.LaneWidth/2,wb=bypass?junction.Settings.Approaches[junction.Arms.ToList().IndexOf(movement.To.RoadId)].LaneWidth/2:r.LaneWidth/2;double x=table.Length>0?a.Station/table.Length:0,y=table.Length>0?b.Station/table.Length:1;
                         double leftA=entry?wa+(wb-wa)*x:wb+(wa-wb)*x,leftB=entry?wa+(wb-wa)*y:wb+(wa-wb)*y;
                         var ra=new Vector3d(a.Tangent.Z,0,-a.Tangent.X);var rb=new Vector3d(b.Tangent.Z,0,-b.Tangent.X);
                         var polygon=new[]{Local((ra*-leftA).AddTo(a.Point)),Local((ra*(leftA+extra)).AddTo(a.Point)),Local((rb*(leftB+extra)).AddTo(b.Point)),Local((rb*-leftB).AddTo(b.Point))};if(PlanarPolygons.Area(polygon)<0)Array.Reverse(polygon);list.Add(polygon);
@@ -60,7 +63,7 @@ namespace TrafficSim.Network
                     Add(coreParts,0);Add(outerParts,entry?approach.LeftShoulder:approach.RightShoulder);
                 }
             }
-            var axes=paths.Values.ToArray();
+            var axes=junction.Movements.Where(m=>m.Enabled).Select(m=>paths[m.Id]).ToArray();
             for(int a=0;a<axes.Length;a++)for(int b=a+1;b<axes.Length;b++)
             for(int i=1;i<axes[a].Samples.Count;i++)for(int j=1;j<axes[b].Samples.Count;j++)
             {
@@ -77,13 +80,17 @@ namespace TrafficSim.Network
             foreach(var section in junction.Roundabout.Sections)
             {
                 var road=roads[section.RoadId];var table=AlignmentTable.Build(road.Alignment,road.Elevation,tolerance:new GeometryToleranceProfile(0.02,0.5));
-                circulation.Add(road.Id,table);
                 foreach(var sample in table.Samples)
                 {
                     double distance=Vector3d.Between(origin,sample.Point).HorizontalLength;var tangent=sample.Tangent;var radial=Vector3d.Between(origin,sample.Point).Normalized;
                     if(Math.Abs(distance-r.LaneRadius)>0.01||Math.Abs(sample.Point.Y-origin.Y)>0.001||radial.X*tangent.Z-radial.Z*tangent.X<0.99)throw new ArgumentException("Obwiednia musi być ciągłym pasem przeciwnie do ruchu wskazówek zegara.");
                 }
-                if(JunctionIslandRules.PathAccess(junction,table,islands,VehicleAccess.All)!=VehicleAccess.All)throw new ArgumentException("Wyspa przerywa jezdnię obwiedniową. Przesuń lub zmniejsz jej kontur.");
+                double start=Math.Atan2(table.Samples[0].Point.Z-origin.Z,table.Samples[0].Point.X-origin.X);double end=Math.Atan2(table.Samples.Last().Point.Z-origin.Z,table.Samples.Last().Point.X-origin.X);while(end<=start)end+=2*Math.PI;
+                for(int lane=0;lane<r.LaneCount;lane++)
+                {
+                    var laneAxis=AlignmentTable.Build(RoundaboutGenerator.Arc(origin,r.RadiusAt(lane),start,end),ElevationProfile.Constant(origin.Y),new GeometryToleranceProfile(0.02,0.5));circulation.Add(road.Lanes[lane].Id,laneAxis);
+                    if(JunctionIslandRules.PathAccess(junction,laneAxis,islands,VehicleAccess.All)!=VehicleAccess.All)throw new ArgumentException("Wyspa przerywa pas obwiedniowy. Przesuń lub zmniejsz jej kontur.");
+                }
             }
             var lines=new List<List<Point2d>>();var outline=core[0];var frames=junction.Arms.Select(id=>new RoadEndpointEditing.EndFrame(roads[id],RoadEnd.Start)).ToArray();
             for(int i=0;i<outline.Count;i++)
@@ -95,6 +102,11 @@ namespace TrafficSim.Network
                     if(Math.Abs((a.X-p.X)*frame.Tangent.X+(a.Y-p.Y)*frame.Tangent.Z)<0.002&&Math.Abs((b.X-p.X)*frame.Tangent.X+(b.Y-p.Y)*frame.Tangent.Z)<0.002){opening=true;break;}
                 }
                 if(!opening)lines.Add(new List<Point2d>{a,b});
+            }
+            for(int lane=1;lane<r.LaneCount;lane++)
+            {
+                double radius=r.IslandRadius+r.ApronWidth+lane*r.LaneWidth;
+                for(double s=0;s<2*Math.PI*radius;s+=6){double span=Math.Min(3,2*Math.PI*radius-s);int count=Math.Max(2,(int)Math.Ceiling(span/0.3));lines.Add(Enumerable.Range(0,count+1).Select(k=>new Point2d(radius*Math.Cos((s+span*k/count)/radius),radius*Math.Sin((s+span*k/count)/radius))).ToList());}
             }
             return new JunctionGeometry(origin,outer[0].ToArray(),lines,outer,core,paths,new List<JunctionCornerShape>(),islands,masks,common,core[0].ToArray(),circulation);
         }

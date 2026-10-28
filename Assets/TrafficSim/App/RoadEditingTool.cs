@@ -48,6 +48,9 @@ namespace TrafficSim.App
         }
         public bool RefreshRoundaboutConnectors()=>EditJunction(j=>
         {if(j.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");return JunctionEditing.Rebuild(app.Document,j,j.Settings);},"Regeneruj automatyczne tory ronda");
+        public bool SetRoundaboutLaneChange(EntityId id,bool enabled)=>EditJunction(j=>JunctionEditing.SetRoundaboutLaneChange(app.Document,j,id,enabled),"Zmień blokadę zmiany pasa na obwiedni");
+        public bool SetRoundaboutRingLane(EntityId id,int? lane)=>EditJunction(j=>JunctionEditing.SetRoundaboutRingLane(app.Document,j,id,lane),"Zmień jawne podpięcie pasa ronda");
+        public bool SetRoundaboutBypass(EntityId approach,bool remove=false)=>EditJunction(j=>JunctionEditing.SetRoundaboutBypass(app.Document,j,approach,remove),remove?"Usuń pas omijający":"Dodaj wydzielony prawoskręt omijający");
         public bool ShowJunctionPaths { get=>rendering?.ShowJunctionPaths??true;set{if(rendering!=null)rendering.ShowJunctionPaths=value;} }
         public Junction SelectedJunction=>app!=null&&viewport.SelectionHit.HasValue&&app.Document.Entities.TryGetValue(viewport.SelectionHit.Value.OwnerId,out var e)?e as Junction:null;
         public bool JunctionGeometryLocked=>false;

@@ -80,7 +80,7 @@ namespace TrafficSim.Network
             foreach(var junction in entities.Values.OfType<Junction>())
             {foreach(var arm in junction.OwnedRoads)if(!owned.Add(arm))throw new ArgumentException("Road belongs to two junctions.");JunctionRules.ValidateReferences(junction,roads);}
             var junctionArms=entities.Values.OfType<Junction>().SelectMany(j=>j.Arms).ToHashSet();
-            foreach(var junction in entities.Values.OfType<Junction>().Where(j=>j.Roundabout!=null))RoundaboutGenerator.ValidateConnections(junction,entities.Values.OfType<LaneConnection>());
+            foreach(var junction in entities.Values.OfType<Junction>().Where(j=>j.Roundabout!=null))RoundaboutGenerator.ValidateConnections(junction,entities.Values.OfType<LaneConnection>(),roads);
             foreach (var entity in entities.Values)
             {
                 if (entity is LaneConnection connection)

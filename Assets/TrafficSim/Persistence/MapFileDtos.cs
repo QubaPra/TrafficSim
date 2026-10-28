@@ -209,6 +209,9 @@ namespace TrafficSim.Persistence
         [DataMember(IsRequired=true)] public string Central;
         [DataMember(IsRequired=true)] public string Apron;
         [DataMember(IsRequired=true)] public RingSectionDto[] Sections;
+        [DataMember] public int LaneCount;
+        [DataMember] public RoundLaneChangeDto[] Changes;
+        [DataMember] public RoundBypassDto[] Bypasses;
     }
     [DataContract]
     internal sealed class RingSectionDto
@@ -216,5 +219,23 @@ namespace TrafficSim.Persistence
         [DataMember(IsRequired=true)] public string Road;
         [DataMember(IsRequired=true)] public string Approach;
         [DataMember(IsRequired=true)] public bool Entry;
+    }
+    [DataContract]
+    internal sealed class RoundLaneChangeDto
+    {
+        [DataMember(IsRequired=true)] public string Id;
+        [DataMember(IsRequired=true)] public string Road;
+        [DataMember(IsRequired=true)] public string From;
+        [DataMember(IsRequired=true)] public string To;
+        [DataMember(IsRequired=true)] public bool Enabled;
+        [DataMember(IsRequired=true)] public double Start;
+        [DataMember(IsRequired=true)] public double End;
+    }
+    [DataContract]
+    internal sealed class RoundBypassDto
+    {
+        [DataMember(IsRequired=true)] public string Id;
+        [DataMember(IsRequired=true)] public string From;
+        [DataMember(IsRequired=true)] public string To;
     }
 }

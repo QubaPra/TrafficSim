@@ -1,6 +1,6 @@
 # E8.1 — rondo jednopasmowe
 
-Stan: zaimplementowane, do odbioru przed commitem. E7.6 zaakceptowano i zapisano w `afc8a0a`. Ten krok obejmuje pierwsze rondo jednopasmowe; ronda wielopasmowe i konwersja istniejącego skrzyżowania pozostają odpowiednio w E8.2 i E8.3.
+Stan: zaakceptowane wraz z poprawkami odbioru i zapisane w `95718c3`. Ten dokument opisuje bazowe rondo jednopasmowe; rozwinięcie wielopasmowe opisuje [MULTILANE_ROUNDABOUTS.md](MULTILANE_ROUNDABOUTS.md). Konwersja istniejącego skrzyżowania pozostaje w E8.3.
 
 ## Obsługa i odbiór
 

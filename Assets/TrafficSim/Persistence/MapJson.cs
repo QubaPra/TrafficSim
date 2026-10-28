@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 9;
+        public const int CurrentSchemaVersion = 10;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -103,7 +103,7 @@ namespace TrafficSim.Persistence
                 Approaches=j.Settings.Approaches.Select(a=>new ApproachDto{Angle=a.AngleDegrees,Distance=a.Distance,Length=a.Length,Incoming=a.Incoming,Outgoing=a.Outgoing,Width=a.LaneWidth,Left=a.LeftShoulder,Right=a.RightShoulder,OffsetX=a.OffsetX,OffsetZ=a.OffsetZ}).ToArray(),
                 Corners=j.Corners.Select(c=>new CornerDto{From=c.FromArm.ToString(),To=c.ToArm.ToString(),FirstX=c.First.X,FirstZ=c.First.Y,SecondX=c.Second.X,SecondZ=c.Second.Y}).ToArray(),
                 Islands=j.Islands.Select(i=>new IslandDto{Id=i.Id.ToString(),Kind=i.Kind.ToString(),Height=i.Height,Access=(int)i.Access,Contour=i.Contour.Select(p=>ToDto(new WorldPoint(p.X,0,p.Y))).ToArray()}).ToArray(),
-                Roundabout=j.Roundabout==null?null:new RoundaboutDto{IslandRadius=j.Settings.Roundabout.IslandRadius,LaneWidth=j.Settings.Roundabout.LaneWidth,ApronWidth=j.Settings.Roundabout.ApronWidth,ApronHeight=j.Settings.Roundabout.ApronHeight,Shoulder=j.Settings.Roundabout.Shoulder,Access=(int)j.Settings.Roundabout.ApronAccess,Central=j.Roundabout.CentralIsland.ToString(),Apron=j.Roundabout.Apron.ToString(),Sections=j.Roundabout.Sections.Select(s=>new RingSectionDto{Road=s.RoadId.ToString(),Approach=s.ApproachId.ToString(),Entry=s.Entry}).ToArray()},
+                Roundabout=j.Roundabout==null?null:new RoundaboutDto{IslandRadius=j.Settings.Roundabout.IslandRadius,LaneWidth=j.Settings.Roundabout.LaneWidth,ApronWidth=j.Settings.Roundabout.ApronWidth,ApronHeight=j.Settings.Roundabout.ApronHeight,Shoulder=j.Settings.Roundabout.Shoulder,Access=(int)j.Settings.Roundabout.ApronAccess,LaneCount=j.Settings.Roundabout.LaneCount,Changes=j.Roundabout.LaneChanges.Select(c=>new RoundLaneChangeDto{Id=c.Id.ToString(),Road=c.Road.ToString(),From=c.From.ToString(),To=c.To.ToString(),Enabled=c.Enabled,Start=c.Start,End=c.End}).ToArray(),Bypasses=j.Roundabout.Bypasses.Select(b=>new RoundBypassDto{Id=b.Id.ToString(),From=b.FromApproach.ToString(),To=b.ToApproach.ToString()}).ToArray(),Central=j.Roundabout.CentralIsland.ToString(),Apron=j.Roundabout.Apron.ToString(),Sections=j.Roundabout.Sections.Select(s=>new RingSectionDto{Road=s.RoadId.ToString(),Approach=s.ApproachId.ToString(),Entry=s.Entry}).ToArray()},
                 Arms=j.Arms.Select(a=>a.ToString()).ToArray(),Movements=j.Movements.Select(m=>new MovementDto{Id=m.Id.ToString(),From=ToDto(m.From),To=ToDto(m.To),Turn=m.Turn.ToString(),Enabled=m.Enabled,
                     ManualConnection=m.ManualConnection,ManualPath=m.ManualPath,
                     Path=m.Path.Segments.Select(s=>new SegmentDto{Kind=s.Kind.ToString(),Start=ToDto(s.Start),Control1=ToDto(s.Control1),Control2=ToDto(s.Control2),End=ToDto(s.End)}).ToArray()}).ToArray()
@@ -178,12 +178,12 @@ namespace TrafficSim.Persistence
             {
                 Required(j);var centre=FromDto(j.Centre);var settings=new JunctionSettings(j.Radius,j.ApproachLength,j.LaneWidth,j.LanesPerDirection,j.YawDegrees,centre.Y,
                     Required(j.Approaches).Select(a=>{Required(a);return new JunctionApproach(a.Angle,a.Distance,a.Length,a.Incoming,a.Outgoing,a.Width,a.Left,a.Right,a.OffsetX,a.OffsetZ);}),
-                    j.Roundabout==null?null:new RoundaboutSettings(j.Roundabout.IslandRadius,j.Roundabout.LaneWidth,j.Roundabout.ApronWidth,j.Roundabout.ApronHeight,j.Roundabout.Shoulder,(VehicleAccess)j.Roundabout.Access));
+                    j.Roundabout==null?null:new RoundaboutSettings(j.Roundabout.IslandRadius,j.Roundabout.LaneWidth,j.Roundabout.ApronWidth,j.Roundabout.ApronHeight,j.Roundabout.Shoulder,(VehicleAccess)j.Roundabout.Access,j.Roundabout.LaneCount));
                 entities.Add(new Junction(EntityId.Parse(j.Id),centre,settings,Required(j.Arms).Select(EntityId.Parse),Required(j.Movements).Select(m=>
                 {Required(m);return new JunctionMovement(EntityId.Parse(m.Id),FromDto(m.From),FromDto(m.To),ParseEnum<JunctionTurn>(m.Turn),new ReferenceAlignment(Required(m.Path).Select(FromDto)),m.Enabled,m.ManualConnection,m.ManualPath);}),
                     Required(j.Corners).Select(c=>{Required(c);return new JunctionCorner(EntityId.Parse(c.From),EntityId.Parse(c.To),new Point2d(c.FirstX,c.FirstZ),new Point2d(c.SecondX,c.SecondZ));}),
                     Required(j.Islands).Select(i=>{Required(i);return new JunctionIsland(EntityId.Parse(i.Id),ParseEnum<JunctionIslandKind>(i.Kind),Required(i.Contour).Select(p=>{var v=FromDto(p);if(v.Y!=0)throw new InvalidDataException("Island contour must be local X/Z.");return new Point2d(v.X,v.Z);}),i.Height,(VehicleAccess)i.Access);}),
-                    j.Roundabout==null?null:new RoundaboutLayout(EntityId.Parse(j.Roundabout.Central),EntityId.Parse(j.Roundabout.Apron),Required(j.Roundabout.Sections).Select(s=>{Required(s);return new RoundaboutSection(EntityId.Parse(s.Road),EntityId.Parse(s.Approach),s.Entry);} ))));
+                    j.Roundabout==null?null:new RoundaboutLayout(EntityId.Parse(j.Roundabout.Central),EntityId.Parse(j.Roundabout.Apron),Required(j.Roundabout.Sections).Select(s=>{Required(s);return new RoundaboutSection(EntityId.Parse(s.Road),EntityId.Parse(s.Approach),s.Entry);}),Required(j.Roundabout.Changes).Select(c=>{Required(c);return new RoundaboutLaneChange(EntityId.Parse(c.Id),EntityId.Parse(c.Road),EntityId.Parse(c.From),EntityId.Parse(c.To),c.Enabled,c.Start,c.End);}),Required(j.Roundabout.Bypasses).Select(b=>{Required(b);return new RoundaboutBypass(EntityId.Parse(b.Id),EntityId.Parse(b.From),EntityId.Parse(b.To));}))));
             }
             return new MapDocument(EntityId.Parse(dto.Id), dto.Name,
                 new MapCoordinates(coordinates.ProjectedCrs, FromDto(coordinates.ProjectedOriginMetres), coordinates.VerticalDatum), entities, dto.Revision,
@@ -260,6 +260,12 @@ namespace TrafficSim.Persistence
             }
             if(dto.SchemaVersion==8)
             {foreach(var j in dto.Junctions??throw new InvalidDataException("Missing junctions."))if(j.Roundabout!=null)throw new InvalidDataException("V8 cannot declare V9 roundabouts.");dto.SchemaVersion=9;}
+            if(dto.SchemaVersion==9)
+            {
+                foreach(var j in dto.Junctions??throw new InvalidDataException("Missing junctions."))if(j.Roundabout!=null)
+                {if(j.Roundabout.LaneCount!=0||j.Roundabout.Changes!=null||j.Roundabout.Bypasses!=null)throw new InvalidDataException("V9 cannot declare V10 roundabout relations.");j.Roundabout.LaneCount=1;j.Roundabout.Changes=Array.Empty<RoundLaneChangeDto>();j.Roundabout.Bypasses=Array.Empty<RoundBypassDto>();}
+                dto.SchemaVersion=10;
+            }
             switch (dto.SchemaVersion)
             {
                 case MapJson.CurrentSchemaVersion: return dto;

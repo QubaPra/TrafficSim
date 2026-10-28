@@ -23,6 +23,43 @@ namespace TrafficSim.Network
     /// <summary>Regenerates junctions and their local attachment graph as one immutable authoring transaction.</summary>
     public static class JunctionEditing
     {
+        public static JunctionEditPlan SetRoundaboutRingLane(MapDocument map,Junction source,EntityId id,int? lane)
+        {
+            if(source.Roundabout==null||source.Roundabout.Bypasses.Any(b=>b.Id==id))throw new ArgumentException("Wybierz lokalny wjazd lub wyjazd ronda.");
+            var movement=source.Movements.Single(m=>m.Id==id);bool entry=source.Arms.Contains(movement.From.RoadId);var endpoint=entry?movement.To:movement.From;var road=(Road)map.Entities[endpoint.RoadId];
+            if(lane.HasValue&&(lane.Value<0||lane.Value>=road.Lanes.Count))throw new ArgumentException("Nieznany pas obwiedni.");
+            var next=lane.HasValue?new LaneEndpoint(road.Id,road.Lanes[lane.Value].Id,endpoint.End):endpoint;
+            var changed=new JunctionMovement(movement.Id,entry?movement.From:next,entry?next:movement.To,movement.Turn,movement.Path,movement.Enabled,lane.HasValue,movement.ManualPath);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==id?changed:m),source.Corners,source.Islands,source.Roundabout);
+            return Rebuild(map,source,source.Settings,authoring:author);
+        }
+        public static JunctionEditPlan SetRoundaboutLaneChange(MapDocument map,Junction source,EntityId id,bool enabled)
+        {
+            if(source.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");
+            if(!source.Roundabout.LaneChanges.Any(c=>c.Id==id))throw new ArgumentException("Nieznana relacja pasów obwiedni.");
+            var r=source.Roundabout;var layout=new RoundaboutLayout(r.CentralIsland,r.Apron,r.Sections,r.LaneChanges.Select(c=>c.Id==id?c.With(enabled:enabled):c),r.Bypasses);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,source.Islands,layout);
+            return Rebuild(map,source,source.Settings,authoring:author);
+        }
+        public static JunctionEditPlan SetRoundaboutBypass(MapDocument map,Junction source,EntityId fromApproach,bool remove=false)
+        {
+            if(source.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");int index=source.Arms.ToList().IndexOf(fromApproach);if(index<0)throw new ArgumentException("Nieznany wlot.");
+            var r=source.Roundabout;var values=r.Bypasses.Where(b=>b.FromApproach!=fromApproach).ToList();var settings=source.Settings;var previous=r.Bypasses.SingleOrDefault(b=>b.FromApproach==fromApproach);
+            if(!remove)
+            {
+                var sorted=source.Arms.Select((id,i)=>(id,i,p:source.Settings.Start(source.Centre,i))).OrderBy(p=>Math.Atan2(p.p.Z-source.Centre.Z,p.p.X-source.Centre.X)).ToArray();int current=Array.FindIndex(sorted,p=>p.id==fromApproach);var to=sorted[(current+1)%sorted.Length];
+                values.Add(previous??new RoundaboutBypass(EntityId.New(),fromApproach,to.id));double reach=source.Settings.Roundabout.OuterRadius*2.2+8;
+                settings=settings.WithApproach(index,settings.Approaches[index].With(incoming:Math.Max(2,settings.Approaches[index].Incoming),distance:Math.Max(reach,settings.Approaches[index].Distance)));
+                settings=settings.WithApproach(to.i,settings.Approaches[to.i].With(outgoing:Math.Max(2,settings.Approaches[to.i].Outgoing),distance:Math.Max(reach,settings.Approaches[to.i].Distance)));
+            }
+            else if(previous!=null)
+            {
+                settings=settings.WithApproach(index,settings.Approaches[index].With(incoming:Math.Min(settings.Roundabout.LaneCount,settings.Approaches[index].Incoming)));
+                int target=source.Arms.ToList().IndexOf(previous.ToApproach);settings=settings.WithApproach(target,settings.Approaches[target].With(outgoing:Math.Min(settings.Roundabout.LaneCount,settings.Approaches[target].Outgoing)));
+            }
+            var layout=new RoundaboutLayout(r.CentralIsland,r.Apron,r.Sections,r.LaneChanges,values);var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,source.Islands,layout);
+            return Rebuild(map,source,settings,authoring:author);
+        }
         public static JunctionEditPlan AddApproach(MapDocument map,Junction source,JunctionApproach approach,bool spread=false)
         {
             var ids=source.Arms.Append(EntityId.New()).ToArray();

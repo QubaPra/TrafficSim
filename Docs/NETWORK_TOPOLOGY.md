@@ -1,6 +1,8 @@
 # E6 — topologia, podział/scalanie i kompilacja sieci
 
-Aktualizacja E8.1: kompilator **6** eksportuje zamkniętą obwiednię ronda, role lokalnych ruchów oraz wielokonturowe wyspy/pierścienie. Trasa korzysta z rzeczywistych pasów obwiedni. [Rondo jednopasmowe](ROUNDABOUTS.md). Format mapy to **v9**.
+Aktualizacja E8.2: kompilator **7**, format mapy **v10**. Każdy pas obwiedni ma własną geometrię i ciągłość; jawne relacje zmian pasów respektują blokady i długość okna. Snapshot eksportuje także wydzielone pasy omijające oraz pasy obwiedni przecinane przez lokalne wjazdy/wyjazdy. Nie rozstrzyga to jeszcze pierwszeństwa w przyszłej symulacji. [Ronda wielopasmowe](MULTILANE_ROUNDABOUTS.md).
+
+Aktualizacja E8.1: kompilator 6 dodał zamkniętą obwiednię ronda, role lokalnych ruchów oraz wielokonturowe wyspy/pierścienie. Trasa korzysta z rzeczywistych pasów obwiedni. [Rondo jednopasmowe](ROUNDABOUTS.md).
 
 Aktualizacja E7.5: wersja kompilatora **5** dodaje `CompiledJunctionIsland` oraz ograniczenie dostępu krawędzi przejazdu przez wyspę przejezdną. Tory zablokowane wyspą nie tworzą krawędzi; ID i autorskie krzywe pozostają w dokumencie. Snapshot zawiera światowe kontury wysp i uwzględnia je w fingerprintcie, bez bibliotek wielokątów i renderingu. Format zapisu to **v8**. [Wyspy i kompaktowe przekroje zaczepów](JUNCTION_ISLANDS.md); [ręczne przejazdy i transakcje](JUNCTION_EDITING.md).
 

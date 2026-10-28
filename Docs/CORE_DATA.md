@@ -1,5 +1,7 @@
 # E1 — rdzeń dokumentu i edycji
 
+Aktualizacja E8.2: aktualny format **v10** dodaje liczbę pasów obwiedni, jawne relacje zmian pasów i wydzielone pasy omijające. Migracja v9 zachowuje wcześniejsze ronda jako jednopasmowe bez regeneracji geometrii i ID. Szczegóły: [MULTILANE_ROUNDABOUTS.md](MULTILANE_ROUNDABOUTS.md).
+
 Aktualizacja E8.1: format v9 dodaje parametry i stabilny układ odcinków ronda; v8 migruje bez regeneracji. Rondo ma rzeczywiste drogi obwiedniowe i lokalne wjazdy/wyjazdy. Szczegóły: [ROUNDABOUTS.md](ROUNDABOUTS.md).
 
 Aktualizacja E7.5: format v8 dodaje kontury, rodzaje, wysokości i dostęp wysp; migracja v7 dopisuje pustą listę bez zmiany wcześniejszych dróg, ID i krzywych. Nowe wloty są krótkimi przekrojami zaczepów 0,25 m; stare długości pozostają zachowane. Szczegóły: [JUNCTION_ISLANDS.md](JUNCTION_ISLANDS.md). `JunctionEditPlan` nadal publikuje zmianę węzła i podłączonych dróg jako jedną transakcję. Ręczne narożniki i tory opisano w [JUNCTION_EDITING.md](JUNCTION_EDITING.md), a fundament wlotów i powierzchni w [JUNCTION_GEOMETRY.md](JUNCTION_GEOMETRY.md).
