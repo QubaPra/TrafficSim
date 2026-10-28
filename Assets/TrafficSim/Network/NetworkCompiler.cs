@@ -13,14 +13,15 @@ namespace TrafficSim.Network
         public static NetworkCompilation Compile(MapDocument map,NetworkCompileOptions options=null)
         {
             options=options??new NetworkCompileOptions();var issues=new List<NetworkIssue>();
-            var roads=map.Entities.Values.OfType<Road>().OrderBy(r=>r.Id).ToArray();var axes=new Dictionary<EntityId,AlignmentTable>();
+            var roads=map.Entities.Values.OfType<Road>().OrderBy(r=>r.Id).ToArray();var axes=new Dictionary<EntityId,AlignmentTable>();var physicalGeometry=new Dictionary<EntityId,RoadGeometry>();
             void Issue(NetworkSeverity severity,string code,EntityId id,string text,EntityId? lane=null)=>issues.Add(new NetworkIssue(severity,code,id,text,lane));
             foreach(var road in roads)
             {
-                try{var geometry=RoadGeometry.Build(road);axes.Add(road.Id,geometry.Axis);if(!map.Area.Contains(geometry.Bounds.Min)||!map.Area.Contains(geometry.Bounds.Max))Issue(NetworkSeverity.Error,"OutsideMap",road.Id,"Nawierzchnia wychodzi poza mapę.");}
+                try{var geometry=RoadGeometry.Build(road);axes.Add(road.Id,geometry.Axis);physicalGeometry.Add(road.Id,geometry);if(!map.Area.Contains(geometry.Bounds.Min)||!map.Area.Contains(geometry.Bounds.Max))Issue(NetworkSeverity.Error,"OutsideMap",road.Id,"Nawierzchnia wychodzi poza mapę.");}
                 catch(ArgumentException e){Issue(NetworkSeverity.Error,"RoadGeometry",road.Id,e.Message);}
             }
             if(issues.Any(i=>i.Severity==NetworkSeverity.Error))return new NetworkCompilation(null,issues,0,false);
+
             var lanes=new List<CompiledLane>();var nodes=new List<NetworkNode>();var edges=new List<NetworkEdge>();
             var laneIndex=new Dictionary<EntityId,int>();var laneNodes=new Dictionary<EntityId,SortedDictionary<double,int>>();
             WorldPoint Point(Road road,int index,double s)
@@ -89,12 +90,12 @@ namespace TrafficSim.Network
                 edges.Add(new NetworkEdge(x,y,NetworkEdgeKind.Continuation,connection.Id,lanes[nodes[x].Lane].Access&lanes[nodes[y].Lane].Access,Vector3d.Between(nodes[x].Point,nodes[y].Point).Length));
                 pairs.Add((connection.From.RoadId,connection.From.LaneId,connection.From.End,connection.To.RoadId,connection.To.LaneId,connection.To.End));
             }
-            var movements=new List<CompiledJunctionMovement>();var conflicts=new List<JunctionConflict>();var compiledIslands=new List<CompiledJunctionIsland>();
+            var movements=new List<CompiledJunctionMovement>();var conflicts=new List<JunctionConflict>();var compiledIslands=new List<CompiledJunctionIsland>();var physicalJunctions=new Dictionary<EntityId,JunctionGeometry>();
             foreach(var junction in map.Entities.Values.OfType<Junction>().OrderBy(j=>j.Id))
             {
                 try
                 {
-                    var geometry=JunctionGeometry.Build(junction,roads.ToDictionary(r=>r.Id));
+                    var geometry=JunctionGeometry.Build(junction,roads.ToDictionary(r=>r.Id));physicalJunctions.Add(junction.Id,geometry);
                     compiledIslands.AddRange(geometry.Islands.Select(i=>new CompiledJunctionIsland(junction,i)));
                     foreach(var move in junction.Movements.Where(m=>m.Enabled).OrderBy(m=>m.Id))
                     {
@@ -106,6 +107,7 @@ namespace TrafficSim.Network
                 }
                 catch(ArgumentException e){Issue(NetworkSeverity.Error,"JunctionGeometry",junction.Id,e.Message);}
             }
+            foreach(var conflict in RoadClearance.Analyze(map,prepared:physicalGeometry,preparedJunctions:physicalJunctions))Issue(options.SimulationReadiness?NetworkSeverity.Error:NetworkSeverity.Warning,conflict.Code,conflict.First,conflict.Message);
             var ports=new RoadPorts(roads,r=>axes[r.Id],preferred:map.Entities.Values.OfType<LaneConnection>(),junctions:map.Entities.Values.OfType<Junction>());int open=0;
             foreach(var port in ports.Ports)
             {
@@ -138,7 +140,8 @@ namespace TrafficSim.Network
             {
                 writer.Write(NetworkSnapshot.CompilerVersion);writer.Write(map.Id.ToString());writer.Write(options.GraphStepMetres);writer.Write(lanes.Count);
                 writer.Write(map.Coordinates.ProjectedCrs??"");writer.Write(map.Coordinates.ProjectedOriginMetres.X);writer.Write(map.Coordinates.ProjectedOriginMetres.Y);writer.Write(map.Coordinates.ProjectedOriginMetres.Z);writer.Write(map.Coordinates.VerticalDatum??"");
-                foreach(var lane in lanes){writer.Write(lane.RoadId.ToString());writer.Write(lane.LaneId.ToString());writer.Write((int)lane.Direction);writer.Write((int)lane.Kind);writer.Write((int)lane.Access);writer.Write(lane.EntryNode);writer.Write(lane.ExitNode);writer.Write(lane.LengthMetres);writer.Write(lane.Geometry.Count);foreach(var p in lane.Geometry){writer.Write(p.X);writer.Write(p.Y);writer.Write(p.Z);}foreach(double s in lane.Stations)writer.Write(s);}
+                var physicalRoads=map.Entities.Values.OfType<Road>().OrderBy(r=>r.Id).ToArray();writer.Write(physicalRoads.Length);foreach(var road in physicalRoads){writer.Write(road.Id.ToString());writer.Write(road.Physical.DeckThickness);writer.Write(road.Physical.RequiredClearance);}
+                foreach(var lane in lanes){writer.Write(lane.RoadId.ToString());writer.Write(lane.LaneId.ToString());writer.Write((int)lane.Direction);writer.Write((int)lane.Kind);writer.Write((int)lane.Access);writer.Write(lane.EntryNode);writer.Write(lane.ExitNode);writer.Write(lane.LengthMetres);writer.Write(lane.Physical.DeckThickness);writer.Write(lane.Physical.RequiredClearance);writer.Write(lane.Geometry.Count);foreach(var p in lane.Geometry){writer.Write(p.X);writer.Write(p.Y);writer.Write(p.Z);}foreach(double s in lane.Stations)writer.Write(s);}
                 writer.Write(nodes.Count);foreach(var n in nodes){writer.Write(n.Lane);writer.Write(n.Station);writer.Write(n.Width);writer.Write(n.Point.X);writer.Write(n.Point.Y);writer.Write(n.Point.Z);}
                 writer.Write(edges.Length);foreach(var e in edges){writer.Write(e.From);writer.Write(e.To);writer.Write((int)e.Kind);writer.Write(e.Source.ToString());writer.Write((int)e.Access);writer.Write(e.LengthMetres);}
                 writer.Write(speeds.Count);foreach(var s in speeds){writer.Write(s.Id.ToString());writer.Write(s.Lane);writer.Write(s.Station);writer.Write(s.MetresPerSecond.Value.HasValue);if(s.MetresPerSecond.Value.HasValue)writer.Write(s.MetresPerSecond.Value.Value);writer.Write((int)s.MetresPerSecond.Status);writer.Write(s.MetresPerSecond.Source??"");}

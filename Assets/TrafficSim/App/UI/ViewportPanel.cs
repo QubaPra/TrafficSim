@@ -19,6 +19,7 @@ namespace TrafficSim.App
         private DoubleField width, length, height;
         private DoubleField laneWidth, endHeight;
         private DoubleField angleField, buildLength;
+        private RoadPhysicalPanel physical;
         private Button grid, snap, filter, undo, redo;
         private Label coordinates, message;
         private Label modeName, parameterSummary;
@@ -75,7 +76,7 @@ namespace TrafficSim.App
             void Expand(VisualElement element)
             {
                 element.ToggleInClassList("hidden");
-                root.Q<ScrollView>("sidebar").EnableInClassList("expanded", !settings.ClassListContains("hidden") || !properties.ClassListContains("hidden") || !root.Q("laneEditor").ClassListContains("hidden") || !root.Q("networkPanel").ClassListContains("hidden") || !root.Q("junctionPanel").ClassListContains("hidden"));
+                root.Q<ScrollView>("sidebar").EnableInClassList("expanded", !settings.ClassListContains("hidden") || !properties.ClassListContains("hidden") || !root.Q("laneEditor").ClassListContains("hidden") || !root.Q("networkPanel").ClassListContains("hidden") || !root.Q("junctionPanel").ClassListContains("hidden") || (!root.Q("physicalPanel").ClassListContains("hidden") && root.Q<Foldout>("physicalPanel").value));
             }
             root.Q<Button>("settingsToggle").clicked += () => Expand(settings);
             root.Q<Button>("propertiesToggle").clicked += () => Expand(properties);
@@ -138,6 +139,7 @@ namespace TrafficSim.App
             redo.clicked += () => { if (application.History.CanRedo) application.History.Redo(); };
             profiles=new RoadProfilePanel(root,roads,viewport);
             junctions=new JunctionPanel(root,roads);
+            physical=new RoadPhysicalPanel(root,roads);
             selectionOverlay=new SelectionOverlay();root.Add(selectionOverlay);
         }
         private void ApplyArea()
@@ -154,7 +156,7 @@ namespace TrafficSim.App
             get
             {
                 var focus = root?.focusController?.focusedElement as VisualElement;
-                return focus != null && (width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true || mapFiles?.HasTextFocus(focus)==true);
+                return focus != null && (width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true || physical?.HasTextFocus(focus)==true || mapFiles?.HasTextFocus(focus)==true);
             }
         }
         public void ReleaseTextFocus() => root?.focusController?.focusedElement?.Blur();
@@ -172,6 +174,7 @@ namespace TrafficSim.App
             nextRefresh = Time.unscaledTime + 0.1f;
             profiles?.Refresh();
             junctions?.Refresh();
+            physical?.Refresh();
             splitRoad.SetEnabled(roads.Mode==RoadToolMode.Select&&roads.SelectedRoads.Count==1);
             mergeRoads.SetEnabled(roads.Mode==RoadToolMode.Select&&roads.SelectedRoads.Count==2);
             if(shownCompilation!=null&&application.CurrentCompilation==null){networkSummary.text="Mapa zmieniona · sprawdź sieć ponownie.";networkDetails.text="";shownCompilation=null;}

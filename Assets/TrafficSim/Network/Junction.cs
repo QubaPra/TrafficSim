@@ -152,8 +152,9 @@ namespace TrafficSim.Network
                 return new Lane(l.Id,l.Direction,width,l.Kind,old.Access,l.RightMarking,l.Turns,carriageway:old.Carriageway);
             });
             var relations=preserveRelations?before.LaneRelations.Where(r=>ids.Contains(r.From)&&ids.Contains(r.To)).Concat(road.LaneRelations.Where(r=>!previous.ContainsKey(r.From)||!previous.ContainsKey(r.To))):road.LaneRelations;
-            return new Road(road.Id,before.Name,road.Alignment,lanes,road.Elevation,road.Anchor,road.LateralOffset,road.LeftMarking,relations);
+            return new Road(road.Id,before.Name,road.Alignment,lanes,road.Elevation,road.Anchor,road.LateralOffset,road.LeftMarking,relations,before.Physical);
         }
+        internal static RoadPhysicalProfile InheritedPhysical(MapDocument map,Junction previous)=>previous==null?RoadPhysicalProfile.Default:RoadPhysicalProfile.Envelope(previous.OwnedRoads.Where(map.Entities.ContainsKey).Select(id=>((Road)map.Entities[id]).Physical));
         public static JunctionProposal Create(MapDocument source,WorldPoint centre,JunctionSettings settings,Junction previous=null,EntityId? id=null,RoadSpatialIndex spatial=null,bool preserveAttachments=false,IReadOnlyList<EntityId> armIds=null,bool deferPlacement=false,bool resolveIslandConflicts=false)
         {
             if(settings.Roundabout!=null)
@@ -166,13 +167,13 @@ namespace TrafficSim.Network
             if(armIds==null&&previous!=null&&previous.Arms.Count!=count)throw new ArgumentException("Podaj mapowanie zmienionych wlotów.");
             var roads=new Road[count];var ids=armIds?.ToArray()??previous?.Arms.ToArray()??Enumerable.Range(0,count).Select(_=>EntityId.New()).ToArray();
             if(ids.Length!=count||ids.Distinct().Count()!=count)throw new ArgumentException("Niepoprawna lista identyfikatorów wlotów.");
-            var movements=new List<JunctionMovement>();var at=new WorldPoint(centre.X,settings.Height,centre.Z);
+            var movements=new List<JunctionMovement>();var at=new WorldPoint(centre.X,settings.Height,centre.Z);var physical=InheritedPhysical(source,previous);
             for(int arm=0;arm<count;arm++)
             {
                 var direction=settings.Outward(arm);var approach=settings.Approaches[arm];var p=approach.Profile();
                 if(source.Entities.TryGetValue(ids[arm],out var existing)&&existing is Road oldRoad)p=RoadProfiles.MatchToRoad(p,oldRoad);else p=p.Instantiate();
                 var start=settings.Start(at,arm);var a=new WorldPoint(start.X,0,start.Z);var b=(direction*approach.Length).AddTo(a);
-                roads[arm]=PreserveOwnedMetadata(source,p.Apply(RoadAuthoring.Segment(ids[arm],"Wlot "+(arm+1),AlignmentSegment.Line(a,b),p.Lanes,settings.Height,settings.Height)));
+                roads[arm]=PreserveOwnedMetadata(source,p.Apply(RoadAuthoring.Segment(ids[arm],"Wlot "+(arm+1),AlignmentSegment.Line(a,b),p.Lanes,settings.Height,settings.Height)).With(physical:physical));
             }
             for(int from=0;from<count;from++)for(int to=0;to<count;to++)
             {
@@ -233,6 +234,7 @@ namespace TrafficSim.Network
                 foreach(var road in roads){var g=RoadGeometry.Build(road);if(!source.Area.Contains(g.Bounds.Min)||!source.Area.Contains(g.Bounds.Max))throw new ArgumentException("Skrzyżowanie wychodzi poza mapę.");}
                 if(!source.Area.Contains(geometry.Bounds.Min)||!source.Area.Contains(geometry.Bounds.Max))throw new ArgumentException("Skrzyżowanie wychodzi poza mapę.");
                 if(!deferPlacement)JunctionRules.ValidatePlacement(source,junction,roads,geometry,previous,spatial,preserveAttachments);
+                if(!deferPlacement)RoadClearance.ValidateChanges(source,roads,new[]{junction});
             }
             catch(ArgumentException e){error=e.Message;}
             string summary=null;

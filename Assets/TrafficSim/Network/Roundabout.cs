@@ -130,7 +130,7 @@ namespace TrafficSim.Network
             if(previous!=null&&previous.Roundabout==null)throw new ArgumentException("Konwersja istniejącego skrzyżowania w rondo należy do osobnej operacji.");
             var at=new WorldPoint(centre.X,settings.Height,centre.Z);var ids=armIds?.ToArray()??previous?.Arms.ToArray()??settings.Approaches.Select(_=>EntityId.New()).ToArray();
             if(ids.Length!=settings.Approaches.Count||ids.Distinct().Count()!=ids.Length)throw new ArgumentException("Niepoprawne wloty ronda.");
-            var parameters=settings.Roundabout;var curve=new RoundaboutCurve(settings);var roads=new List<Road>();var moves=new List<JunctionMovement>();
+            var parameters=settings.Roundabout;var curve=new RoundaboutCurve(settings);var roads=new List<Road>();var moves=new List<JunctionMovement>();var physical=JunctionGenerator.InheritedPhysical(source,previous);
             var centralId=previous?.Roundabout.CentralIsland??EntityId.New();var apronId=previous?.Roundabout.Apron??EntityId.New();var islands=previous?.Islands.ToList()??new List<JunctionIsland>();
             var central=islands.SingleOrDefault(i=>i.Id==centralId);
             if(central==null){if(previous!=null)throw new ArgumentException("Rondo wymaga wyspy centralnej; nie można jej usunąć.");central=JunctionIsland.Create(JunctionIslandKind.Raised,JunctionIslandShape.Circle,parameters.IslandRadius*2);central=new JunctionIsland(centralId,central.Kind,parameters.Shape.IsCircle?central.Contour:new RoundaboutCurve(parameters.IslandRadius,parameters.Shape).IslandContour(0),0.15);islands.Add(central);}
@@ -147,7 +147,7 @@ namespace TrafficSim.Network
                 events.Add((((angles[n].angle-delta+360)%360)*Math.PI/180,ids[i],false));events.Add((((angles[n].angle+delta)%360)*Math.PI/180,ids[i],true));
                 var start=settings.Start(at,i);if(curve.Contains(new Point2d(start.X-at.X,start.Z-at.Z),parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount+6))throw new ArgumentException("Odsuń przekrój wlotu co najmniej 6 m od zewnętrznej krawędzi ronda.");
                 var profile=a.Profile();profile=source.Entities.TryGetValue(ids[i],out var old)&&old is Road oldRoad?RoadProfiles.MatchToRoad(profile,oldRoad):profile.Instantiate();var p=new WorldPoint(start.X,0,start.Z);var q=(settings.Outward(i)*a.Length).AddTo(p);
-                roads.Add(JunctionGenerator.PreserveOwnedMetadata(source,profile.Apply(RoadAuthoring.Segment(ids[i],"Wlot ronda "+(i+1),AlignmentSegment.Line(p,q),profile.Lanes,settings.Height,settings.Height))));
+                roads.Add(JunctionGenerator.PreserveOwnedMetadata(source,profile.Apply(RoadAuthoring.Segment(ids[i],"Wlot ronda "+(i+1),AlignmentSegment.Line(p,q),profile.Lanes,settings.Height,settings.Height)).With(physical:physical)));
             }
             events=events.OrderBy(e=>e.angle).ToList();var sections=new List<RoundaboutSection>();var changes=new List<RoundaboutLaneChange>();
             for(int i=0;i<events.Count;i++)
@@ -160,7 +160,7 @@ namespace TrafficSim.Network
                     var from=profile.Lanes[reverse?lane+1:lane].Id;var to=profile.Lanes[reverse?lane:lane+1].Id;var rule=previous?.Roundabout.LaneChanges.SingleOrDefault(c=>c.Road==roadId&&c.From==from&&c.To==to)??new RoundaboutLaneChange(EntityId.New(),roadId,from,to);
                     changes.Add(rule);if(rule.Enabled&&rule.Available(length))relations.Add(new LaneRelation(rule.Id,from,to,LaneRelationKind.LaneChange,rule.Start,rule.End));
                 }
-                roads.Add(JunctionGenerator.PreserveOwnedMetadata(source,new Road(roadId,"Jezdnia obwiedniowa",alignment,profile.Lanes,ElevationProfile.Constant(settings.Height),leftMarking:BoundaryMarking.Solid,laneRelations:relations),false));sections.Add(new RoundaboutSection(roadId,e.arm,e.entry));
+                roads.Add(JunctionGenerator.PreserveOwnedMetadata(source,new Road(roadId,"Jezdnia obwiedniowa",alignment,profile.Lanes,ElevationProfile.Constant(settings.Height),leftMarking:BoundaryMarking.Solid,laneRelations:relations,physical:physical),false));sections.Add(new RoundaboutSection(roadId,e.arm,e.entry));
             }
             var layout=new RoundaboutLayout(centralId,apronId,sections,changes,bypasses);var seed=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,Array.Empty<JunctionMovement>(),islands:islands,roundabout:layout);var obstacles=RoundaboutGeometry.Islands(seed);
             for(int i=0;i<events.Count;i++)
@@ -202,6 +202,7 @@ namespace TrafficSim.Network
                 foreach(var road in roads){var g=RoadGeometry.Build(road);if(!source.Area.Contains(g.Bounds.Min)||!source.Area.Contains(g.Bounds.Max))throw new ArgumentException("Rondo wychodzi poza mapę.");}
                 if(!source.Area.Contains(geometry.Bounds.Min)||!source.Area.Contains(geometry.Bounds.Max))throw new ArgumentException("Powierzchnia ronda wychodzi poza mapę.");
                 if(!deferPlacement)JunctionRules.ValidatePlacement(source,junction,roads,geometry,previous,preserveAttachments:true);
+                if(!deferPlacement)RoadClearance.ValidateChanges(source,roads,new[]{junction});
             }
             catch(ArgumentException e){error=e.Message;}
             return new JunctionProposal(source,junction,roads.ToArray(),geometry,error,"Rondo · obwiednia, lokalne wjazdy i wyjazdy. Ctrl+Z cofa całość.");

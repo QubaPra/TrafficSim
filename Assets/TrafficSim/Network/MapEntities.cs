@@ -62,8 +62,9 @@ namespace TrafficSim.Network
         public double LateralOffset { get; }
         public BoundaryMarking LeftMarking { get; }
         public IReadOnlyList<LaneRelation> LaneRelations { get; }
+        public RoadPhysicalProfile Physical { get; }
         public Road(EntityId id, string name, ReferenceAlignment alignment, IEnumerable<Lane> lanes, ElevationProfile elevation = null,
-            CrossSectionAnchor anchor = CrossSectionAnchor.Centre, double lateralOffset = 0, BoundaryMarking leftMarking = BoundaryMarking.Solid, IEnumerable<LaneRelation> laneRelations = null) : base(id)
+            CrossSectionAnchor anchor = CrossSectionAnchor.Centre, double lateralOffset = 0, BoundaryMarking leftMarking = BoundaryMarking.Solid, IEnumerable<LaneRelation> laneRelations = null,RoadPhysicalProfile physical=null) : base(id)
         {
             Name = name ?? throw new ArgumentNullException(nameof(name));
             Alignment = alignment ?? throw new ArgumentNullException(nameof(alignment));
@@ -76,10 +77,11 @@ namespace TrafficSim.Network
             var relations = (laneRelations ?? Array.Empty<LaneRelation>()).ToArray();
             if (relations.Any(r => r == null)) throw new ArgumentException("Pusta relacja pasa.");
             LaneRelations = Array.AsReadOnly(relations);
+            Physical=physical??RoadPhysicalProfile.Default;
         }
         public Road With(ReferenceAlignment alignment = null, IEnumerable<Lane> lanes = null, ElevationProfile elevation = null,
-            CrossSectionAnchor? anchor = null, double? lateralOffset = null, BoundaryMarking? leftMarking = null, IEnumerable<LaneRelation> laneRelations = null) =>
-            new Road(Id, Name, alignment ?? Alignment, lanes ?? Lanes, elevation ?? Elevation, anchor ?? Anchor, lateralOffset ?? LateralOffset, leftMarking ?? LeftMarking, laneRelations ?? LaneRelations);
+            CrossSectionAnchor? anchor = null, double? lateralOffset = null, BoundaryMarking? leftMarking = null, IEnumerable<LaneRelation> laneRelations = null,RoadPhysicalProfile physical=null) =>
+            new Road(Id, Name, alignment ?? Alignment, lanes ?? Lanes, elevation ?? Elevation, anchor ?? Anchor, lateralOffset ?? LateralOffset, leftMarking ?? LeftMarking, laneRelations ?? LaneRelations,physical??Physical);
     }
 
     public sealed class LaneEndpoint

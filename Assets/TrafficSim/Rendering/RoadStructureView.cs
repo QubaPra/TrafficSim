@@ -8,18 +8,19 @@ using UnityEngine;
 
 namespace TrafficSim.Rendering
 {
-    /// <summary>Visual deck edges and simple piers referenced to flat ground Y=0. No colliders or network data.</summary>
+    /// <summary>Profile-sized deck and provisional piers; support-envelope engineering follows in E9.3.</summary>
     internal sealed class RoadStructureView : IDisposable
     {
         private readonly GameObject root;
         private readonly Mesh mesh;
-        public RoadStructureView(Road road, RoadGeometry geometry, WorldPoint anchor, Transform parent, Material material)
+        public RoadStructureView(Road road, RoadGeometry geometry, WorldPoint anchor, Transform parent, Material material,IGroundSurface ground=null)
         {
+            ground=ground??FlatGroundSurface.Default;
             var vertices = new List<Vector3>(); var normals = new List<Vector3>(); var triangles = new List<int>();
             var samples = geometry.Axis.Samples;
             for (int i = 1; i < samples.Count; i++)
             {
-                if (Math.Max(samples[i - 1].Point.Y, samples[i].Point.Y) < 0.65) continue;
+                if (Math.Max(samples[i - 1].Point.Y-ground.HeightAt(samples[i-1].Point.X,samples[i-1].Point.Z), samples[i].Point.Y-ground.HeightAt(samples[i].Point.X,samples[i].Point.Z)) < road.Physical.DeckThickness+0.2) continue;
                 var left0 = geometry.Vertices[(i - 1) * 2].Position; var right0 = geometry.Vertices[(i - 1) * 2 + 1].Position;
                 var left1 = geometry.Vertices[i * 2].Position; var right1 = geometry.Vertices[i * 2 + 1].Position;
                 var direction = Vector3d.Between(left0, right0).Normalized;
@@ -31,17 +32,17 @@ namespace TrafficSim.Rendering
             for (double station = 12; station < geometry.Axis.Length; station += 24)
             {
                 double parameter = geometry.Axis.ParameterAtStation(station); var point = geometry.Axis.PointAt(parameter);
-                if (point.Y < 2) continue;
+                if (point.Y-ground.HeightAt(point.X,point.Z) < Math.Max(2,road.Physical.DeckThickness+0.35)) continue;
                 var tangent = geometry.Axis.AxisDerivative(parameter); var along = new Vector3d(tangent.X, 0, tangent.Z).Normalized;
                 var right = new Vector3d(along.Z, 0, -along.X);
                 var section=RoadCrossSection.At(road,station,geometry.Axis.Length); double width=section.Width;
                 point=(right*((section.Boundaries[0]+section.Boundaries[section.Boundaries.Length-1])/2)).AddTo(point);
-                double top = point.Y - 0.45;
+                double top = point.Y - road.Physical.DeckThickness;
                 Box(point, right, along, width * 0.48, 0.8, top - 0.35, top);
                 foreach (double sign in new[] { -1.0, 1.0 })
                 {
                     var centre = (right * (sign * width * 0.28)).AddTo(point);
-                    Box(centre, right, along, Math.Min(0.45, width * 0.08), 0.45, 0, top - 0.35);
+                    double bottom=ground.HeightAt(centre.X,centre.Z);if(top-0.35>bottom)Box(centre, right, along, Math.Min(0.45, width * 0.08), 0.45, bottom, top - 0.35);
                 }
             }
             if (vertices.Count == 0) return;
@@ -54,7 +55,7 @@ namespace TrafficSim.Rendering
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; renderer.receiveShadows = true;
 
             WorldPoint Lift(WorldPoint p) => new WorldPoint(p.X, p.Y + 0.04, p.Z);
-            WorldPoint Bottom(WorldPoint p) => new WorldPoint(p.X, Math.Max(0, p.Y - 0.45), p.Z);
+            WorldPoint Bottom(WorldPoint p) => new WorldPoint(p.X, Math.Max(ground.HeightAt(p.X,p.Z), p.Y - road.Physical.DeckThickness), p.Z);
             Vector3 Local(WorldPoint p) => new Vector3((float)(p.X - anchor.X), (float)(p.Y - anchor.Y), (float)(p.Z - anchor.Z));
             void Quad(WorldPoint a, WorldPoint b, WorldPoint c, WorldPoint d, Vector3 outward)
             {

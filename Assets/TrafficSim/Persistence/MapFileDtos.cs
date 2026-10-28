@@ -83,6 +83,13 @@ namespace TrafficSim.Persistence
         [DataMember(Name = "lateralOffset")] public double LateralOffset;
         [DataMember(Name = "leftMarking")] public string LeftMarking;
         [DataMember(Name = "laneRelations")] public LaneRelationDto[] LaneRelations;
+        [DataMember(Name = "physical")] public PhysicalDto Physical;
+    }
+    [DataContract]
+    internal sealed class PhysicalDto
+    {
+        [DataMember(Name="deckThickness",IsRequired=true)] public double Thickness;
+        [DataMember(Name="requiredClearance",IsRequired=true)] public double Clearance;
     }
     [DataContract]
     internal sealed class WidthProfileDto

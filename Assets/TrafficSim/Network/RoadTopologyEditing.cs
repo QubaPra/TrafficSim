@@ -87,7 +87,7 @@ namespace TrafficSim.Network
                 Width(l,start,end,old.Length,Map),l.Carriageway)).ToArray();
             var heights=new[]{start,end}.Concat(source.Elevation.Keys.Select(k=>k.Station).Concat(anchors).Where(s=>s>start&&s<end)).Distinct().OrderBy(s=>s);
             var elevation=new ElevationProfile(heights.Select(s=>new ElevationKey(Map(s),source.Elevation.HeightAt(s))));
-            return new Slice{Road=new Road(id,source.Name,alignment,lanes,elevation,source.Anchor,source.LateralOffset,source.LeftMarking),Axis=axis,Station=Map,Lanes=ids};
+            return new Slice{Road=new Road(id,source.Name,alignment,lanes,elevation,source.Anchor,source.LateralOffset,source.LeftMarking,physical:source.Physical),Axis=axis,Station=Map,Lanes=ids};
         }
         private static LaneWidthProfile Width(Lane lane,double from,double to,double length,Func<double,double> map)
         {
@@ -111,7 +111,7 @@ namespace TrafficSim.Network
         {
             if(firstId==secondId)throw new ArgumentException("Wybierz dwa różne odcinki.");
             if(JunctionRules.Owner(map,firstId)!=null||JunctionRules.Owner(map,secondId)!=null)throw new ArgumentException("Wlot T należy zachować jako część skrzyżowania.");
-            var first=Get(map,firstId);var second=Get(map,secondId);var candidates=new List<(RoadEnd a,RoadEnd b,double distance)>();
+            var first=Get(map,firstId);var second=Get(map,secondId);if(!first.Physical.Equals(second.Physical))throw new ArgumentException("Scalane drogi muszą mieć jednakową grubość pomostu i wymaganą wolną wysokość.");var candidates=new List<(RoadEnd a,RoadEnd b,double distance)>();
             foreach(var rule in map.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==firstId||r.RoadId==secondId))
                 if(rule.StationMetres>AlignmentTable.Build(Get(map,rule.RoadId).Alignment,Get(map,rule.RoadId).Elevation).Length+1e-7)throw new ArgumentException("Najpierw popraw regułę leżącą poza drogą.");
             foreach(var a in new[]{RoadEnd.End,RoadEnd.Start})foreach(var b in new[]{RoadEnd.Start,RoadEnd.End})
@@ -164,7 +164,7 @@ namespace TrafficSim.Network
                 .Concat(new[]{0.0,bb.Length}.Concat(bRoad.Elevation.Keys.Select(k=>k.Station).Where(s=>s>0&&s<bb.Length)).Select(s=>new ElevationKey(MapB(s),bRoad.Elevation.HeightAt(s)-delta.Y))).GroupBy(k=>k.Station).Select(g=>g.First()).OrderBy(k=>k.Station);
             LaneRelation Relation(LaneRelation r,bool second)=>new LaneRelation(r.Id,second?bIds[r.From]:r.From,second?bIds[r.To]:r.To,r.Kind,
                 (second?MapB(r.Start*bb.Length):MapA(r.Start*aa.Length))/combined.Length,(second?MapB(r.End*bb.Length):MapA(r.End*aa.Length))/combined.Length);
-            var merged=new Road(firstId,first.Name,alignment,laneList,new ElevationProfile(heights),aRoad.Anchor,aRoad.LateralOffset,aRoad.LeftMarking,aRoad.LaneRelations.Select(r=>Relation(r,false)).Concat(bRoad.LaneRelations.Select(r=>Relation(r,true))));
+            var merged=new Road(firstId,first.Name,alignment,laneList,new ElevationProfile(heights),aRoad.Anchor,aRoad.LateralOffset,aRoad.LeftMarking,aRoad.LaneRelations.Select(r=>Relation(r,false)).Concat(bRoad.LaneRelations.Select(r=>Relation(r,true))),first.Physical);
             var upserts=new List<MapEntity>{merged};
             LaneEndpoint Endpoint(LaneEndpoint e)
             {
@@ -198,7 +198,7 @@ namespace TrafficSim.Network
             var elevations=new[]{0.0,length}.Concat(road.Elevation.Keys.Select(k=>k.Station).Where(s=>s>0&&s<length).Select(s=>length-s)).Distinct().OrderBy(s=>s).Select(s=>new ElevationKey(s,road.Elevation.HeightAt(length-s)));
             var relations=road.LaneRelations.Select(r=>new LaneRelation(r.Id,r.Kind==LaneRelationKind.LaneChange?r.From:r.To,r.Kind==LaneRelationKind.LaneChange?r.To:r.From,
                 r.Kind==LaneRelationKind.Merge?LaneRelationKind.Split:r.Kind==LaneRelationKind.Split?LaneRelationKind.Merge:r.Kind,1-r.End,1-r.Start));
-            return new Road(road.Id,road.Name,alignment,lanes,new ElevationProfile(elevations),road.Anchor==CrossSectionAnchor.LeftEdge?CrossSectionAnchor.RightEdge:road.Anchor==CrossSectionAnchor.RightEdge?CrossSectionAnchor.LeftEdge:road.Anchor,-road.LateralOffset,road.Lanes.Last().RightMarking,relations);
+            return new Road(road.Id,road.Name,alignment,lanes,new ElevationProfile(elevations),road.Anchor==CrossSectionAnchor.LeftEdge?CrossSectionAnchor.RightEdge:road.Anchor==CrossSectionAnchor.RightEdge?CrossSectionAnchor.LeftEdge:road.Anchor,-road.LateralOffset,road.Lanes.Last().RightMarking,relations,road.Physical);
         }
         private static Road Get(MapDocument map,EntityId id)=>map.Entities.TryGetValue(id,out var entity)&&entity is Road road?road:throw new ArgumentException("Nie znaleziono drogi.");
         private static void Validate(MapDocument source,RoadTopologyChange plan)

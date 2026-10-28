@@ -32,6 +32,7 @@ namespace TrafficSim.Network
             {
                 cancellation.ThrowIfCancellationRequested();var plan=edit();cancellation.ThrowIfCancellationRequested();
                 if(!ReferenceEquals(plan.Source,source))throw new InvalidOperationException("Podgląd dotyczy innej rewizji mapy.");
+                RoadClearance.ValidatePlan(plan,cancellation);
                 return new RoadBuildProposal(source,new List<(Road,RoadGeometry)>(),null,plan.Summary,plan);
             }
             catch(Exception e)when(e is ArgumentException||e is InvalidOperationException)
@@ -48,7 +49,7 @@ namespace TrafficSim.Network
                 if(automaticJunctions)
                 {
                     var plan=AutomaticJunctions.Propose(source,proposed,cancellation);
-                    if(plan!=null)return new RoadBuildProposal(source,plan.Upserts.OfType<Road>().Select(r=>(r,RoadGeometry.Build(r,cancellation:cancellation))).ToList(),null,plan.Summary,plan);
+                    if(plan!=null){RoadClearance.ValidatePlan(plan,cancellation);return new RoadBuildProposal(source,plan.Upserts.OfType<Road>().Select(r=>(r,RoadGeometry.Build(r,cancellation:cancellation))).ToList(),null,plan.Summary,plan);}
                 }
                 JunctionRules.ValidateRoadEdits(source,proposed);
                 foreach (var road in proposed)
@@ -59,6 +60,7 @@ namespace TrafficSim.Network
                     results.Add((road, geometry));
                 }
                 if (results.Count == 0) throw new ArgumentException("Brak zmian do zatwierdzenia.");
+                RoadClearance.ValidateChanges(source,proposed,cancellation:cancellation,prepared:results.ToDictionary(r=>r.Item1.Id,r=>r.Item2));
                 return new RoadBuildProposal(source, results, null, warning);
             }
             catch (ArgumentException e)
@@ -77,7 +79,7 @@ namespace TrafficSim.Network
             }
         }
         public static IEnumerable<Road> Stroke(MapDocument document, WorldPoint[] knots, EntityId[] previousIds, EntityId nextId, Lane[] lanes,
-            WorldPoint point, bool curve, BuildAttachment? first, BuildAttachment? target, Vector3d? initialTangent, CancellationToken cancellation, RoadProfileDefinition profile = null)
+            WorldPoint point, bool curve, BuildAttachment? first, BuildAttachment? target, Vector3d? initialTangent, CancellationToken cancellation, RoadProfileDefinition profile = null,RoadPhysicalProfile physical=null)
         {
             var result = new Dictionary<EntityId, Road>(); var a = knots[knots.Length - 1];
             var start = new WorldPoint(a.X, 0, a.Z); var end = new WorldPoint(point.X, 0, point.Z);
@@ -103,7 +105,7 @@ namespace TrafficSim.Network
             }
             if(profile!=null && result.TryGetValue(nextId,out var created)) result[nextId]=RoadProfiles.RepairRelations(profile,AlignmentTable.Build(created.Alignment,created.Elevation,cancellation:cancellation).Length).Apply(created);
             AttachNew(first,RoadEnd.Start);AttachNew(target,RoadEnd.End);
-            Attach(first); Attach(target); return result.Values;
+            Attach(first); Attach(target); return result.Values.Select(r=>r.With(physical:document.Entities.TryGetValue(r.Id,out var old)&&old is Road before?before.Physical:physical??RoadPhysicalProfile.Default));
             void AttachNew(BuildAttachment? attachment,RoadEnd endOfNew)
             {
                 if(!attachment.HasValue||!attachment.Value.RoadId.HasValue)return;

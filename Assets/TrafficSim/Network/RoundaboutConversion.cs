@@ -75,7 +75,7 @@ namespace TrafficSim.Network
                 {
                     if(!before.Lanes.Select(l=>l.Id).SequenceEqual(road.Lanes.Select(l=>l.Id))||before.Lanes.Any(l=>l.WidthProfile!=null))throw new ArgumentException("Niestandardowy przekrój wlotu wymaga osobnego przejścia profilu przed konwersją.");
                     var lanes=road.Lanes.Select(l=>{var old=before.Lanes.Single(a=>a.Id==l.Id);return new Lane(l.Id,l.Direction,old.WidthMetres,old.Kind,old.Access,l.RightMarking,l.Turns,carriageway:old.Carriageway);}).ToArray();
-                    after=new Road(road.Id,before.Name,road.Alignment,lanes,road.Elevation,road.Anchor,road.LateralOffset,road.LeftMarking,before.LaneRelations);entities[road.Id]=after;
+                    after=new Road(road.Id,before.Name,road.Alignment,lanes,road.Elevation,road.Anchor,road.LateralOffset,road.LeftMarking,before.LaneRelations,before.Physical);entities[road.Id]=after;
                 }
                 var a=AlignmentTable.Build(before.Alignment,before.Elevation);var b=AlignmentTable.Build(after.Alignment,after.Elevation);
                 var ids=before.Lanes.ToDictionary(l=>l.Id,l=>l.Id);

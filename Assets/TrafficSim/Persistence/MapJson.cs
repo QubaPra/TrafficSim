@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 11;
+        public const int CurrentSchemaVersion = 12;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -82,7 +82,7 @@ namespace TrafficSim.Persistence
             },
             Roads = map.Entities.Values.OfType<Road>().OrderBy(r => r.Id).Select(r => new RoadDto
             {
-                Id = r.Id.ToString(), Name = r.Name,
+                Id = r.Id.ToString(), Name = r.Name, Physical=new PhysicalDto{Thickness=r.Physical.DeckThickness,Clearance=r.Physical.RequiredClearance},
                 Anchor=r.Anchor.ToString(), LateralOffset=r.LateralOffset, LeftMarking=r.LeftMarking.ToString(),
                 LaneRelations=r.LaneRelations.Select(x=>new LaneRelationDto { Id=x.Id.ToString(),From=x.From.ToString(),To=x.To.ToString(),Kind=x.Kind.ToString(),Start=x.Start,End=x.End }).ToArray(),
                 Elevation = r.Elevation.Keys.Select(k => new ElevationDto { Station = k.Station, Height = k.Height }).ToArray(),
@@ -164,7 +164,7 @@ namespace TrafficSim.Persistence
                 entities.Add(new Road(EntityId.Parse(r.Id), r.Name, new ReferenceAlignment(segments), lanes,
                     new ElevationProfile(Required(r.Elevation).Select(k => { Required(k); return new ElevationKey(k.Station, k.Height); })),
                     ParseEnum<CrossSectionAnchor>(r.Anchor),r.LateralOffset,ParseEnum<BoundaryMarking>(r.LeftMarking),
-                    Required(r.LaneRelations).Select(x=>{Required(x);return new LaneRelation(EntityId.Parse(x.Id),EntityId.Parse(x.From),EntityId.Parse(x.To),ParseEnum<LaneRelationKind>(x.Kind),x.Start,x.End);} )));
+                    Required(r.LaneRelations).Select(x=>{Required(x);return new LaneRelation(EntityId.Parse(x.Id),EntityId.Parse(x.From),EntityId.Parse(x.To),ParseEnum<LaneRelationKind>(x.Kind),x.Start,x.End);}),new RoadPhysicalProfile(Required(r.Physical).Thickness,r.Physical.Clearance)));
             }
             foreach (var c in Required(dto.Connections))
             { Required(c); entities.Add(new LaneConnection(EntityId.Parse(c.Id), FromDto(c.From), FromDto(c.To))); }
@@ -271,6 +271,12 @@ namespace TrafficSim.Persistence
                 foreach(var j in dto.Junctions??throw new InvalidDataException("Missing junctions."))if(j.Roundabout!=null)
                 {if(j.Roundabout.Shape!=null)throw new InvalidDataException("V10 cannot declare V11 roundabout shapes.");j.Roundabout.Shape=new RoundShapeDto{X=1,Z=1,Rotation=0,Radii=Enumerable.Repeat(1.0,8).ToArray()};}
                 dto.SchemaVersion=11;
+            }
+            if(dto.SchemaVersion==11)
+            {
+                foreach(var road in dto.Roads??throw new InvalidDataException("Missing roads."))
+                {if(road.Physical!=null)throw new InvalidDataException("V11 cannot declare V12 physical profiles.");road.Physical=new PhysicalDto{Thickness=0.45,Clearance=4.5};}
+                dto.SchemaVersion=12;
             }
             switch (dto.SchemaVersion)
             {

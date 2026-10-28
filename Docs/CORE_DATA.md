@@ -1,5 +1,7 @@
 # E1 — rdzeń dokumentu i edycji
 
+Aktualizacja E9.1: format **v12** dodaje `Road.Physical` z pionową grubością pomostu i wymaganą wolną wysokością. Migracja v11 zachowuje geometrię/ID i dodaje jawne wartości modelowe. Profil jest zachowywany przy przebudowie, cięciu i zmianie kierunku; scalanie wymaga zgodności. [Kontrola prześwitów](ROAD_CLEARANCE.md).
+
 Aktualizacja E8.3b: format **v11** dodaje niezmienny kształt obwiedni ronda: skale osi, lokalny obrót i osiem wag okresowego spline. Migracja v10 ustawia koło bez przebudowy zapisanych dróg i ID. Szczegóły: [ROUNDABOUT_SHAPES.md](ROUNDABOUT_SHAPES.md).
 
 Aktualizacja E8.2: aktualny format **v10** dodaje liczbę pasów obwiedni, jawne relacje zmian pasów i wydzielone pasy omijające. Migracja v9 zachowuje wcześniejsze ronda jako jednopasmowe bez regeneracji geometrii i ID. Szczegóły: [MULTILANE_ROUNDABOUTS.md](MULTILANE_ROUNDABOUTS.md).

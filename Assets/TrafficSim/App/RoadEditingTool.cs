@@ -173,6 +173,7 @@ namespace TrafficSim.App
         private bool PublishJunctionEdit(JunctionEditPlan plan,string description)
         {
             if(!ReferenceEquals(plan.Source,app.Document))throw new InvalidOperationException("Mapa zmieniła się. Ponów edycję.");
+            RoadClearance.ValidatePlan(plan);
             var edits=plan.Deletes.Select(EntityEdit.Delete).Concat(plan.Upserts.Select(e=>app.Document.Entities.ContainsKey(e.Id)?EntityEdit.Update(e):EntityEdit.Create(e))).ToArray();
             Cancel();app.History.Execute(description,edits,app.Document.Revision);viewport.SelectRoads(new[]{plan.Junction.Id},plan.Junction.Id,plan.Junction.Centre,false);Status=plan.Summary;return true;
         }
@@ -390,11 +391,11 @@ namespace TrafficSim.App
             previousSnap = Placement.Current?.Key; previousConfiguration = BuildConfiguration;
             pendingPoint = point; pendingBuildAttachment = target;
             var document = baseDocument; var points = knots.ToArray(); var ids = strokeIds.ToArray();
-            var id = nextRoadId; var lanes = nextLanes.ToArray(); var profile=nextProfile;
+            var id = nextRoadId; var lanes = nextLanes.ToArray(); var profile=nextProfile;var physical=NewPhysicalProfile;
             bool curve = Mode == RoadToolMode.Curve;
             var first = CopyTangent(firstBuildAttachment); var end = CopyTangent(target);
             var tangent = Placement.TangentSnapping ? continuationTangent : null;
-            RequestPreview(ct => RoadBuildProposal.Stroke(document, points, ids, id, lanes, point, curve, first, end, tangent, ct, profile),
+            RequestPreview(ct => RoadBuildProposal.Stroke(document, points, ids, id, lanes, point, curve, first, end, tangent, ct, profile,physical),
                 points.Concat(new[] { point }).ToArray(), Placement.Warning,()=>
                 {
                     var a=points[points.Length-1];var start=new WorldPoint(a.X,0,a.Z);var finish=new WorldPoint(point.X,0,point.Z);
@@ -420,6 +421,7 @@ namespace TrafficSim.App
             var direction = LanePortPlacement.Direction(axis.AxisDerivative(parameter), atStart, true);
             SetMode(RoadToolMode.Curve); Continuing = true; continuationTangent = direction;
             SetNewProfile(RoadProfiles.Continuation(road,atStart,axis.Length));
+            SetNewPhysicalProfile(road.Physical);
             LaneWidth = road.Lanes.FirstOrDefault(l=>l.IsMotorLane)?.WidthMetres.Value ?? 3.5; EndHeight = point.Y; knots.Add(point);
             firstBuildAttachment = new BuildAttachment(point, road.Id, parameter, direction);
             baseDocument = app.Document; PrepareNext(); Status = "Kontynuacja · wskaż następny punkt.";
@@ -683,6 +685,7 @@ namespace TrafficSim.App
         private IEnumerable<EntityEdit> RoadEdits(IEnumerable<Road> roads,IEnumerable<EntityId> deleteIds,Junction junctionUpdate=null)
         {
             var updates=roads.ToDictionary(r=>r.Id);var deleted=new HashSet<EntityId>(deleteIds);
+            RoadClearance.ValidateChanges(app.Document,updates.Values,junctionUpdate==null?null:new[]{junctionUpdate},deleted);
             var finalRoads=app.Document.Entities.Values.OfType<Road>().Select(r=>updates.TryGetValue(r.Id,out var n)?n:r).Concat(updates.Values.Where(r=>!app.Document.Entities.ContainsKey(r.Id))).ToArray();
             var old=app.Document.Entities.Values.OfType<LaneConnection>().ToArray();
             var junctions=app.Document.Entities.Values.OfType<Junction>().Where(j=>junctionUpdate==null||j.Id!=junctionUpdate.Id).Concat(junctionUpdate==null?Array.Empty<Junction>():new[]{junctionUpdate});

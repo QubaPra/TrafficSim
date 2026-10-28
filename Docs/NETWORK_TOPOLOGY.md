@@ -1,5 +1,7 @@
 # E6 — topologia, podział/scalanie i kompilacja sieci
 
+Aktualizacja E9.1: kompilator **9**, format **v12**. `CompiledLane.Physical` eksportuje parametry, a fingerprint uwzględnia profile wszystkich dróg, także niedrogowych powierzchni będących przeszkodą. Kolizje przestrzeni dróg są ostrzeżeniem szkicu i błędem kontroli gotowości. [ROAD_CLEARANCE.md](ROAD_CLEARANCE.md).
+
 Aktualizacja E8.3b: kompilator **8**, format mapy **v11**. Niekołowa obwiednia zachowuje te same ID odcinków/pasów i dokładnie kolejne kontynuacje. Szerokości wynikają z odsunięć po normalnej, a długości z rzeczywistych krzywych. [Kształt obwiedni](ROUNDABOUT_SHAPES.md).
 
 Aktualizacja E8.2: kompilator **7**, format mapy **v10**. Każdy pas obwiedni ma własną geometrię i ciągłość; jawne relacje zmian pasów respektują blokady i długość okna. Snapshot eksportuje także wydzielone pasy omijające oraz pasy obwiedni przecinane przez lokalne wjazdy/wyjazdy. Nie rozstrzyga to jeszcze pierwszeństwa w przyszłej symulacji. [Ronda wielopasmowe](MULTILANE_ROUNDABOUTS.md).

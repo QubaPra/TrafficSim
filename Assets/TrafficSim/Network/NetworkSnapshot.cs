@@ -55,8 +55,9 @@ namespace TrafficSim.Network
         public IReadOnlyList<WorldPoint> Geometry { get; }
         public IReadOnlyList<double> Stations { get; }
         public double LengthMetres { get; }
+        public RoadPhysicalProfile Physical { get; }
         internal CompiledLane(Road road,Lane lane,int entry,int exit,IEnumerable<WorldPoint> points,IEnumerable<double> stations,double length)
-        {RoadId=road.Id;LaneId=lane.Id;Direction=lane.Direction;Kind=lane.Kind;Access=lane.Access;EntryNode=entry;ExitNode=exit;Geometry=Array.AsReadOnly(points.ToArray());Stations=Array.AsReadOnly(stations.ToArray());LengthMetres=length;}
+        {RoadId=road.Id;LaneId=lane.Id;Direction=lane.Direction;Kind=lane.Kind;Access=lane.Access;EntryNode=entry;ExitNode=exit;Geometry=Array.AsReadOnly(points.ToArray());Stations=Array.AsReadOnly(stations.ToArray());LengthMetres=length;Physical=road.Physical;}
     }
     public readonly struct CompiledSpeedLimit
     {
@@ -88,7 +89,7 @@ namespace TrafficSim.Network
     /// <summary>Immutable CSR graph. Contains no scenes, mutable authoring collections or Unity references.</summary>
     public sealed class NetworkSnapshot
     {
-        public const int CompilerVersion=8;
+        public const int CompilerVersion=9;
         public EntityId MapId { get; }
         public MapCoordinates Coordinates { get; }
         public long SourceRevision { get; }
