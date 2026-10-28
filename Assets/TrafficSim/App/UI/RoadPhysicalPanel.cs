@@ -16,7 +16,7 @@ namespace TrafficSim.App
             clearance.RegisterValueChangedCallback(e=>{tool.SetRoadPhysicalSettings(clearance:e.newValue);building=null;shown=Array.Empty<Road>();Refresh();});root.RegisterValueChangedCallback(e=>{if(e.target==root)Expand();});Refresh();
         }
         public bool HasTextFocus(VisualElement focus)=>focus!=null&&root.Contains(focus);
-        private void Expand()=>document.Q<ScrollView>("sidebar").EnableInClassList("expanded",new[]{"viewSettings","roadProperties","laneEditor","networkPanel","junctionPanel","physicalPanel","elevationPanel"}.Any(n=>!document.Q(n).ClassListContains("hidden")&&(n!="physicalPanel"&&n!="elevationPanel"||document.Q<Foldout>(n).value)));
+        private void Expand()=>document.Q<ScrollView>("sidebar").EnableInClassList("expanded",new[]{"viewSettings","roadProperties","laneEditor","networkPanel","junctionPanel","physicalPanel","elevationPanel","speedPanel"}.Any(n=>!document.Q(n).ClassListContains("hidden")&&(n!="physicalPanel"&&n!="elevationPanel"&&n!="speedPanel"||document.Q<Foldout>(n).value)));
         public void Refresh()
         {
             var roads=tool.PhysicalTargets.ToArray();bool visible=roads.Length>0||tool.Mode==RoadToolMode.Straight||tool.Mode==RoadToolMode.Curve;bool wasHidden=root.ClassListContains("hidden");root.EnableInClassList("hidden",!visible);if(wasHidden==visible)Expand();if(!visible)return;

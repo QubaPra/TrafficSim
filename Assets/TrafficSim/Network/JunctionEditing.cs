@@ -297,7 +297,7 @@ namespace TrafficSim.Network
                 var a=AlignmentTable.Build(old.Alignment,old.Elevation);var b=AlignmentTable.Build(next.Alignment,next.Elevation);
                 if(rule.StationMetres>a.Length+1e-7)throw new ArgumentException("Reguła leży poza drogą. Popraw ją przed przebudową.");
                 bool ring=junctions.Values.Any(j=>j.Roundabout?.Sections.Any(s=>s.RoadId==next.Id)==true);
-                upserts[rule.Id]=new SpeedLimit(rule.Id,next.Id,rule.LaneId,ring?rule.StationMetres/a.Length*b.Length:b.StationAtParameter(a.ParameterAtStation(rule.StationMetres)),rule.MetresPerSecond);
+                upserts[rule.Id]=rule.WithAnchor(next.Id,rule.LaneId,ring?rule.StationMetres/a.Length*b.Length:b.StationAtParameter(a.ParameterAtStation(rule.StationMetres)));
             }
             foreach(var link in links)if(!map.Entities.TryGetValue(link.Id,out var old)||!ReferenceEquals(old,link)){deletes.Remove(link.Id);upserts[link.Id]=link;}
             foreach(var link in map.Entities.Values.OfType<LaneConnection>())if(!links.Any(c=>c.Id==link.Id))deletes.Add(link.Id);

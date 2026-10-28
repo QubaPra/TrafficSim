@@ -64,3 +64,5 @@ E5 migruje v3 do v4 przez jawne domyślne ustawienia pasów i przekroju, bez zmi
 Raporty i pliki tymczasowe trafiają do `.agent-work/`. Testy nie uruchamiają się przez Git hooks. Do ponownego sprawdzenia po zmianach tego rdzenia można użyć Unity Test Runner → EditMode → `TrafficSim.Tests.DocumentTests`.
 
 Sesję sprawdzono również w Play Mode: start pustej mapy, otwarcie fixture, transakcja i undo/redo, zapis, ponowne otwarcie oraz zachowanie sesji przy błędzie odczytu. Weryfikacja nie wymaga dodatkowego komponentu diagnostycznego w scenie.
+
+Aktualizacja E10.1: format v14 dodaje rodzaj Limit/End, opcjonalny kierunek i osobne przesunięcia grafiki istniejącego SpeedLimit. Migracja v13 zachowuje dawne oba kierunki bez przebudowy mapy. [Kontrakt reguł i obsługa](SPEED_SIGNS.md).

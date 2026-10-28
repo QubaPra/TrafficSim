@@ -50,7 +50,7 @@ namespace TrafficSim.App
             Refresh();
         }
         public bool HasTextFocus(VisualElement focused)=>focused!=null&&root.Contains(focused);
-        private void Expand()=>document.Q<ScrollView>("sidebar").EnableInClassList("expanded",!root.ClassListContains("hidden")||!document.Q("viewSettings").ClassListContains("hidden")||!document.Q("roadProperties").ClassListContains("hidden")||!document.Q("networkPanel").ClassListContains("hidden")||!document.Q("junctionPanel").ClassListContains("hidden")||(!document.Q("physicalPanel").ClassListContains("hidden")&&document.Q<Foldout>("physicalPanel").value)||(!document.Q("elevationPanel").ClassListContains("hidden")&&document.Q<Foldout>("elevationPanel").value));
+        private void Expand()=>document.Q<ScrollView>("sidebar").EnableInClassList("expanded",!root.ClassListContains("hidden")||!document.Q("viewSettings").ClassListContains("hidden")||!document.Q("roadProperties").ClassListContains("hidden")||!document.Q("networkPanel").ClassListContains("hidden")||!document.Q("junctionPanel").ClassListContains("hidden")||(!document.Q("physicalPanel").ClassListContains("hidden")&&document.Q<Foldout>("physicalPanel").value)||(!document.Q("elevationPanel").ClassListContains("hidden")&&document.Q<Foldout>("elevationPanel").value)||(!document.Q("speedPanel").ClassListContains("hidden")&&document.Q<Foldout>("speedPanel").value));
         public void Refresh()
         {
             var current=tool.Mode==RoadToolMode.Select?tool.SelectedRoads.ToArray():Array.Empty<Road>();

@@ -110,18 +110,28 @@ namespace TrafficSim.Network
     }
 
     /// <summary>Speed rule anchor along horizontal reference distance s, independent of a visual sign.</summary>
+    public enum SpeedRuleKind { Limit, End }
     public sealed class SpeedLimit : MapEntity
     {
         public EntityId RoadId { get; }
         public EntityId? LaneId { get; }
         public double StationMetres { get; }
         public MeasuredValue MetresPerSecond { get; }
-        public SpeedLimit(EntityId id, EntityId roadId, EntityId? laneId, double stationMetres, MeasuredValue metresPerSecond) : base(id)
+        public SpeedRuleKind Kind { get; }
+        public LaneDirection? Direction { get; }
+        public double VisualAlong { get; }
+        public double VisualSide { get; }
+        public bool ShowNumber { get; }
+        public SpeedLimit WithAnchor(EntityId road,EntityId? lane,double station,bool reverse=false)=>new SpeedLimit(Id,road,lane,station,MetresPerSecond,Kind,reverse&&Direction.HasValue?(Direction==LaneDirection.AlongAlignment?LaneDirection.AgainstAlignment:LaneDirection.AlongAlignment):Direction,VisualAlong,VisualSide,ShowNumber);
+        public SpeedLimit(EntityId id, EntityId roadId, EntityId? laneId, double stationMetres, MeasuredValue metresPerSecond,SpeedRuleKind kind=SpeedRuleKind.Limit,LaneDirection? direction=null,double visualAlong=0,double visualSide=0,bool showNumber=true) : base(id)
         {
             if (roadId.IsEmpty || (laneId.HasValue && laneId.Value.IsEmpty)) throw new ArgumentException("Invalid rule reference.");
             if (Measurements.Finite(stationMetres, nameof(stationMetres)) < 0) throw new ArgumentOutOfRangeException(nameof(stationMetres));
             MetresPerSecond = metresPerSecond ?? throw new ArgumentNullException(nameof(metresPerSecond));
             if (metresPerSecond.Value.HasValue) Measurements.Positive(metresPerSecond.Value.Value, nameof(metresPerSecond));
+            if(!Enum.IsDefined(typeof(SpeedRuleKind),kind)||direction.HasValue&&!Enum.IsDefined(typeof(LaneDirection),direction.Value))throw new ArgumentException("Unsupported speed rule.");
+            if(Math.Abs(Measurements.Finite(visualAlong,nameof(visualAlong)))>1000||Measurements.Finite(visualSide,nameof(visualSide))<0||visualSide>1000)throw new ArgumentException("Przesunięcie grafiki: wzdłuż ±1000 m, na bok 0–1000 m.");
+            Kind=kind;ShowNumber=showNumber;Direction=direction;VisualAlong=visualAlong;VisualSide=visualSide;
             RoadId = roadId; LaneId = laneId; StationMetres = stationMetres;
         }
     }

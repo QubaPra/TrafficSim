@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 13;
+        public const int CurrentSchemaVersion = 14;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -111,7 +111,7 @@ namespace TrafficSim.Persistence
             SpeedLimits = map.Entities.Values.OfType<SpeedLimit>().OrderBy(r => r.Id).Select(r => new SpeedLimitDto
             {
                 Id = r.Id.ToString(), RoadId = r.RoadId.ToString(), LaneId = r.LaneId?.ToString(),
-                StationMetres = r.StationMetres, MetresPerSecond = ToDto(r.MetresPerSecond)
+                StationMetres = r.StationMetres, MetresPerSecond = ToDto(r.MetresPerSecond),Kind=r.Kind.ToString(),Direction=r.Direction?.ToString(),VisualAlong=r.VisualAlong,VisualSide=r.VisualSide,ShowNumber=r.ShowNumber
             }).ToArray()
         };
 
@@ -172,7 +172,7 @@ namespace TrafficSim.Persistence
             {
                 Required(r);
                 entities.Add(new SpeedLimit(EntityId.Parse(r.Id), EntityId.Parse(r.RoadId), r.LaneId == null ? (EntityId?)null : EntityId.Parse(r.LaneId),
-                    r.StationMetres, FromDto(r.MetresPerSecond)));
+                    r.StationMetres, FromDto(r.MetresPerSecond),ParseEnum<SpeedRuleKind>(r.Kind),r.Direction==null?(LaneDirection?)null:ParseEnum<LaneDirection>(r.Direction),r.VisualAlong,r.VisualSide,r.ShowNumber??true));
             }
             foreach(var j in Required(dto.Junctions))
             {
@@ -283,6 +283,12 @@ namespace TrafficSim.Persistence
                 foreach(var road in dto.Roads??throw new InvalidDataException("Missing roads."))
                 {if(road.ElevationInterpolation!=null||(road.Elevation??throw new InvalidDataException("Missing elevation.")).Any(k=>k.IncomingSlope.HasValue||k.OutgoingSlope.HasValue))throw new InvalidDataException("V12 cannot declare V13 elevation tangents.");road.ElevationInterpolation="Linear";}
                 dto.SchemaVersion=13;
+            }
+            if(dto.SchemaVersion==13)
+            {
+                foreach(var rule in dto.SpeedLimits??throw new InvalidDataException("Missing speed limits."))
+                {if(rule.Kind!=null||rule.Direction!=null||rule.VisualAlong!=0||rule.VisualSide!=0||rule.ShowNumber.HasValue)throw new InvalidDataException("V13 cannot declare V14 speed rules.");rule.Kind="Limit";}
+                dto.SchemaVersion=14;
             }
             switch (dto.SchemaVersion)
             {

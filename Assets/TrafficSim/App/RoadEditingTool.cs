@@ -237,6 +237,7 @@ namespace TrafficSim.App
         private void Update()
         {
             if (rendering == null || viewport.Input == null) return;
+            rendering.SpeedSignsSelectable=Mode==RoadToolMode.Select;rendering.LevelViewEnabled=viewport.LevelViewEnabled;rendering.LevelViewHeight=viewport.LevelViewHeight;rendering.ActiveSpeedSign=PickedSpeedSign?.Id??activeSpeedSign;
             rendering.LinkingJunctionLanes=junctionControlDrag?.Kind==JunctionHandleKind.LaneEntry;
             rendering.ShowLanePorts=Mode!=RoadToolMode.Select || dragHandle!=null || junctionControlDrag!=null;
             rendering.Synchronize(app.Document, viewport.SelectionHit?.OwnerId,viewport.SelectedRoadIds); rendering.Update();
@@ -292,9 +293,10 @@ namespace TrafficSim.App
                     return;
                 }
                 if (!overUi && Pressed("InsertKnot")) EditJoin(false);
-                if (!overUi && Pressed("Delete")) EditJoin(true);
+                if (!overUi && Pressed("Delete")){var sign=PickedSpeedSign;if(sign!=null)RemoveSpeedSign(sign.Id);else EditJoin(true);}
                 if(viewport.PointerPressed&&!overUi)
                 {
+                    if(viewport.HoveredHit?.Kind==PickKind.Sign){BeginSelection(viewport.ScreenPointer,viewport.HoveredHit,viewport.PointerPoint);return;}
                     var junctionHandle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindJunctionHandle(viewport.HoveredHit.Value.TargetId):null;
                     if(junctionHandle!=null){BeginJunctionControl(junctionHandle);return;}
                     var handle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindHandle(viewport.HoveredHit.Value.TargetId):null;

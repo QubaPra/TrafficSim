@@ -122,8 +122,12 @@ namespace TrafficSim.Network
                 if(rule.StationMetres>axes[rule.RoadId].Length+0.001){Issue(NetworkSeverity.Error,"RuleOutsideRoad",rule.Id,"Reguła leży poza długością drogi.");continue;}
                 if(rule.LaneId.HasValue&&(!laneIndex.ContainsKey(rule.LaneId.Value)||((Road)map.Entities[rule.RoadId]).Lanes.First(l=>l.Id==rule.LaneId.Value).WidthAt(rule.StationMetres,axes[rule.RoadId].Length)<0.05))
                 {Issue(NetworkSeverity.Error,"InactiveRule",rule.Id,"Reguła wskazuje nieczynny fragment pasa.");continue;}
-                foreach(var lane in lanes.Select((l,i)=>(l,i)).Where(p=>p.l.RoadId==rule.RoadId&&(!rule.LaneId.HasValue||p.l.LaneId==rule.LaneId)))speeds.Add(new CompiledSpeedLimit(rule.Id,lane.i,rule.StationMetres,rule.MetresPerSecond));
+                var affected=lanes.Select((l,i)=>(l,i)).Where(p=>p.l.RoadId==rule.RoadId&&(!rule.LaneId.HasValue||p.l.LaneId==rule.LaneId)&&(!rule.Direction.HasValue||p.l.Direction==rule.Direction.Value)).ToArray();
+                if(affected.Length==0)Issue(NetworkSeverity.Error,"InactiveRule",rule.Id,"Brak czynnego pasa zgodnego z kierunkiem znaku.");
+                if(rule.Kind==SpeedRuleKind.Limit&&!rule.MetresPerSecond.Value.HasValue)Issue(options.SimulationReadiness?NetworkSeverity.Error:NetworkSeverity.Warning,"UnknownSpeedLimit",rule.Id,"Nieznana wartość ograniczenia prędkości.");
+                foreach(var lane in affected)speeds.Add(new CompiledSpeedLimit(rule.Id,lane.i,rule.StationMetres,rule.MetresPerSecond,rule.Kind));
             }
+            var speedSections=SpeedRules.Compile(map,lanes,speeds,issues);
             if(lanes.Count==0)Issue(options.SimulationReadiness?NetworkSeverity.Error:NetworkSeverity.Warning,"EmptyNetwork",map.Id,"Brak czynnych pasów w sieci.");
             var sorted=edges.OrderBy(e=>e.From).ThenBy(e=>e.To).ThenBy(e=>e.Kind).ThenBy(e=>e.Source).ToArray();var offsets=new int[nodes.Count+1];foreach(var e in sorted)offsets[e.From+1]++;for(int i=1;i<offsets.Length;i++)offsets[i]+=offsets[i-1];
             var parent=Enumerable.Range(0,nodes.Count).ToArray();int Root(int n){while(parent[n]!=n){parent[n]=parent[parent[n]];n=parent[n];}return n;}
@@ -131,7 +135,7 @@ namespace TrafficSim.Network
             int components=sorted.SelectMany(e=>new[]{e.From,e.To}).Select(Root).Distinct().Count();if(components>1)Issue(NetworkSeverity.Warning,"DisconnectedComponents",map.Id,$"Sieć ma {components} odłączonych składowych pasów.");
             string hash=Fingerprint(map,options,lanes,nodes,sorted,speeds,movements,conflicts,compiledIslands);
             bool geometryError=issues.Any(i=>i.Severity==NetworkSeverity.Error&&i.Code!="OpenPort"&&i.Code!="EmptyNetwork");
-            var snapshot=geometryError?null:new NetworkSnapshot(map,lanes.ToArray(),nodes.ToArray(),sorted,offsets,speeds.ToArray(),hash,movements.ToArray(),conflicts.ToArray(),compiledIslands.ToArray());
+            var snapshot=geometryError?null:new NetworkSnapshot(map,lanes.ToArray(),nodes.ToArray(),sorted,offsets,speeds.ToArray(),hash,movements.ToArray(),conflicts.ToArray(),compiledIslands.ToArray(),speedSections);
             return new NetworkCompilation(snapshot,issues,components,snapshot!=null&&lanes.Count>0&&open==0&&!issues.Any(i=>i.Severity==NetworkSeverity.Error));
         }
         private static string Fingerprint(MapDocument map,NetworkCompileOptions options,List<CompiledLane> lanes,List<NetworkNode> nodes,NetworkEdge[] edges,List<CompiledSpeedLimit> speeds,List<CompiledJunctionMovement> movements,List<JunctionConflict> conflicts,List<CompiledJunctionIsland> compiledIslands)
@@ -144,7 +148,7 @@ namespace TrafficSim.Network
                 foreach(var lane in lanes){writer.Write(lane.RoadId.ToString());writer.Write(lane.LaneId.ToString());writer.Write((int)lane.Direction);writer.Write((int)lane.Kind);writer.Write((int)lane.Access);writer.Write(lane.EntryNode);writer.Write(lane.ExitNode);writer.Write(lane.LengthMetres);writer.Write(lane.Physical.DeckThickness);writer.Write(lane.Physical.RequiredClearance);writer.Write(lane.Geometry.Count);foreach(var p in lane.Geometry){writer.Write(p.X);writer.Write(p.Y);writer.Write(p.Z);}foreach(double s in lane.Stations)writer.Write(s);}
                 writer.Write(nodes.Count);foreach(var n in nodes){writer.Write(n.Lane);writer.Write(n.Station);writer.Write(n.Width);writer.Write(n.Point.X);writer.Write(n.Point.Y);writer.Write(n.Point.Z);}
                 writer.Write(edges.Length);foreach(var e in edges){writer.Write(e.From);writer.Write(e.To);writer.Write((int)e.Kind);writer.Write(e.Source.ToString());writer.Write((int)e.Access);writer.Write(e.LengthMetres);}
-                writer.Write(speeds.Count);foreach(var s in speeds){writer.Write(s.Id.ToString());writer.Write(s.Lane);writer.Write(s.Station);writer.Write(s.MetresPerSecond.Value.HasValue);if(s.MetresPerSecond.Value.HasValue)writer.Write(s.MetresPerSecond.Value.Value);writer.Write((int)s.MetresPerSecond.Status);writer.Write(s.MetresPerSecond.Source??"");}
+                writer.Write(speeds.Count);foreach(var s in speeds){writer.Write(s.Id.ToString());writer.Write(s.Lane);writer.Write(s.Station);writer.Write((int)s.Kind);writer.Write(s.MetresPerSecond.Value.HasValue);if(s.MetresPerSecond.Value.HasValue)writer.Write(s.MetresPerSecond.Value.Value);writer.Write((int)s.MetresPerSecond.Status);writer.Write(s.MetresPerSecond.Source??"");}
                 writer.Write(movements.Count);foreach(var m in movements){writer.Write(m.JunctionId.ToString());writer.Write(m.Id.ToString());writer.Write((int)m.Turn);writer.Write((int)m.Role);writer.Write(m.Geometry.Count);for(int i=0;i<m.Geometry.Count;i++){var p=m.Geometry[i];writer.Write(p.X);writer.Write(p.Y);writer.Write(p.Z);writer.Write(m.Distances[i]);}}
                 writer.Write(conflicts.Count);foreach(var c in conflicts){writer.Write(c.Junction.ToString());writer.Write(c.First.ToString());writer.Write(c.Second.ToString());writer.Write((int)c.Kind);writer.Write(c.Bounds.Min.X);writer.Write(c.Bounds.Min.Z);writer.Write(c.Bounds.Max.X);writer.Write(c.Bounds.Max.Z);writer.Write(c.FirstFrom);writer.Write(c.FirstTo);writer.Write(c.SecondFrom);writer.Write(c.SecondTo);}
                 var islands=compiledIslands.OrderBy(i=>i.JunctionId).ThenBy(i=>i.Id).ToArray();writer.Write(islands.Length);

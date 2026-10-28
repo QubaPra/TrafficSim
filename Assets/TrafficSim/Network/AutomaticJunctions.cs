@@ -240,7 +240,7 @@ namespace TrafficSim.Network
             {
                 var piece=pieces[rule.RoadId].FirstOrDefault(p=>rule.StationMetres>=p.From-1e-7&&rule.StationMetres<=p.To+1e-7);
                 if(piece==null)throw new ArgumentException("Reguła ograniczenia prędkości leży wewnątrz wycinanego węzła. Przenieś ją poza skrzyżowanie przed przebudową.");
-                final[rule.Id]=new SpeedLimit(rule.Id,piece.Slice.Road.Id,rule.LaneId.HasValue?(EntityId?)piece.Slice.Lanes[rule.LaneId.Value]:null,piece.Slice.Station(rule.StationMetres),rule.MetresPerSecond);
+                final[rule.Id]=rule.WithAnchor(piece.Slice.Road.Id,rule.LaneId.HasValue?(EntityId?)piece.Slice.Lanes[rule.LaneId.Value]:null,piece.Slice.Station(rule.StationMetres));
             }
             var changedIds=generated.Select(r=>r.Id).Concat(pieces.Values.SelectMany(p=>p).Select(p=>p.Slice.Road.Id)).ToHashSet();var oldLinks=final.Values.OfType<LaneConnection>().ToArray();
             var links=new RoadPorts(final.Values.OfType<Road>(),preferred:oldLinks,junctions:final.Values.OfType<Junction>()).Connections(oldLinks,changedIds);foreach(var link in links)final[link.Id]=link;

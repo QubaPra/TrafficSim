@@ -64,7 +64,7 @@ namespace TrafficSim.Network
                 upserts.Add(new LaneConnection(EntityId.New(),lane.Direction==LaneDirection.AlongAlignment?a:b,lane.Direction==LaneDirection.AlongAlignment?b:a));
             }
             foreach(var r in map.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==roadId))
-            {var part=r.StationMetres<station?left:right;upserts.Add(new SpeedLimit(r.Id,part.Road.Id,r.LaneId.HasValue?(EntityId?)part.Lanes[r.LaneId.Value]:null,part.Station(r.StationMetres),r.MetresPerSecond));}
+            {var part=r.StationMetres<station?left:right;upserts.Add(r.WithAnchor(part.Road.Id,r.LaneId.HasValue?(EntityId?)part.Lanes[r.LaneId.Value]:null,part.Station(r.StationMetres)));}
             var plan=new RoadTopologyChange(map,upserts,Array.Empty<EntityId>(),new[]{new RoadStationRemap(roadId,left.Road.Id,0,station,left.Lanes,left.Station),new RoadStationRemap(roadId,right.Road.Id,station,axis.Length,right.Lanes,right.Station)},new[]{left.Road.Id,right.Road.Id});
             Validate(map,plan);return plan;
         }
@@ -185,7 +185,7 @@ namespace TrafficSim.Network
                 return combined.StationAtParameter((second?aRoad.Alignment.Segments.Count:0)+p);
             }
             foreach(var r in map.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==firstId||r.RoadId==secondId))
-            {var original=r.RoadId==firstId?first:second;upserts.Add(new SpeedLimit(r.Id,firstId,r.LaneId.HasValue?(EntityId?)(r.RoadId==secondId?bIds[r.LaneId.Value]:r.LaneId.Value):null,Station(original,r.StationMetres,r.RoadId==secondId),r.MetresPerSecond));}
+            {var original=r.RoadId==firstId?first:second;upserts.Add(r.WithAnchor(firstId,r.LaneId.HasValue?(EntityId?)(r.RoadId==secondId?bIds[r.LaneId.Value]:r.LaneId.Value):null,Station(original,r.StationMetres,r.RoadId==secondId),r.RoadId==secondId?reverseB:reverseA));}
             var identity=first.Lanes.ToDictionary(l=>l.Id,l=>l.Id);var mappings=new[]{new RoadStationRemap(firstId,firstId,0,aa.Length,identity,s=>Station(first,s,false)),new RoadStationRemap(secondId,firstId,0,bb.Length,bIds,s=>Station(second,s,true))};
             var plan=new RoadTopologyChange(map,upserts,external.Where(Internal).Select(c=>c.Id).Concat(new[]{secondId}),mappings,new[]{firstId});Validate(map,plan);return plan;
         }

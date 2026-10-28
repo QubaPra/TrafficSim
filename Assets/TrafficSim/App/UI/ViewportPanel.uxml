@@ -50,6 +50,7 @@
                 <ui:DoubleField name="requiredClearance" label="Wymagany prześwit [m]" value="4.5" class="number" tooltip="Wymagana pionowa przestrzeń nad całym przekrojem tej drogi, 0,5–20 m. Wartość modelowa do edycji; nie jest automatycznym wyborem normy drogowej." />
             </ui:Foldout>
             <ui:Foldout name="elevationPanel" text="Profil wysokości" value="false" class="hidden" />
+            <ui:Foldout name="speedPanel" text="Znaki prędkości" value="false" class="hidden" />
             <ui:Button name="networkToggle" text="Sieć i diagnostyka" tooltip="Kompilacja grafu pasów i sprawdzenie szkicu lub gotowości sieci do przyszłej symulacji." focusable="false" />
             <ui:VisualElement name="networkPanel" class="hidden">
                 <ui:VisualElement class="row">

@@ -61,7 +61,7 @@ namespace TrafficSim.Network
             {
                 var original=(Road)map.Entities[road.Id];var a=AlignmentTable.Build(original.Alignment,original.Elevation);var b=AlignmentTable.Build(road.Alignment,road.Elevation);Func<double,double> station=s=>b.StationAtParameter(a.ParameterAtStation(s));remaps.Add(new RoadStationRemap(road.Id,road.Id,0,a.Length,road.Lanes.ToDictionary(l=>l.Id,l=>l.Id),station));
                 foreach(var rule in map.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==road.Id))
-                {if(rule.StationMetres>a.Length+0.001)throw new ArgumentException("Reguła leży poza drogą. Popraw ją przed przebudową profilu.");upserts.Add(new SpeedLimit(rule.Id,rule.RoadId,rule.LaneId,station(rule.StationMetres),rule.MetresPerSecond));}
+                {if(rule.StationMetres>a.Length+0.001)throw new ArgumentException("Reguła leży poza drogą. Popraw ją przed przebudową profilu.");upserts.Add(rule.WithAnchor(rule.RoadId,rule.LaneId,station(rule.StationMetres)));}
             }
             return new RoadTopologyChange(map,upserts,Array.Empty<EntityId>(),remaps,new[]{source.Id});
         }

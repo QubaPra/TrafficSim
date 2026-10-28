@@ -144,6 +144,11 @@ namespace TrafficSim.Persistence
         [DataMember(Name = "laneId")] public string LaneId;
         [DataMember(Name = "stationMetres", IsRequired = true)] public double StationMetres;
         [DataMember(Name = "metresPerSecond", IsRequired = true)] public ValueDto MetresPerSecond;
+        [DataMember(Name="kind")] public string Kind;
+        [DataMember(Name="direction")] public string Direction;
+        [DataMember(Name="visualAlong")] public double VisualAlong;
+        [DataMember(Name="visualSide")] public double VisualSide;
+        [DataMember(Name="showNumber")] public bool? ShowNumber;
     }
     [DataContract]
     internal sealed class JunctionDto

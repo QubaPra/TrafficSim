@@ -6,6 +6,8 @@ Shader "TrafficSim/Road"
         _Marking ("Markings", Float) = 0
         _Tint ("Tint", Color) = (1,1,1,1)
         _Unlit ("Unlit controls", Float) = 0
+        _LevelAnchorEnabled ("Use logical level", Float) = 0
+        _LevelAnchorY ("Logical level", Float) = 0
     }
     SubShader
     {
@@ -15,7 +17,7 @@ Shader "TrafficSim/Road"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         CBUFFER_START(UnityPerMaterial)
         float4 _BaseColor, _Tint;
-        float _Marking, _Unlit;
+        float _Marking, _Unlit, _LevelAnchorEnabled, _LevelAnchorY;
         CBUFFER_END
         float _TSLevelEnabled, _TSLevelHeight;
         ENDHLSL
@@ -39,9 +41,10 @@ Shader "TrafficSim/Road"
             half4 Frag(Varyings input) : SV_Target
             {
                 if (_Marking > 0.5 && input.uv.x < 0.5 && frac(input.uv.y / 6) > 0.5) discard;
-                if (_TSLevelEnabled > 0.5) clip(_TSLevelHeight + 1.5 - input.positionWS.y);
+                float levelY = _LevelAnchorEnabled > 0.5 ? _LevelAnchorY : input.positionWS.y;
+                if (_TSLevelEnabled > 0.5) clip(_TSLevelHeight + 1.5 - levelY);
                 float3 surfaceColor = _BaseColor.rgb * input.color.rgb * _Tint.rgb;
-                if (_TSLevelEnabled > 0.5 && input.positionWS.y < _TSLevelHeight - 1.5) surfaceColor *= 0.42;
+                if (_TSLevelEnabled > 0.5 && levelY < _TSLevelHeight - 1.5) surfaceColor *= 0.42;
                 if (_Unlit > 0.5) return half4(surfaceColor, 1);
                 Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
                 float3 illumination = 0.38 + light.color * (0.62 * saturate(dot(normalize(input.normal), light.direction)) * light.shadowAttenuation);

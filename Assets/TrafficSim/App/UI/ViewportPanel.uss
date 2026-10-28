@@ -63,3 +63,5 @@ Button:disabled { color: #78858b; background-color: #26353d; }
 .help { color: #bdcbd0; font-size: 12px; white-space: normal; margin-top: 8px; }
 .message { color: #ffcc84; white-space: normal; font-size: 12px; }
 .status { position: absolute; left: 12px; right: 12px; bottom: 12px; background-color: rgba(20, 30, 36, 0.94); border-radius: 5px; padding: 9px; white-space: normal; }
+
+#speedPanel .unity-base-popup-field__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }

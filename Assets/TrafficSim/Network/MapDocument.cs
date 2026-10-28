@@ -98,7 +98,7 @@ namespace TrafficSim.Network
                 if (entity is SpeedLimit rule)
                 {
                     ResolveRoad(entities, rule.RoadId);
-                    if (rule.LaneId.HasValue) ResolveLane(entities, rule.RoadId, rule.LaneId.Value);
+                    if (rule.LaneId.HasValue){var lane=ResolveLane(entities, rule.RoadId, rule.LaneId.Value);if(rule.Direction.HasValue&&lane.Direction!=rule.Direction.Value)throw new ArgumentException("Reguła i wybrany pas mają różne kierunki.");}
                 }
             }
         }
