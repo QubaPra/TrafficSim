@@ -15,7 +15,7 @@ namespace TrafficSim.App
 {
     public enum RoadToolMode { Select, Straight, Curve, JunctionT }
     [DefaultExecutionOrder(20), RequireComponent(typeof(RoadEditorViewport))]
-    public sealed class RoadEditingTool : MonoBehaviour
+    public sealed partial class RoadEditingTool : MonoBehaviour
     {
         [SerializeField] private Material asphaltMaterial, markingMaterial, handleMaterial, structureMaterial;
         private RoadEditorApplication app;
@@ -101,10 +101,10 @@ namespace TrafficSim.App
         public bool Continuing { get; private set; }
         public WorldPoint? HeightLabelPoint => rendering?.HeightLabelPoint;
         public double SelectedHeightMetres => rendering?.SelectedHeightMetres ?? 0;
-        public RoadPreviewState PreviewState =>Mode==RoadToolMode.JunctionT?junctionProposal==null?RoadPreviewState.None:junctionProposal.Valid?RoadPreviewState.Valid:RoadPreviewState.Invalid:
+        public RoadPreviewState PreviewState =>HasRoundaboutConversion?validator.State:Mode==RoadToolMode.JunctionT?junctionProposal==null?RoadPreviewState.None:junctionProposal.Valid?RoadPreviewState.Valid:RoadPreviewState.Invalid:
             junctionControlDrag!=null?validator.State:
             dragJunction!=null?dockingProposal==null?RoadPreviewState.None:dockingProposal.Valid?RoadPreviewState.Valid:RoadPreviewState.Invalid:validator.State;
-        public bool HasPreviewWarning => validator.State == RoadPreviewState.Valid && !string.IsNullOrEmpty(validator.Result?.Warning);
+        public bool HasPreviewWarning => !HasRoundaboutConversion && validator.State == RoadPreviewState.Valid && !string.IsNullOrEmpty(validator.Result?.Warning);
         public string PreviewDiagnostic { get; private set; } = "";
         public RoadToolMode Mode { get; private set; }
         public double EndHeight { get; set; }
@@ -209,6 +209,8 @@ namespace TrafficSim.App
         }
         public void Cancel()
         {
+            if(conversionSource!=null)RoundaboutConversionVersion++;
+            conversionSource=null;conversionPlan=null;conversionResult=-1;
             CancelSelectionGesture();
             junctionProposal=null;junctionPoint=null;previewSettings=null;
             dragJunction=null;dockingProposal=null;
@@ -233,6 +235,7 @@ namespace TrafficSim.App
             if (!Application.isFocused) { Cancel(); return; }
             if (baseDocument != null && !ReferenceEquals(baseDocument, app.Document))
             { Cancel(); Status = "Dokument zmienił się. Ponów operację."; }
+            if(HasRoundaboutConversion)UpdateRoundaboutConversion();
             if (viewport.Panel && viewport.Panel.TextEntryFocused)
             {
                 if (dragHandle != null||junctionControlDrag!=null) Cancel();
@@ -244,6 +247,7 @@ namespace TrafficSim.App
             if (Pressed("Cancel")) { SetMode(RoadToolMode.Select); return; }
             if (Pressed("Undo")) { Cancel(); if (app.History.CanUndo) app.History.Undo(); return; }
             if (Pressed("Redo")) { Cancel(); if (app.History.CanRedo) app.History.Redo(); return; }
+            if(HasRoundaboutConversion)return;
             if (Pressed("ContinueRoad")) ContinueFromSelection();
             if(junctionControlDrag!=null){DragJunctionControl(viewport.Panel&&viewport.Panel.IsPointerOverUI(viewport.ScreenPointer));return;}
             if(Mode==RoadToolMode.JunctionT)

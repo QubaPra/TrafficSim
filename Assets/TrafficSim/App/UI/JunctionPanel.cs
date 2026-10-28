@@ -20,6 +20,10 @@ namespace TrafficSim.App
         private int cornerIndex;
         private EntityId? islandId;
         private int islandVertex;
+        private long conversionVersion=-1;
+        private EntityId? conversionOwner;
+        private RoundaboutSettings conversionSettings;
+        private bool conversionExpanded;
         private readonly System.Collections.Generic.HashSet<int> expandedApproaches=new System.Collections.Generic.HashSet<int>();
         public JunctionPanel(VisualElement document,RoadEditingTool tool)
         {
@@ -33,15 +37,44 @@ namespace TrafficSim.App
         {
             var junction=tool.Mode==RoadToolMode.Select?tool.SelectedJunction:null;var settings=junction?.Settings??tool.JunctionSettings;
             bool locked=junction!=null&&tool.JunctionGeometryLocked;
-            if(ReferenceEquals(selected,junction)&&ReferenceEquals(displayed,settings)&&previousMode==tool.Mode&&geometryLocked==locked)return;
+            if(ReferenceEquals(selected,junction)&&ReferenceEquals(displayed,settings)&&previousMode==tool.Mode&&geometryLocked==locked&&conversionVersion==tool.RoundaboutConversionVersion)return;
+            conversionVersion=tool.RoundaboutConversionVersion;
             bool changed=junction!=null&&!ReferenceEquals(selected,junction),leaving=selected!=null&&junction==null&&tool.Mode!=RoadToolMode.JunctionT;selected=junction;displayed=settings;previousMode=tool.Mode;geometryLocked=locked;
             if(leaving){root.AddToClassList("hidden");Expand();}
             if(changed||tool.Mode==RoadToolMode.JunctionT)
             {root.RemoveFromClassList("hidden");document.Q("roadProperties").AddToClassList("hidden");document.Q("laneEditor").AddToClassList("hidden");Expand();}Rebuild();
         }
+        private void ConversionPanel()
+        {
+            if(conversionOwner!=selected.Id)
+            {conversionOwner=selected.Id;conversionSettings=RoundaboutConversion.SuggestedSettings(selected);conversionExpanded=false;}
+            if(tool.HasRoundaboutConversion)conversionSettings=tool.RoundaboutConversionSettings;
+            var body=new Foldout{text="Przekształć w rondo",value=conversionExpanded||tool.HasRoundaboutConversion,name="roundConversion"};root.Add(body);
+            body.RegisterValueChangedCallback(e=>conversionExpanded=e.newValue);
+            void Change(RoundaboutSettings value)
+            {conversionSettings=value;if(tool.HasRoundaboutConversion)tool.PreviewRoundaboutConversion(value);displayed=null;Refresh();}
+            void Number(string key,string label,double value,Action<double> change,string tip)
+            {
+                var field=new DoubleField(label){name=key,isDelayed=true,formatString="0.###",tooltip=tip};field.AddToClassList("number");field.SetValueWithoutNotify(value);body.Add(field);
+                field.RegisterValueChangedCallback(e=>{try{change(e.newValue);}catch(ArgumentException error){tool.ReportStatus(error.Message);displayed=null;Refresh();}});
+            }
+            var lanes=new DropdownField("Pasy obwiedni",new System.Collections.Generic.List<string>{"1","2","3"},conversionSettings.LaneCount-1){name="conversionLanes"};lanes.AddToClassList("number");body.Add(lanes);lanes.RegisterValueChangedCallback(_=>Change(conversionSettings.With(lanes:lanes.index+1)));
+            Number("conversionDiameter","Wyspa: średnica [m]",conversionSettings.IslandRadius*2,v=>Change(conversionSettings.With(radius:v/2)),"Wyspa od 1 m średnicy. Podgląd dopasuje połączone dojazdy, zachowując ich dalsze końce.");
+            Number("conversionWidth","Pas obwiedni [m]",conversionSettings.LaneWidth,v=>Change(conversionSettings.With(width:v)),"Wloty zachowują własne przekroje. Liczba pasów obwiedni musi wystarczyć dla każdego wjazdu i wyjazdu.");
+            Number("conversionApron","Pierścień [m]",conversionSettings.ApronWidth,v=>Change(conversionSettings.With(apron:v)),"Przejezdny pierścień poza wyspą; przy małej wyspie zapewnia minimalny promień obwiedni.");
+            body.Add(new Button(()=>{conversionExpanded=true;tool.PreviewRoundaboutConversion(conversionSettings);displayed=null;Refresh();}){name="previewRoundConversion",text=tool.HasRoundaboutConversion?"Przelicz podgląd":"Pokaż podgląd",focusable=false,tooltip="Pokazuje całą zmianę bez edycji mapy. Ręczne tory, pary, narożniki i zakazy wymagają rozwiązania przed konwersją; nie zostaną po cichu usunięte."});
+            if(tool.HasRoundaboutConversion)
+            {
+                var status=new Label(tool.PreviewState==RoadPreviewState.Pending?"Obliczanie…":tool.PreviewDiagnostic){name="conversionDiagnostic"};status.style.whiteSpace=WhiteSpace.Normal;body.Add(status);
+                var apply=new Button(()=>{tool.ApplyRoundaboutConversion();displayed=null;Refresh();}){name="applyRoundConversion",text="Zatwierdź konwersję",focusable=false,tooltip="Jedna zmiana historii, obejmująca rondo, podłączone drogi i zakotwiczone reguły."};apply.SetEnabled(tool.CanApplyRoundaboutConversion);body.Add(apply);
+                body.Add(new Button(()=>{tool.CancelRoundaboutConversion();displayed=null;Refresh();}){name="cancelRoundConversion",text="Anuluj",focusable=false,tooltip="Esc także anuluje podgląd."});
+            }
+        }
         private void Rebuild()
         {
             root.Clear();root.Add(new Label(selected==null?"Nowy węzeł · niezależne wloty":$"Skrzyżowanie · wloty {selected.Arms.Count} · przejazdy {selected.Movements.Count(m=>m.Enabled)}/{selected.Movements.Count}"){tooltip="Uchwyty edytują wybraną kategorię. H: siatka, Alt: swobodnie. Połączone drogi i reguły są przebudowywane atomowo; sprzeczne ograniczenia odrzucają zmianę."});
+            if(selected!=null&&selected.Roundabout==null)
+            {ConversionPanel();if(tool.HasRoundaboutConversion)return;}
             if(selected==null)
             {
                 var preset=new DropdownField("Szablon",JunctionTemplates.Names.ToList(),tool.JunctionTemplateIndex){name="junctionTemplate",tooltip="Ustawienia początkowe nowego węzła. Wszystkie wloty można później niezależnie zmieniać."};preset.AddToClassList("number");root.Add(preset);
