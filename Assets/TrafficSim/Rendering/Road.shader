@@ -17,6 +17,7 @@ Shader "TrafficSim/Road"
         float4 _BaseColor, _Tint;
         float _Marking, _Unlit;
         CBUFFER_END
+        float _TSLevelEnabled, _TSLevelHeight;
         ENDHLSL
         Pass
         {
@@ -38,7 +39,9 @@ Shader "TrafficSim/Road"
             half4 Frag(Varyings input) : SV_Target
             {
                 if (_Marking > 0.5 && input.uv.x < 0.5 && frac(input.uv.y / 6) > 0.5) discard;
+                if (_TSLevelEnabled > 0.5) clip(_TSLevelHeight + 1.5 - input.positionWS.y);
                 float3 surfaceColor = _BaseColor.rgb * input.color.rgb * _Tint.rgb;
+                if (_TSLevelEnabled > 0.5 && input.positionWS.y < _TSLevelHeight - 1.5) surfaceColor *= 0.42;
                 if (_Unlit > 0.5) return half4(surfaceColor, 1);
                 Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
                 float3 illumination = 0.38 + light.color * (0.62 * saturate(dot(normalize(input.normal), light.direction)) * light.shadowAttenuation);
@@ -59,7 +62,7 @@ Shader "TrafficSim/Road"
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             float3 _LightDirection, _LightPosition;
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float height : TEXCOORD1; };
             Varyings ShadowVert(Attributes input)
             {
                 Varyings output;
@@ -70,11 +73,12 @@ Shader "TrafficSim/Road"
                 direction = normalize(_LightPosition - positionWS);
                 #endif
                 output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, direction)));
-                output.uv = input.uv; return output;
+                output.uv = input.uv; output.height = positionWS.y; return output;
             }
             half4 ShadowFrag(Varyings input) : SV_Target
             {
                 if (_Marking > 0.5 && input.uv.x < 0.5 && frac(input.uv.y / 6) > 0.5) discard;
+                if (_TSLevelEnabled > 0.5) clip(_TSLevelHeight + 1.5 - input.height);
                 return 0;
             }
             ENDHLSL

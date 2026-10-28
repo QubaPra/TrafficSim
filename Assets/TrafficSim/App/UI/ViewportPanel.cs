@@ -42,6 +42,7 @@ namespace TrafficSim.App
         private Label networkSummary,networkDetails;
         private NetworkCompilation shownCompilation;
         private JunctionPanel junctions;
+        private DoubleField levelHeight;private Toggle levelEnabled;private Label supportSummary;
         private void Start() { started = true; Bind(); }
         private void OnEnable() { if (started) Bind(); }
         private void OnDisable() { if (viewport) viewport.Panel = null; }
@@ -66,6 +67,10 @@ namespace TrafficSim.App
             modeName = root.Q<Label>("modeName"); parameterSummary = root.Q<Label>("parameterSummary");
             previewBadge = root.Q<Label>("previewBadge"); diagnostics = root.Q<Label>("buildDiagnostics"); cursorHint = root.Q<Label>("cursorHint");
             heightHint = root.Q<Label>("heightHint");
+            levelHeight=root.Q<DoubleField>("levelViewHeight");levelHeight.isDelayed=true;levelEnabled=root.Q<Toggle>("levelViewEnabled");supportSummary=root.Q<Label>("supportSummary");
+            void Level(){try{viewport.SetLevelView(levelEnabled.value,levelHeight.value);}catch(ArgumentException e){roads.ReportStatus(e.Message);levelHeight.SetValueWithoutNotify(viewport.LevelViewHeight);}}
+            levelHeight.RegisterValueChangedCallback(_=>Level());levelEnabled.RegisterValueChangedCallback(_=>Level());
+            root.Q<Button>("levelViewFromSelection").clicked+=()=>{if(!viewport.SelectionPoint.HasValue){roads.ReportStatus("Zaznacz drogę lub skrzyżowanie.");return;}levelHeight.SetValueWithoutNotify(viewport.SelectionPoint.Value.Y);levelEnabled.SetValueWithoutNotify(true);Level();ReleaseTextFocus();};
             continueTool = root.Q<Button>("continueTool"); continueTool.clicked += () => roads.ContinueFromSelection();
             roadSnap = root.Q<Button>("roadSnap"); tangentSnap = root.Q<Button>("tangentSnap");
             roadSnap.clicked += () => roads.Placement.RoadSnapping = !roads.Placement.RoadSnapping;
@@ -158,7 +163,7 @@ namespace TrafficSim.App
             get
             {
                 var focus = root?.focusController?.focusedElement as VisualElement;
-                return focus != null && (width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true || elevation?.HasTextFocus(focus)==true || physical?.HasTextFocus(focus)==true || mapFiles?.HasTextFocus(focus)==true);
+                return focus != null && (levelHeight.Contains(focus) || width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true || elevation?.HasTextFocus(focus)==true || physical?.HasTextFocus(focus)==true || mapFiles?.HasTextFocus(focus)==true);
             }
         }
         public void ReleaseTextFocus() => root?.focusController?.focusedElement?.Blur();
@@ -226,6 +231,8 @@ namespace TrafficSim.App
             if (roads.HasPreviewWarning) previewBadge.text += " · uwaga";
             foreach (var item in new[] { RoadPreviewState.Pending, RoadPreviewState.Valid, RoadPreviewState.Invalid }) previewBadge.EnableInClassList(item.ToString().ToLowerInvariant(), state == item);
             diagnostics.text = roads.PreviewDiagnostic;
+            supportSummary.text=roads.SupportDiagnostic??string.Empty;
+            levelEnabled.SetValueWithoutNotify(viewport.LevelViewEnabled);if(!TextEntryFocused)levelHeight.SetValueWithoutNotify(viewport.LevelViewHeight);
             var heightPoint = roads.HeightLabelPoint;
             bool showHeight = heightPoint.HasValue;
             if (showHeight)

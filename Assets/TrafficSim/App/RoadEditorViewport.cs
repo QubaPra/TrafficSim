@@ -47,6 +47,13 @@ namespace TrafficSim.App
         public bool GridVisible { get; set; } = true;
         public bool SnapEnabled { get; set; } = true;
         public bool FilterHeight { get; set; }
+        public bool LevelViewEnabled { get; private set; }
+        public double LevelViewHeight { get; private set; }
+        public const double LevelViewTolerance=1.5;
+        public void SetLevelView(bool enabled,double height)
+        {if(Math.Abs(Measurements.Finite(height,nameof(height)))>10000)throw new ArgumentException("Poziom widoku: ±10 000 m.");LevelViewEnabled=enabled;LevelViewHeight=height;ApplyLevelView();}
+        private void ApplyLevelView()
+        {Shader.SetGlobalFloat("_TSLevelEnabled",LevelViewEnabled?1:0);Shader.SetGlobalFloat("_TSLevelHeight",(float)(LevelViewHeight-Frame.Origin.Y));}
         public bool IsOblique { get; private set; }
         public double ActiveHeight { get; private set; }
         public double GridSpacing { get; private set; }
@@ -89,7 +96,7 @@ namespace TrafficSim.App
         }
         private InputAction Action(string name) => navigation.FindAction(name, true);
         private void OnEnable() => navigation?.Enable();
-        private void OnDisable() { navigation?.Disable(); dragging = false; }
+        private void OnDisable() { navigation?.Disable(); dragging = false;Shader.SetGlobalFloat("_TSLevelEnabled",0); }
         private void OnDestroy()
         {
             gridView?.Dispose();
@@ -99,6 +106,7 @@ namespace TrafficSim.App
         private void Update()
         {
             if (navigation == null) return;
+            ApplyLevelView();
             SynchronizeDocument();
             Vector2 position = pointer.ReadValue<Vector2>();
             bool inWindow = worldCamera.pixelRect.Contains(position);
@@ -148,7 +156,7 @@ namespace TrafficSim.App
             if (ReferenceEquals(displayedDocument, document)) return;
             if (displayedDocument != null && document.Id != displayedDocument.Id)
             {
-                Picker.Clear(); seenSelection=null; selectionHit=null;
+                Picker.Clear(); seenSelection=null; selectionHit=null;SetLevelView(false,0);
                 Focus(document.Area.Centre);
             }
             Roads.Synchronize(document);
@@ -229,7 +237,7 @@ namespace TrafficSim.App
             if (!available) return;
             var ray = worldCamera.ScreenPointToRay(screen);
             Bounds3 query = VisibleBounds();
-            if (Picker.TryPick(ray, Frame, query, ActiveHeight, heightTolerance, false, out var hit))
+            if (Picker.TryPick(ray, Frame, query, LevelViewHeight, LevelViewTolerance, LevelViewEnabled, out var hit))
             {
                 CurrentHit = hit; PointerPoint = hit.Point; HasPointer = Area.Contains(hit.Point); return;
             }

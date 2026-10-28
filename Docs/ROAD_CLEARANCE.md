@@ -46,3 +46,5 @@ Do ręcznego odbioru: zbuduj cały odcinek na 8 m nad drogą na poziomie 0; nast
 
 
 Końcowa kompilacja i bieżąca konsola: 0 błędów, 0 warningów. Play Mode wyłączony, scena bez niezapisanych zmian. E9.1 zaakceptowano do zapisania commitem.
+
+Aktualizacja E9.3: RoadSupports dodatkowo sprawdza bryły automatycznych podpór względem powierzchni i wymaganej przestrzeni dróg; brak miejsca daje pominięcie i komunikat. Pomosty węzłów mają spód/boki, a profil i widok poziomu pomagają ocenić wysokości. Nie zmienia to formatu ani reguł walidacji sieci opisanych wyżej. [Konstrukcje i granice](BRIDGE_STRUCTURES.md).

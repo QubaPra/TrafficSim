@@ -104,6 +104,8 @@ namespace TrafficSim.App
         private Vector3d? continuationTangent;
         public RoadPlacement Placement { get; private set; }
         public bool Continuing { get; private set; }
+        public RoadSupports Supports=>rendering?.SupportData;
+        public string SupportDiagnostic=>rendering?.SupportDiagnostic;
         public WorldPoint? HeightLabelPoint => rendering?.HeightLabelPoint;
         public double SelectedHeightMetres => rendering?.SelectedHeightMetres ?? 0;
         public RoadPreviewState PreviewState =>HasRoundaboutConversion?validator.State:Mode==RoadToolMode.JunctionT?junctionProposal==null?RoadPreviewState.None:junctionProposal.Valid?RoadPreviewState.Valid:RoadPreviewState.Invalid:
@@ -361,7 +363,7 @@ namespace TrafficSim.App
                 bool area=lasso.Count>=3 && lasso.Any(p=>(p-lasso[0]).sqrMagnitude>36);
                 if(area)
                 {
-                    var ids=rendering.QueryLasso(lasso,false,viewport.ActiveHeight,viewport.PickHeightTolerance);
+                    var ids=rendering.QueryLasso(lasso,viewport.LevelViewEnabled,viewport.LevelViewHeight,RoadEditorViewport.LevelViewTolerance);
                     WorldPoint? focus=null;
                     if(ids.Length>0)
                     {

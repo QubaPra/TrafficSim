@@ -38,9 +38,10 @@ namespace TrafficSim.App
                 if(!RoadVerticalEditing.HasLegacyAxis(road)&&keys.Count>2&&Math.Abs(y1-y0)>1e-8)
                 {for(int i=1;i<keys.Count&&Math.Abs(keys[i-1].Height-y0)<1e-8;i++)a=keys[i-1].Station;for(int i=keys.Count-2;i>=0&&Math.Abs(keys[i+1].Height-y1)<1e-8;i--)b=keys[i+1].Station;}
                 if(newSelection||Math.Abs(y1-y0)>1e-8){from.SetValueWithoutNotify(a);rampLength.SetValueWithoutNotify(b-a);}
-                start.SetValueWithoutNotify(y0);end.SetValueWithoutNotify(y1);plot.Set(road);
+                start.SetValueWithoutNotify(y0);end.SetValueWithoutNotify(y1);plot.Set(road,tool.Supports);
                 summary.text=$"{length:0.#} m · maks. spadek {p.MaximumSlope*100:0.##}%";
             }
+            plot.Set(road,tool.Supports);
             limit.SetValueWithoutNotify(tool.ProfileGradeLimit*100);
         }
         private void Apply()

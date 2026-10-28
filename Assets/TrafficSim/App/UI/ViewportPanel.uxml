@@ -68,6 +68,12 @@
                 <ui:Button name="tangentSnap" text="Styczne" tooltip="Dopasowanie poziomego kierunku na końcu drogi i podczas kontynuacji." focusable="false" />
                 <ui:DoubleField name="pickHeight" label="Nowe punkty Y [m]" value="0" class="number" tooltip="Wysokość swobodnego początku nowej drogi. Istniejące drogi wybierasz na wszystkich poziomach. Siatka pozostaje na gruncie Y=0." />
                 <ui:Button name="toggleHeightFilter" text="Filtr budowania" tooltip="Opcjonalnie ogranicza przyciąganie przy budowaniu do wysokości nowych punktów. Nie ogranicza wybierania, zaznaczania ani przesuwania istniejących dróg." focusable="false" />
+                <ui:Foldout name="levelViewPanel" text="Poziomy i konstrukcje" value="false">
+                    <ui:Toggle name="levelViewEnabled" label="Odsłoń wybrany poziom" tooltip="Ukrywa powierzchnie powyżej poziomu +1,5 m i ich cienie, przygasza niższe. Wybór i obrys działają w paśmie ±1,5 m. Nie zmienia wysokości budowania ani kamery." />
+                    <ui:DoubleField name="levelViewHeight" label="Widok Y [m]" value="0" class="number" />
+                    <ui:Button name="levelViewFromSelection" text="Poziom zaznaczenia" focusable="false" />
+                    <ui:Label name="supportSummary" class="help" />
+                </ui:Foldout>
                 <ui:DoubleField name="mapWidth" label="Szerokość X [m]" value="2048" class="number" />
                 <ui:DoubleField name="mapLength" label="Długość Z [m]" value="2048" class="number" />
                 <ui:Button name="applyArea" text="Zastosuj rozmiar" focusable="false" />

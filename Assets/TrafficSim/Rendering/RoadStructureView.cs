@@ -8,19 +8,23 @@ using UnityEngine;
 
 namespace TrafficSim.Rendering
 {
-    /// <summary>Profile-sized deck and provisional piers; support-envelope engineering follows in E9.3.</summary>
+    /// <summary>Derived deck skins and automatically planned support solids.</summary>
     internal sealed class RoadStructureView : IDisposable
     {
         private readonly GameObject root;
         private readonly Mesh mesh;
-        public RoadStructureView(Road road, RoadGeometry geometry, WorldPoint anchor, Transform parent, Material material,IGroundSurface ground=null)
+        public RoadStructureView(Road road, RoadGeometry geometry, WorldPoint anchor, Transform parent, Material material,IGroundSurface ground=null,IEnumerable<SupportSolid> supports=null)
+            :this(road,geometry,null,road.Physical.DeckThickness,anchor,parent,material,ground,supports){}
+        public RoadStructureView(JunctionGeometry geometry,RoadPhysicalProfile physical,WorldPoint anchor,Transform parent,Material material,IEnumerable<SupportSolid> supports)
+            :this(null,null,geometry,physical.DeckThickness,anchor,parent,material,null,supports){}
+        private RoadStructureView(Road road,RoadGeometry geometry,JunctionGeometry node,double thickness,WorldPoint anchor,Transform parent,Material material,IGroundSurface ground,IEnumerable<SupportSolid> supports)
         {
             ground=ground??FlatGroundSurface.Default;
             var vertices = new List<Vector3>(); var normals = new List<Vector3>(); var triangles = new List<int>();
-            var samples = geometry.Axis.Samples;
-            for (int i = 1; i < samples.Count; i++)
+            var samples = geometry?.Axis.Samples;
+            for (int i = 1; samples!=null && i < samples.Count; i++)
             {
-                if (Math.Max(samples[i - 1].Point.Y-ground.HeightAt(samples[i-1].Point.X,samples[i-1].Point.Z), samples[i].Point.Y-ground.HeightAt(samples[i].Point.X,samples[i].Point.Z)) < road.Physical.DeckThickness+0.2) continue;
+                if (Math.Max(samples[i - 1].Point.Y-ground.HeightAt(samples[i-1].Point.X,samples[i-1].Point.Z), samples[i].Point.Y-ground.HeightAt(samples[i].Point.X,samples[i].Point.Z)) < thickness+0.2) continue;
                 var left0 = geometry.Vertices[(i - 1) * 2].Position; var right0 = geometry.Vertices[(i - 1) * 2 + 1].Position;
                 var left1 = geometry.Vertices[i * 2].Position; var right1 = geometry.Vertices[i * 2 + 1].Position;
                 var direction = Vector3d.Between(left0, right0).Normalized;
@@ -29,22 +33,18 @@ namespace TrafficSim.Rendering
                 Quad(Lift(right1), lowerR1, lowerR0, Lift(right0), new Vector3((float)direction.X, 0, (float)direction.Z));
                 Quad(lowerL0, lowerR0, lowerR1, lowerL1, Vector3.down);
             }
-            for (double station = 12; station < geometry.Axis.Length; station += 24)
+            if(node!=null&&anchor.Y-ground.HeightAt(anchor.X,anchor.Z)>thickness+0.2)
             {
-                double parameter = geometry.Axis.ParameterAtStation(station); var point = geometry.Axis.PointAt(parameter);
-                if (point.Y-ground.HeightAt(point.X,point.Z) < Math.Max(2,road.Physical.DeckThickness+0.35)) continue;
-                var tangent = geometry.Axis.AxisDerivative(parameter); var along = new Vector3d(tangent.X, 0, tangent.Z).Normalized;
-                var right = new Vector3d(along.Z, 0, -along.X);
-                var section=RoadCrossSection.At(road,station,geometry.Axis.Length); double width=section.Width;
-                point=(right*((section.Boundaries[0]+section.Boundaries[section.Boundaries.Length-1])/2)).AddTo(point);
-                double top = point.Y - road.Physical.DeckThickness;
-                Box(point, right, along, width * 0.48, 0.8, top - 0.35, top);
-                foreach (double sign in new[] { -1.0, 1.0 })
+                var edges=new Dictionary<(int,int),(int a,int b,int count)>();
+                for(int i=0;i<node.Triangles.Count;i+=3)
                 {
-                    var centre = (right * (sign * width * 0.28)).AddTo(point);
-                    double bottom=ground.HeightAt(centre.X,centre.Z);if(top-0.35>bottom)Box(centre, right, along, Math.Min(0.45, width * 0.08), 0.45, bottom, top - 0.35);
+                    int a=node.Triangles[i],b=node.Triangles[i+1],c=node.Triangles[i+2];int first=vertices.Count;
+                    vertices.AddRange(new[]{Local(Bottom(node.Vertices[a])),Local(Bottom(node.Vertices[c])),Local(Bottom(node.Vertices[b]))});normals.AddRange(new[]{Vector3.down,Vector3.down,Vector3.down});triangles.AddRange(new[]{first,first+1,first+2});
+                    foreach(var e in new[]{(a,b),(b,c),(c,a)}){var key=(Math.Min(e.Item1,e.Item2),Math.Max(e.Item1,e.Item2));edges[key]=edges.TryGetValue(key,out var old)?(old.a,old.b,old.count+1):(e.Item1,e.Item2,1);}
                 }
+                foreach(var edge in edges.Values.Where(e=>e.count==1)){var a=node.Vertices[edge.a];var b=node.Vertices[edge.b];Quad(Lift(a),Bottom(a),Bottom(b),Lift(b),new Vector3((float)(b.Z-a.Z),0,(float)(a.X-b.X)));}
             }
+            foreach(var solid in supports??Array.Empty<SupportSolid>())Box(solid.Centre,solid.Right,solid.Along,solid.HalfWidth,solid.HalfLength,solid.Bottom,solid.Top);
             if (vertices.Count == 0) return;
             root = new GameObject("Raised road deck and piers"); root.transform.SetParent(parent, false);
             mesh = new Mesh { name = "Road elevation structure", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
@@ -55,7 +55,7 @@ namespace TrafficSim.Rendering
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; renderer.receiveShadows = true;
 
             WorldPoint Lift(WorldPoint p) => new WorldPoint(p.X, p.Y + 0.04, p.Z);
-            WorldPoint Bottom(WorldPoint p) => new WorldPoint(p.X, Math.Max(ground.HeightAt(p.X,p.Z), p.Y - road.Physical.DeckThickness), p.Z);
+            WorldPoint Bottom(WorldPoint p) => new WorldPoint(p.X, Math.Max(ground.HeightAt(p.X,p.Z), p.Y - thickness), p.Z);
             Vector3 Local(WorldPoint p) => new Vector3((float)(p.X - anchor.X), (float)(p.Y - anchor.Y), (float)(p.Z - anchor.Z));
             void Quad(WorldPoint a, WorldPoint b, WorldPoint c, WorldPoint d, Vector3 outward)
             {
@@ -80,6 +80,8 @@ namespace TrafficSim.Rendering
                 Quad(u0,u1,u2,u3,Vector3.up); Quad(l3,l2,l1,l0,Vector3.down);
             }
         }
+        public void Place(Vector3 position){if(root)root.transform.position=position;}
+        public void Visible(bool visible){if(root)root.SetActive(visible);}
         public void Dispose()
         {
             Release(root); Release(mesh);

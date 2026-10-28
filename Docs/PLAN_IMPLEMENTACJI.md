@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-28. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane i zapisane w `afc8a0a`. E7 zamknięty po odbiorze; E8.1 i poprawki zaakceptowane w `95718c3`; E8.2 zaakceptowany w `88bf792`; E8.3a zaakceptowany w `8f23c40`; E8.3b zaakceptowany w `12a1f17`; E8.3c zaakceptowany, 326 zaliczonych testów i kontrola Play Mode; E8 zamknięty w udokumentowanym zakresie. E9.1 zaakceptowany i zapisany w `4e3998a9`; E9.2 zaimplementowany z poprawkami odbioru i uproszczeniem do presetów Liniowy/Gładki S; 365 zaliczonych testów i kontrola Play Mode uproszczonego UI, zaakceptowane przez użytkownika. Następny krok: E9.3.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-28. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane i zapisane w `afc8a0a`. E7 zamknięty po odbiorze; E8.1 i poprawki zaakceptowane w `95718c3`; E8.2 zaakceptowany w `88bf792`; E8.3a zaakceptowany w `8f23c40`; E8.3b zaakceptowany w `12a1f17`; E8.3c zaakceptowany, 326 zaliczonych testów i kontrola Play Mode; E8 zamknięty w udokumentowanym zakresie. E9.1 zaakceptowany i zapisany w `4e3998a9`; E9.2 zaimplementowany z poprawkami odbioru i uproszczeniem do presetów Liniowy/Gładki S; 365 zaliczonych testów i kontrola Play Mode uproszczonego UI, zaakceptowane przez użytkownika. E9.2 zapisano w `c2aed22`; E9.3 zaakceptowano: automatyczne podpory, przekrój i widok poziomów; 376 zaliczonych testów i kontrola Play Mode. Następny etap: E10.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -421,7 +421,7 @@ Odbiór: rondo jedno- i dwupasowe z nierównymi kątami wlotów zachowuje kierun
 
 ### E9 — wysokości, mosty i wiadukty
 
-E8 zaakceptowano w `5fa9772`. E9 ma trzy kroki odbioru: **E9.1** — profile pomostu i wymaganej przestrzeni, kontrola rzeczywistych powierzchni i zapis; **E9.2** — gotowe profile najazdów Liniowy/Gładki S i podgląd wysokości (zaakceptowano; [opis](ROAD_ELEVATION_PROFILES.md)); **E9.3** — konstrukcje, automatyczne podpory poza drogami poniżej, przekrój i wybór poziomów. Ręczne ustawianie, liczba i wymiary podpór są poza bieżącym zakresem zgodnie z odbiorem użytkownika. E9.1 zaimplementowano: fizyczne profile dróg, dokładna w reprezentacji trójkątowej kontrola prześwitu, kontekstowe pola i edycja grupowa, zachowanie profili w topologii, zapis v12/migracja v11 i kompilator v9. Zaliczone 345 testów i kontrola Play Mode; E9.1 zaakceptowano. [Kontrakt i ograniczenia](ROAD_CLEARANCE.md).
+E8 zaakceptowano w `5fa9772`. E9 ma trzy kroki odbioru: **E9.1** — profile pomostu i wymaganej przestrzeni, kontrola rzeczywistych powierzchni i zapis; **E9.2** — gotowe profile najazdów Liniowy/Gładki S i podgląd wysokości (zaakceptowano; [opis](ROAD_ELEVATION_PROFILES.md)); **E9.3** — konstrukcje, automatyczne podpory poza drogami poniżej, przekrój i wybór poziomów (zaakceptowano; [opis](BRIDGE_STRUCTURES.md)). Ręczne ustawianie, liczba i wymiary podpór są poza bieżącym zakresem zgodnie z odbiorem użytkownika. E9.1 zaimplementowano: fizyczne profile dróg, dokładna w reprezentacji trójkątowej kontrola prześwitu, kontekstowe pola i edycja grupowa, zachowanie profili w topologii, zapis v12/migracja v11 i kompilator v9. Zaliczone 345 testów i kontrola Play Mode; E9.1 zaakceptowano. [Kontrakt i ograniczenia](ROAD_CLEARANCE.md).
 
 Zadania:
 
@@ -436,6 +436,8 @@ Zadania:
 - Interfejs terenu od początku pozostaje niezależny od płaskiej implementacji, aby przyszły teren mógł zmienić ocenę wysokości i kolizji.
 
 Odbiór: można zbudować drogę nad inną, łagodny najazd i zjazd. Niedostateczny prześwit daje czerwony podgląd. Ta sama wysokość i poprawna geometria mogą tworzyć skrzyżowanie; różna wysokość bez prześwitu nie staje się automatycznie poprawnym wiaduktem.
+
+Otwarte po odbiorze E9.2: użytkownik zgłasza częste odrzucanie Linear jako zbyt krótkiego. Diagnoza jest świadomie odłożona; nie uznaje się jej za naprawioną w E9.3.
 
 ### E10 — znaki, przejścia i sygnalizacja
 

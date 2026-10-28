@@ -61,3 +61,5 @@ Nie dodano pakietów, edytorowych narzędzi diagnostycznych ani scen demonstracy
 4. Przewiń panel, zmień wymiary np. na 400 × 300 m i zastosuj. Sprawdź granicę mapy oraz „Cofnij”/„Ponów”.
 5. Wpisz liczbę w polu i sprawdź, że klawisze nie przesuwają kamery podczas edycji. Kółko nad panelem powinno przewijać panel, a nie przybliżać mapę.
 6. Jeśli coś jest niewygodne lub nie działa, podaj skrót i widok oraz ewentualny komunikat konsoli. Klikanie rzeczywistych dróg/pasów i zachowanie na mostach będzie sprawdzane po dodaniu tych obiektów.
+
+Aktualizacja E9.3: opcjonalny widok poziomu ma własne Y, ukrywa wyższe powierzchnie/cienie i filtruje kliknięcie oraz obrys w paśmie ±1,5 m. Nie zmienia wysokości budowania, kamery ani siatki. Podpory są rozmieszczane poza drogami, a profil pokazuje przecinane powierzchnie i wymaganą przestrzeń. [Obsługa i ograniczenia](BRIDGE_STRUCTURES.md).
