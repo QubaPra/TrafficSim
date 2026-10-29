@@ -164,3 +164,6 @@ Label { margin: 0; padding: 0; }
 .build-bar .build-last, .build-categories .build-last, .build-tabs .build-last { margin-right: 0; }
 .build-part-actions #buildMoveLeft, .build-part-actions #buildMoveRight, .build-part-actions #buildRemovePart { width: 34px; min-width: 34px; max-width: 34px; height: 34px; min-height: 34px; max-height: 34px; padding: 0; flex-grow: 0; flex-shrink: 0; }
 .sign-B-20 { background-image: url("Art/Signs/B-20.svg"); }
+
+.build-crossing-sign { position: absolute; width: 23px; height: 23px; right: 43px; top: 9px; background-image: url("Art/Signs/D-6.svg"); -unity-background-scale-mode: scale-to-fit; }
+.build-workspace Button:enabled { cursor: url("Art/click-cursor.png") 11 2; }

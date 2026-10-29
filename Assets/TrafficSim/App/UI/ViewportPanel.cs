@@ -33,6 +33,7 @@ namespace TrafficSim.App
         private float nextRefresh;
         private bool started;
         private Label hoverTip;
+        private BuildWorkspaceNavigation buildNavigation;
         private string hoverText;
         private float hoverSince;
         private RoadProfilePanel profiles;
@@ -47,6 +48,7 @@ namespace TrafficSim.App
         private void Start() { started = true; Bind(); }
         private void OnEnable() { if (started) Bind(); }
         private void OnDisable() { if (viewport) viewport.Panel = null; }
+        private void OnDestroy() { buildNavigation?.Dispose(); }
         private void Bind()
         {
             document = GetComponent<UIDocument>(); viewport = GetComponent<RoadEditorViewport>(); application = GetComponent<RoadEditorApplication>();
@@ -55,6 +57,8 @@ namespace TrafficSim.App
             var current = document.rootVisualElement;
             if (ReferenceEquals(root, current)) return;
             root = current; root.pickingMode = PickingMode.Ignore; root.AddToClassList("document-root");
+            buildNavigation?.Dispose();
+            buildNavigation = new BuildWorkspaceNavigation(root.Q("buildWorkspace"));
             mapFiles=new MapFilePanel(root.Q<Foldout>("mapFiles"),application,roads);
             width = root.Q<DoubleField>("mapWidth"); length = root.Q<DoubleField>("mapLength"); height = root.Q<DoubleField>("pickHeight");
             coordinates = root.Q<Label>("coordinates"); message = root.Q<Label>("message");

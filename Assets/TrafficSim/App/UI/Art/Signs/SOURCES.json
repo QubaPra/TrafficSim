@@ -82,5 +82,11 @@
     "providedBy": "User, original downloaded SVG",
     "license": "Public domain (see source page)",
     "sha256": "7dc30bcb1cc57772009c73de5acdaef39d17cced6751c3ceea257d00cc014406"
+  },
+  {
+    "file": "D-6.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_D-6.svg",
+    "license": "Public domain, Szczepan1990; see source page",
+    "sha256": "e2c8a48d1699fcb1cfb48d5b74c2d35c7c730dfe079653bfc793eb011b125abe"
   }
 ]

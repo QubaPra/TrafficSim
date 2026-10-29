@@ -48,3 +48,21 @@ Końcowy wynik korekty: kompilacja poprawna, Play Mode zatrzymany, rzeczywista k
 Użytkownik zaakceptował wygląd. Dostarczony B-20.svg zastępuje ostatni roboczy znak STOP. Dodano małe odstępy przycisków nawigacji i kwadratowe przyciski strzałek/kosza. Stan kroku 1 jest checkpointem przed kodem interakcji.
 
 Krok 2 odbieramy w dwóch częściach: **2a — kategorie, zakładki, szablony i właściwy kontekst podglądów**, **2b — edytowalne parametry i dynamiczne klikalne schematy**. Priorytetem bieżącego zadania użytkownika jest nawigacja. W obu częściach nie zmieniamy mapy ani zasad symulacji; dopiero krok 3 podłączy polecenia edytora świata.
+
+Zaakceptowany wygląd, oryginalny STOP, odstępy oraz kwadratowe przyciski zapisano w `009d5ee6`.
+
+## Krok 2a — nawigacja
+
+`BuildWorkspaceNavigation` jest zwykłym obiektem prezentacji utworzonym przez istniejący ViewportPanel. Nie ma referencji do dokumentu mapy, narzędzia budowania ani historii poleceń. Rejestruje callbacki raz dla danego drzewa UI i odłącza je przy wymianie drzewa lub niszczeniu panelu.
+
+- Działają Drogi/Elementy/Teren oraz Odcinki/Skrzyżowania i Znaki/Światła/Przejścia/Spawny.
+- Drogi i Elementy pamiętają własną ostatnią zakładkę. Każda zakładka pamięta ostatni wybrany szablon przez bieżącą sesję Play Mode.
+- Wybór szablonu aktualizuje zaznaczenie kafelka, nagłówek, widoczny panel i podgląd. W katalogu oraz inspektorze widoczny jest jeden odpowiedni wariant, bez nakładania poprzednich paneli.
+- Podgląd przekroju pokazuje liczbę i kierunki pasów wybranego szablonu. Dla przejść 1->2/2->1 pokazuje jeszcze przekrój maksymalny; edytowalny kształt przebiegu pasa będzie częścią 2b. Skrzyżowania/ronda pokazują odpowiadające im renderowane miniatury; tory i zaczepy będą interaktywne w 2b.
+- Znaki pokazują właściwy SVG. Prędkość jest widoczna tylko dla B-33, a fikcyjny wariant końca nie pojawia się dla A-7 i STOP. Sygnalizator pieszy ma właściwy podgląd i nie pokazuje opcji strzałki pojazdów.
+- Teren ma pusty katalog i ukrywa poprzednie właściwości. Nie dodano narzędzi terenu. Symulacja jest niedostępna i nie udaje działającego trybu.
+- Pola parametrów, przyciski edycji przekroju oraz górne ustawienia świata nie mają jeszcze nowych powiązań. Następna część 2b doda lokalną edycję parametrów i schematów, a nie edycję mapy.
+
+Weryfikacja 2a: sprawdzono callbacki wszystkich 23 szablonów, pamięć kategorii/zakładek, jeden widoczny katalog i panel, właściwy SVG STOP oraz ponowne włączenie ViewportPanel. Referencja dokumentu i serializowana mapa pozostały identyczne. Potwierdzono postęp klatek (1 → 8186 i kolejne) oraz wygląd w 1920×1080. Kompilacja poprawna; po zatrzymaniu Play Mode konsola 0 błędów/ostrzeżeń. Nowa nawigacja oczekuje odbioru bez commita; 009d5ee6 zawiera wyłącznie poprzedni zaakceptowany krok wyglądu i drobne korekty odbioru.
+
+Krok 2a zaakceptowany z korektą wizualną: prostokątne głowice z daszkami i sylwetkami pieszych, P-10 równoległe do ruchu pojazdów, źródłowe D-6.svg i własny kursor dłoni na przyciskach. Podglądy są natywnymi elementami repaint-on-change. Rozpoczynamy część 2b.
