@@ -18,8 +18,19 @@ namespace TrafficSim.Persistence
         [DataMember(Name="crossings",Order=11)] public CrossingDto[] Crossings;
         [DataMember(Name="signalGroups",Order=12)] public SignalGroupDto[] SignalGroups;
         [DataMember(Name="signalHeads",Order=13)] public SignalHeadDto[] SignalHeads;
+        [DataMember(Name="trafficBoundaries",Order=14)] public TrafficBoundaryDto[] TrafficBoundaries;
         [DataMember(Name = "area", Order = 9)] public AreaDto Area;
         [DataMember(Name = "junctions",Order=10)] public JunctionDto[] Junctions;
+    }
+    [DataContract]
+    internal sealed class TrafficBoundaryDto
+    {
+        [DataMember(Name="id",IsRequired=true)] public string Id;
+        [DataMember(Name="road",IsRequired=true)] public string Road;
+        [DataMember(Name="end",IsRequired=true)] public string End;
+        [DataMember(Name="name",IsRequired=true)] public string Name;
+        [DataMember(Name="sourceWeight",IsRequired=true)] public double SourceWeight;
+        [DataMember(Name="destinationWeight",IsRequired=true)] public double DestinationWeight;
     }
     [DataContract]
     internal sealed class SignalGroupDto

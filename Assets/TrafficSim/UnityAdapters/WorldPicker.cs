@@ -7,7 +7,7 @@ using EntityId = TrafficSim.Core.EntityId;
 
 namespace TrafficSim.UnityAdapters
 {
-    public enum PickKind { Object, Road, Junction, Lane, Crossing, Handle, Sign, Signal }
+    public enum PickKind { Object, Road, Junction, Lane, Crossing, Handle, Sign, Signal, Boundary }
     public readonly struct PickHit
     {
         public EntityId OwnerId { get; }

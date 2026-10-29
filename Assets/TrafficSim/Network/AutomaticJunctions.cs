@@ -248,7 +248,7 @@ namespace TrafficSim.Network
             foreach(var id in changedIds){var g=RoadGeometry.Build((Road)final[id],cancellation:cancellation);if(!source.Area.Contains(g.Bounds.Min)||!source.Area.Contains(g.Bounds.Max))throw new ArgumentException("Przebudowana droga wychodzi poza mapę.");}
             foreach(var junction in junctions)
             {
-                var own=junction.Arms.ToHashSet();var without=document.WithEntities(document.Entities.Values.Where(e=>e.Id!=junction.Id&&!own.Contains(e.Id)&&!(e is LaneConnection c&&(own.Contains(c.From.RoadId)||own.Contains(c.To.RoadId)))&&!(e is SpeedLimit r&&own.Contains(r.RoadId))&&!(e is SignalHead h&&h.Kind==SignalKind.Vehicle&&own.Contains(h.Target))),document.Revision);
+                var own=junction.Arms.ToHashSet();var without=document.WithEntities(document.Entities.Values.Where(e=>e.Id!=junction.Id&&!own.Contains(e.Id)&&!(e is LaneConnection c&&(own.Contains(c.From.RoadId)||own.Contains(c.To.RoadId)))&&!(e is SpeedLimit r&&own.Contains(r.RoadId))&&!(e is SignalHead h&&h.Kind==SignalKind.Vehicle&&own.Contains(h.Target))&&!(e is TrafficBoundary b&&own.Contains(b.RoadId))),document.Revision);
                 JunctionRules.ValidatePlacement(without,junction,junction.Arms.Select(id=>(Road)final[id]).ToArray(),geometries[junction.Id],null);
             }
             JunctionRules.ValidateRoadEdits(document,changedIds.Where(id=>!document.Entities.Values.OfType<Junction>().Any(j=>j.Arms.Contains(id))).Select(id=>(Road)final[id]).ToArray());

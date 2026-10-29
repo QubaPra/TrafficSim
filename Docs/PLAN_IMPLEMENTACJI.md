@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-29. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane i zapisane w `afc8a0a`. E7 zamknięty po odbiorze; E8.1 i poprawki zaakceptowane w `95718c3`; E8.2 zaakceptowany w `88bf792`; E8.3a zaakceptowany w `8f23c40`; E8.3b zaakceptowany w `12a1f17`; E8.3c zaakceptowany, 326 zaliczonych testów i kontrola Play Mode; E8 zamknięty w udokumentowanym zakresie. E9.1 zaakceptowany i zapisany w `4e3998a9`; E9.2 zaimplementowany z poprawkami odbioru i uproszczeniem do presetów Liniowy/Gładki S; 365 zaliczonych testów i kontrola Play Mode uproszczonego UI, zaakceptowane przez użytkownika. E9.2 zapisano w `c2aed22`; E9.3 zaakceptowano: automatyczne podpory, przekrój i widok poziomów; 376 zaliczonych testów i kontrola Play Mode. E9.3 zapisano w `b321c55`; E10.1 zaakceptowano mechanicznie, 391 zaliczonych testów i kontrola Play Mode; poprawiono wygląd końca z opcjonalną liczbą. E10.1 zapisano w `ca22563`; E10.2 zaimplementowano, 405 zaliczonych testów pełnej regresji, 14 testów końcowej korekty, kontrola Play Mode i audyt bez powtórzeń. Zaakceptowano po poprawkach odbioru i zapisano w `390b397`. E10.3 zaimplementowano; 426/426 testów regresji, audyt jednego przebiegu bez duplikatów oraz kontrola Play Mode, w tym wyjście bez wyjątków. E10.3 zaakceptowano; drobne problemy wizualne azylu odłożono na później. E10.3 zapisano w `4c47908`. Uproszczone E10.4 zaimplementowano; 444/444 testów i kontrola Play Mode, zaakceptowano — grupy i ręczne stany sygnałów; następny E11.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-29. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane i zapisane w `afc8a0a`. E7 zamknięty po odbiorze; E8.1 i poprawki zaakceptowane w `95718c3`; E8.2 zaakceptowany w `88bf792`; E8.3a zaakceptowany w `8f23c40`; E8.3b zaakceptowany w `12a1f17`; E8.3c zaakceptowany, 326 zaliczonych testów i kontrola Play Mode; E8 zamknięty w udokumentowanym zakresie. E9.1 zaakceptowany i zapisany w `4e3998a9`; E9.2 zaimplementowany z poprawkami odbioru i uproszczeniem do presetów Liniowy/Gładki S; 365 zaliczonych testów i kontrola Play Mode uproszczonego UI, zaakceptowane przez użytkownika. E9.2 zapisano w `c2aed22`; E9.3 zaakceptowano: automatyczne podpory, przekrój i widok poziomów; 376 zaliczonych testów i kontrola Play Mode. E9.3 zapisano w `b321c55`; E10.1 zaakceptowano mechanicznie, 391 zaliczonych testów i kontrola Play Mode; poprawiono wygląd końca z opcjonalną liczbą. E10.1 zapisano w `ca22563`; E10.2 zaimplementowano, 405 zaliczonych testów pełnej regresji, 14 testów końcowej korekty, kontrola Play Mode i audyt bez powtórzeń. Zaakceptowano po poprawkach odbioru i zapisano w `390b397`. E10.3 zaimplementowano; 426/426 testów regresji, audyt jednego przebiegu bez duplikatów oraz kontrola Play Mode, w tym wyjście bez wyjątków. E10.3 zaakceptowano; drobne problemy wizualne azylu odłożono na później. E10.3 zapisano w `4c47908`. Uproszczone E10.4 zaimplementowano; 444/444 testów i kontrola Play Mode, zaakceptowano — grupy i ręczne stany sygnałów; E10.4 zapisano w `e21d5d5`; E11 zaimplementowano w doprecyzowanym zakresie; 24 testy modułu, 468/468 pełnej regresji oraz kontrola Play Mode; zaakceptowano. Makieta HTML E12 została uzgodniona; checkpoint przed rozpoczęciem przenoszenia UI do Unity.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -19,8 +19,8 @@ Aktywna lista etapów:
 - [x] E7 — uniwersalne skrzyżowania: niezależne wloty, obrys i pobocza, edycja ręczna, automatyka i wyspy (zaakceptowany w opisanych granicach).
 - [x] E8 — ronda i złożone połączenia zbudowane z tego samego modelu.
 - [ ] E9 — wysokości, mosty i wiadukty.
-- [ ] E10 — znaki, przejścia i sygnalizacja.
-- [ ] E11 — źródła, ujścia i kotwice pomiarów.
+- [x] E10 — znaki, przejścia i ręczna sygnalizacja (zaakceptowane; programy odłożone).
+- [x] E11 — punkty pojawiania/znikania i względne wagi (kotwice pomiarów odłożone).
 - [ ] E12 — pełny interfejs i wygoda edycji.
 - [ ] E13 — niezawodny zapis i odzyskiwanie.
 - [ ] E14 — duże mapy i wydajność.
@@ -465,20 +465,26 @@ Odbiór: zmiana limitu wpływa na dane sieci; przestawienie grafiki znaku nie zr
 
 **Odłożone decyzją użytkownika — po ukończeniu budowania dróg, przed symulacją pojazdów:** edytor programów i faz, czasy, automatyczne przełączanie, okresy międzyzielone, pełna kontrola kolizji z pieszymi i dopuszczonych warunkowo ruchów. To osobna bramka przed uruchomieniem ruchu, nie warunek odbioru bieżącego E10.4.
 
-### E11 — granice ruchu i kotwice przyszłych pomiarów
+### E11 — końcowe punkty ruchu i względne wagi
 
-Zadania:
+Stan: zaakceptowane przez użytkownika; 24/24 testy modułu i 468/468 pełnej regresji, kontrola Play Mode. Zapis v18, migracja v17, kompilator v15. [Obsługa i granice](TRAFFIC_BOUNDARIES.md).
 
-- Umieszczanie i edycja źródeł oraz ujść na końcach pasów albo kontrolowanych przedziałach.
-- Typy granic: brzeg obszaru, generator lokalny i przyszła strefa podróży; nie wymuszać jednego punktu dla całego miasta.
-- Definicja miejsc przyszłych detektorów: przekrój, odcinek i obszar kolejki.
-- Sprawdzenie zgodności kierunku, osiągalności wybranych ujść i brakujących wyjazdów.
-- W dokumencie mapy tylko infrastruktura i kotwice. Godzinowe natężenia, macierze OD i rozkłady kierowców należą do przyszłego scenariusza.
-- Widok diagnostyczny dostępności źródło-ujście bez generowania pojazdów.
+Zakres doprecyzowany przez użytkownika: końce dróg służą przyszłemu pojawianiu i znikaniu aut oraz jako początki i cele tras. Bez pojazdów, generatora czasowego ani pomiarów w tym kroku.
 
-Odbiór: po podziale drogi źródło i kotwica pomiaru pozostają na właściwym pasie i pozycji. Można wskazać przypadek źródła bez osiągalnego ujścia.
+- Punkt przypisany do końca drogi; rzeczywiste wolne pasy źródłowe/docelowe wynikają z kierunków i uprawnień. Jeden koniec może obsługiwać obie role.
+- Względna waga źródła i opcjonalnie atrakcyjność celu; 0 wyłącza rolę w przyszłym wyborze. Waga należy do punktu, a nie do każdego pasa osobno. Godzinowe natężenia, macierze OD i rozkłady kierowców należą do przyszłego scenariusza.
+- Wybór źródeł i osiągalnych celów z normalizacją wag, z zachowaniem klasy pojazdu przez całą trasę. Kontrolna ścieżka grafu bez generowania ruchu.
+- Zapis, historia, zachowanie ID, końca i wag przy podziale/scalaniu oraz przebudowie. Nie przenosić po cichu punktu do środka scalonej drogi.
+- Celowo oznaczony koniec nie jest brakiem kontynuacji. Nieprawidłowe punkty, brak aktywnych źródeł/celów i źródła bez osiągalnego celu mają diagnostykę szkicu/gotowości.
+- Kontekstowy panel i znaczniki źródła/celu; diagnostyka dostępności bez pojazdów.
+
+**Odłożone do symulacji decyzją użytkownika:** kotwice/detektory pomiarów (liczba przejazdów, prędkości, czasy, kolejki). Nie dodawać obecnie encji pomiarowych ani pustych modułów. Strefy podróży, generatory w środku obszaru i przedziały emisji są późniejszym rozszerzeniem, nie bieżącą końcówką drogi.
+
+Odbiór: na końcach sieci można oznaczyć źródła i cele, ustawić różne wagi, uzyskać osiągalne cele oraz cofnąć/zapisać zmiany. Podział zachowuje punkty na właściwych zewnętrznych końcach. Nieosiągalny cel i brak właściwego kierunku są wykrywane.
 
 ### E12 — pełny interfejs i wygoda edycji
+
+Uzgodniony wzorzec: [makieta HTML](Prototypes/road-editor/index.html) i [decyzje UI](Prototypes/road-editor/UI_DECISIONS.md). Migracja w czterech odbieranych krokach: (1) wygląd i układ, (2) interakcje UI i dynamiczne podglądy, (3) podłączenie istniejących operacji edytora partiami, (4) dopracowanie integracji oraz usunięcie zastąpionego UI i tymczasowych narzędzi przeglądarkowych. Checkpoint zapisuje grę i makietę przed zmianami UI w Unity.
 
 Zadania:
 
@@ -662,7 +668,7 @@ Docelowo rozdzielić trzy artefakty:
 2. `Scenario`: potoki w czasie, macierze źródło-cel, typy pojazdów, parametry kierowców, programy sterowania i zakłócenia.
 3. `Experiment`: wersje mapy/scenariusza/backendu, konfiguracja, krok czasu, ziarna losowości, rozgrzewka, czas obserwacji i wyniki.
 
-Teraz wdrożyć mapę, kotwice pomiarów i ich trwałe ID. Dla pozostałych opracować minimalny kontrakt; nie budować pustego panelu analiz.
+Teraz wdrożyć mapę i trwałe ID punktów ruchu. Kotwice pomiarów odłożono decyzją użytkownika do symulacji; nie tworzyć ich teraz ani nie budować pustego panelu analiz.
 
 Przyszła kolejność badawcza:
 
@@ -703,7 +709,7 @@ Snapshot do przyszłej symulacji powinien zawierać:
 - Poprzedniki/następniki, dozwolone zmiany pasa i przedziały dostępności.
 - Ruchy w węzłach, strefy konfliktu i reguły.
 - Grupy sygnałowe, kontrolery i referencje programów.
-- Granice, kotwice pomiarowe i mapowanie do autorskich ID.
+- Granice ruchu i mapowanie do autorskich ID; kotwice pomiarów dopiero przy symulacji.
 - Wersję schematu, hash wejścia, wersję kompilatora i konfigurację aproksymacji.
 - Diagnostykę i wykaz przyjętych wartości domyślnych.
 
@@ -823,7 +829,7 @@ Orientacyjny nakład dla jednej doświadczonej osoby pracującej pełnoetatowo:
 - [ ] Page Up / Down, najazdy, prześwit i wybieranie poziomu działają.
 - [ ] Znaki, przejścia i sygnały zapisują semantyczne reguły, nie tylko modele.
 - [ ] Można grupować światła i ręcznie ustawiać ich kolor; programy i fazy są osobną bramką przed symulacją pojazdów.
-- [ ] Źródła/ujścia i kotwice przyszłych pomiarów pozostają poprawne po edycji.
+- [ ] Końcowe punkty źródeł/celów i ich wagi pozostają poprawne po edycji. Pomiary odłożone.
 - [ ] Undo/redo działa dla wszystkich operacji topologicznych i grupowych.
 - [ ] Zapis, otwarcie, autozapis, odzyskanie i migracja przechodzą testy.
 - [ ] Walidator rozróżnia błąd geometrii, ostrzeżenie jakości i brak gotowości do symulacji.

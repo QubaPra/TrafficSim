@@ -16,7 +16,7 @@ namespace TrafficSim.Network
         public IReadOnlyList<RoadStationRemap> Remapping { get; }
         public string Summary { get; }
         internal JunctionEditPlan(MapDocument source,Junction junction,IEnumerable<MapEntity> upserts,IEnumerable<EntityId> deletes,string summary,Dictionary<EntityId,JunctionGeometry> geometries,IEnumerable<RoadStationRemap> remapping=null)
-        {Source=source;Junction=junction;Remapping=Array.AsReadOnly((remapping??Array.Empty<RoadStationRemap>()).ToArray());var values=upserts.ToList();foreach(var crossing in PedestrianCrossings.Remap(source,Remapping,values.OfType<PedestrianCrossing>().Select(c=>c.Id).ToHashSet()))if(!values.Any(e=>e.Id==crossing.Id))values.Add(crossing);Upserts=Array.AsReadOnly(values.OrderBy(e=>e.Id).ToArray());Deletes=TrafficSignals.DependentDeletes(source,deletes);Summary=summary;Geometries=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,JunctionGeometry>(geometries);}
+        {Source=source;Junction=junction;Remapping=Array.AsReadOnly((remapping??Array.Empty<RoadStationRemap>()).ToArray());var values=upserts.ToList();foreach(var crossing in PedestrianCrossings.Remap(source,Remapping,values.OfType<PedestrianCrossing>().Select(c=>c.Id).ToHashSet()))if(!values.Any(e=>e.Id==crossing.Id))values.Add(crossing);foreach(var boundary in TrafficBoundaries.Remap(source,Remapping,values))values.Add(boundary);Upserts=Array.AsReadOnly(values.OrderBy(e=>e.Id).ToArray());Deletes=TrafficBoundaries.DependentDeletes(source,TrafficSignals.DependentDeletes(source,deletes),values);Summary=summary;Geometries=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,JunctionGeometry>(geometries);}
         public MapDocument Apply(MapDocument source,long revision)
         {if(!ReferenceEquals(source,Source))throw new InvalidOperationException("Mapa zmieniła się. Ponów edycję węzła.");var ids=Upserts.Select(e=>e.Id).ToHashSet();return source.WithEntities(source.Entities.Values.Where(e=>!Deletes.Contains(e.Id)&&!ids.Contains(e.Id)).Concat(Upserts),revision);}
     }
@@ -310,7 +310,7 @@ namespace TrafficSim.Network
             foreach(var road in upserts.Values.OfType<Road>()){var g=RoadGeometry.Build(road);if(!map.Area.Contains(g.Bounds.Min)||!map.Area.Contains(g.Bounds.Max))throw new ArgumentException("Przebudowana nawierzchnia wychodzi poza mapę.");}
             foreach(var j in junctions.Values)
             {
-                var own=j.OwnedRoads.ToHashSet();var without=final.WithEntities(final.Entities.Values.Where(e=>e.Id!=j.Id&&!own.Contains(e.Id)&&!(e is LaneConnection c&&(own.Contains(c.From.RoadId)||own.Contains(c.To.RoadId)))&&!(e is SpeedLimit r&&own.Contains(r.RoadId))&&!(e is SignalHead h&&h.Kind==SignalKind.Vehicle&&own.Contains(h.Target))),final.Revision);
+                var own=j.OwnedRoads.ToHashSet();var without=final.WithEntities(final.Entities.Values.Where(e=>e.Id!=j.Id&&!own.Contains(e.Id)&&!(e is LaneConnection c&&(own.Contains(c.From.RoadId)||own.Contains(c.To.RoadId)))&&!(e is SpeedLimit r&&own.Contains(r.RoadId))&&!(e is SignalHead h&&h.Kind==SignalKind.Vehicle&&own.Contains(h.Target))&&!(e is TrafficBoundary b&&own.Contains(b.RoadId))),final.Revision);
                 var roads=j.OwnedRoads.Select(id=>(Road)final.Entities[id]).ToArray();JunctionRules.ValidatePlacement(without,j,roads,geometries[j.Id],null);
             }
             return plan;

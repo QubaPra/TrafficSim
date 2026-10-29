@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Makieta edytora dróg</title>
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="vendor/lucide.min.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main id="workspace" aria-label="Makieta edytora dróg">
+    <div id="world-tilt">
+      <svg id="world" viewBox="0 0 1600 1000" aria-label="Tło mapy">
+        <defs>
+          <pattern id="grid-pattern" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#aab9ae" stroke-width=".65" opacity=".19"/></pattern>
+          <filter id="deck-shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="5" dy="15" stdDeviation="6" flood-opacity=".45"/></filter>
+        </defs>
+        <g id="camera"><rect id="ground" x="-12000" y="-12000" width="24000" height="24000" fill="#303b35"/><rect id="grid" x="-12000" y="-12000" width="24000" height="24000" fill="url(#grid-pattern)" pointer-events="none"/><g opacity=".75"><path d="M320 510H790Q920 510 1010 700M790 510Q960 460 1230 460M560 260L630 690" fill="none" stroke="#93a197" stroke-width="32"/><path d="M320 510H790Q920 510 1010 700M790 510Q960 460 1230 460M560 260L630 690" fill="none" stroke="#424e4e" stroke-width="28"/><path d="M320 510H790Q920 510 1010 700M790 510Q960 460 1230 460M560 260L630 690" fill="none" stroke="#d5ddd3" stroke-width="1" stroke-dasharray="7 7"/><circle cx="1030" cy="730" r="52" fill="#424e4e" stroke="#a2afa0"/><circle cx="1030" cy="730" r="30" fill="#718369" stroke="#d5ddcf"/></g></g>
+      </svg>
+    </div>
+
+    <header class="mode-switch glass" aria-label="Tryb gry">
+      <button class="active" id="build-mode" aria-pressed="true" title="Budowa"><i data-lucide="construction"></i><span>Budowa</span></button>
+      <button id="simulation-mode" title="Symulacja — przyszły etap" aria-disabled="true"><i data-lucide="car-front"></i><span>Symulacja</span></button>
+    </header>
+
+    <nav class="build-settings glass" aria-label="Ustawienia budowania">
+      <button id="grid-toggle" class="icon-button active" aria-label="Siatka" aria-pressed="true" title="Siatka · G"><i data-lucide="grid-2x2"></i></button>
+      <label class="grid-size" title="Rozmiar siatki i krok przyciągania"><input id="grid-size" type="number" min="1" max="50" value="5" step="1" aria-label="Rozmiar siatki w metrach"><span>m</span></label>
+      <span class="divider"></span>
+      <button id="snap-grid" class="icon-button active" aria-label="Przyciąganie do siatki" aria-pressed="true" title="Przyciąganie do siatki · H"><i data-lucide="magnet"></i></button>
+      <button id="snap-road" class="icon-button active" aria-label="Przyciąganie do dróg" aria-pressed="true" title="Przyciąganie do dróg · Alt chwilowo wyłącza"><i data-lucide="link-2"></i></button>
+      <button id="connections-toggle" class="icon-button active" aria-label="Podgląd połączeń i ścieżek" aria-pressed="true" title="Połączenia i ścieżki"><i data-lucide="waypoints"></i></button>
+      <button id="auto-junctions" class="icon-button active" aria-label="Automatyczne skrzyżowania" aria-pressed="true" title="Automatyczne skrzyżowania"><i data-lucide="git-merge"></i></button>
+      <span class="divider"></span>
+      <button id="fullscreen" class="icon-button" aria-label="Pełny ekran" title="Pełny ekran"><i data-lucide="maximize"></i></button>
+    </nav>
+
+    <div class="view-switch glass" role="group" aria-label="Widok kamery">
+      <button id="view-2d" class="active" aria-pressed="true" title="Widok z góry · V"><i data-lucide="square"></i>2D</button>
+      <button id="view-3d" aria-pressed="false" title="Pochylony podgląd · V"><i data-lucide="box"></i>3D</button>
+    </div>
+
+    <aside id="library" class="glass panel" aria-label="Biblioteka elementów">
+      <nav class="categories" aria-label="Kategorie">
+        <button data-category="roads" class="active" aria-pressed="true"><i data-lucide="route"></i><span>Drogi</span></button>
+        <button data-category="elements" aria-pressed="false"><i data-lucide="traffic-cone"></i><span>Elementy</span></button>
+        <button data-category="terrain" aria-pressed="false"><i data-lucide="mountain"></i><span>Teren</span></button>
+      </nav>
+      <div class="library-heading"><h1 id="library-title">Drogi</h1></div>
+      <div id="subcategories" class="subcategories"></div>
+      <div id="catalog" class="catalog"></div>
+    </aside>
+
+    <aside id="inspector" class="glass panel" aria-label="Właściwości">
+      <header class="inspector-heading"><div><h2 id="object-title">Droga 1+1</h2></div><div id="header-properties"></div></header>
+      <div id="properties" class="properties"></div>
+    </aside>
+
+    <div class="map-actions glass" aria-label="Mapa i historia">
+      <button id="file-menu-button" class="icon-button" aria-label="Plik mapy" title="Mapa: zapisz lub otwórz"><i data-lucide="folder-open"></i></button>
+      <span class="divider"></span>
+      <button id="undo" class="icon-button" aria-label="Cofnij" title="Cofnij · Ctrl+Z"><i data-lucide="undo-2"></i></button>
+      <button id="redo" class="icon-button" aria-label="Ponów" title="Ponów · Ctrl+Y"><i data-lucide="redo-2"></i></button>
+      <span class="divider"></span>
+    </div>
+    <div id="file-menu" class="popover glass" hidden>
+      <button id="save-map"><i data-lucide="download"></i>Zapisz konfigurację <kbd>Ctrl S</kbd></button>
+      <button id="open-map"><i data-lucide="upload"></i>Otwórz konfigurację</button>
+      <button id="restore-demo"><i data-lucide="rotate-ccw"></i>Przywróć ustawienia</button>
+    </div>
+    <input type="file" id="map-file" accept="application/json,.json" hidden>
+
+    <div id="toast" class="glass" role="status" hidden></div>
+    <noscript>Makieta wymaga włączonego JavaScript.</noscript>
+  </main>
+</body>
+</html>

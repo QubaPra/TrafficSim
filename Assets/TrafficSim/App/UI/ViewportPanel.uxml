@@ -51,6 +51,7 @@
             </ui:Foldout>
             <ui:Foldout name="elevationPanel" text="Profil wysokości" value="false" class="hidden" />
             <ui:Foldout name="junctionTrafficPanel" text="Pierwszeństwo i zatrzymanie" value="false" class="hidden" />
+            <ui:Foldout name="boundaryPanel" text="Punkty ruchu" value="false" class="hidden" />
             <ui:Foldout name="signalPanel" text="Sygnalizacja" value="false" class="hidden" />
         <ui:Foldout name="crossingPanel" text="Przejścia dla pieszych" value="false" class="hidden" />
             <ui:Foldout name="speedPanel" text="Znaki prędkości" value="false" class="hidden" />
@@ -58,7 +59,7 @@
             <ui:VisualElement name="networkPanel" class="hidden">
                 <ui:VisualElement class="row">
                     <ui:Button name="compileDraft" text="Sprawdź szkic" focusable="false" />
-                    <ui:Button name="compileReady" text="Gotowość sieci" tooltip="Otwarte końce wymagają kontynuacji. Docelowe źródła i ujścia ruchu pojawią się w E11." focusable="false" />
+                    <ui:Button name="compileReady" text="Gotowość sieci" tooltip="Otwarte końce wymagają kontynuacji lub punktu ruchu. Sprawdza także osiągalność celów; programy świateł pozostają do przygotowania symulacji." focusable="false" />
                 </ui:VisualElement>
                 <ui:Label name="networkSummary" text="Sprawdź aktualny szkic." class="help" />
                 <ui:Button name="networkDetailsToggle" text="Szczegóły" focusable="false" />

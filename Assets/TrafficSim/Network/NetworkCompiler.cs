@@ -110,6 +110,7 @@ namespace TrafficSim.Network
                 catch(ArgumentException e){Issue(NetworkSeverity.Error,"JunctionGeometry",junction.Id,e.Message);}
             }
             foreach(var conflict in RoadClearance.Analyze(map,prepared:physicalGeometry,preparedJunctions:physicalJunctions))Issue(options.SimulationReadiness?NetworkSeverity.Error:NetworkSeverity.Warning,conflict.Code,conflict.First,conflict.Message);
+            var boundaryGeometry=TrafficBoundaries.Analyze(map,issues,options.SimulationReadiness);var compiledBoundaries=Array.AsReadOnly(boundaryGeometry.Where(g=>g.Valid).Select(g=>new CompiledTrafficBoundary(g,laneIndex)).ToArray());foreach(var g in boundaryGeometry.Where(g=>g.Valid))foreach(var p in g.Sources.Concat(g.Destinations))used.Add((p.RoadId,p.LaneId,p.End));
             var ports=new RoadPorts(roads,r=>axes[r.Id],preferred:map.Entities.Values.OfType<LaneConnection>(),junctions:map.Entities.Values.OfType<Junction>());int open=0;
             foreach(var port in ports.Ports)
             {
@@ -139,8 +140,9 @@ namespace TrafficSim.Network
             foreach(var e in sorted){int a=Root(e.From),b=Root(e.To);if(a!=b)parent[b]=a;}
             int components=sorted.SelectMany(e=>new[]{e.From,e.To}).Select(Root).Distinct().Count();if(components>1)Issue(NetworkSeverity.Warning,"DisconnectedComponents",map.Id,$"Sieć ma {components} odłączonych składowych pasów.");
             string hash=Fingerprint(map,options,lanes,nodes,sorted,speeds,movements,conflicts,compiledIslands);
-            bool geometryError=issues.Any(i=>i.Severity==NetworkSeverity.Error&&i.Code!="OpenPort"&&i.Code!="EmptyNetwork"&&i.Code!="UnconfiguredPriority"&&i.Code!="StopLineOutsideApproach"&&i.Code!="RoundaboutEntryPriority"&&i.Code!="InvalidCrossing"&&i.Code!="StopLineOnCrossing"&&i.Code!="ManualSignalsOnly");
-            var snapshot=geometryError?null:new NetworkSnapshot(map,lanes.ToArray(),nodes.ToArray(),sorted,offsets,speeds.ToArray(),hash,movements.ToArray(),conflicts.ToArray(),compiledIslands.ToArray(),speedSections,controls,precedence,pedestrianCrossings,signals);
+            bool geometryError=issues.Any(i=>i.Severity==NetworkSeverity.Error&&i.Code!="OpenPort"&&i.Code!="EmptyNetwork"&&i.Code!="UnconfiguredPriority"&&i.Code!="StopLineOutsideApproach"&&i.Code!="RoundaboutEntryPriority"&&i.Code!="InvalidCrossing"&&i.Code!="StopLineOnCrossing"&&i.Code!="ManualSignalsOnly"&&i.Code!="InvalidTrafficBoundary");
+            var snapshot=geometryError?null:new NetworkSnapshot(map,lanes.ToArray(),nodes.ToArray(),sorted,offsets,speeds.ToArray(),hash,movements.ToArray(),conflicts.ToArray(),compiledIslands.ToArray(),speedSections,controls,precedence,pedestrianCrossings,signals,compiledBoundaries);
+            if(snapshot!=null)TrafficBoundaries.Diagnose(snapshot,issues,options.SimulationReadiness);
             return new NetworkCompilation(snapshot,issues,components,snapshot!=null&&lanes.Count>0&&open==0&&!issues.Any(i=>i.Severity==NetworkSeverity.Error));
         }
         private static string Fingerprint(MapDocument map,NetworkCompileOptions options,List<CompiledLane> lanes,List<NetworkNode> nodes,NetworkEdge[] edges,List<CompiledSpeedLimit> speeds,List<CompiledJunctionMovement> movements,List<JunctionConflict> conflicts,List<CompiledJunctionIsland> compiledIslands)
@@ -156,6 +158,7 @@ namespace TrafficSim.Network
                 writer.Write(speeds.Count);foreach(var s in speeds){writer.Write(s.Id.ToString());writer.Write(s.Lane);writer.Write(s.Station);writer.Write((int)s.Kind);writer.Write(s.MetresPerSecond.Value.HasValue);if(s.MetresPerSecond.Value.HasValue)writer.Write(s.MetresPerSecond.Value.Value);writer.Write((int)s.MetresPerSecond.Status);writer.Write(s.MetresPerSecond.Source??"");}
                 foreach(var junction in map.Entities.Values.OfType<Junction>().OrderBy(j=>j.Id))
                 {writer.Write(junction.Id.ToString());writer.Write(junction.Controls.Count);foreach(var c in junction.Controls.OrderBy(c=>c.Id)){writer.Write(c.Id.ToString());writer.Write(c.Approach.ToString());writer.Write(c.Lane?.ToString()??"");writer.Write((int)c.Priority);writer.Write(c.StopSetback.HasValue);if(c.StopSetback.HasValue)writer.Write(c.StopSetback.Value);}}
+                var boundaries=map.Entities.Values.OfType<TrafficBoundary>().OrderBy(b=>b.Id).ToArray();writer.Write(boundaries.Length);foreach(var b in boundaries){writer.Write(b.Id.ToString());writer.Write(b.RoadId.ToString());writer.Write((int)b.End);writer.Write(b.SourceWeight);writer.Write(b.DestinationWeight);}
                 var groups=map.Entities.Values.OfType<SignalGroup>().OrderBy(g=>g.Id).ToArray();writer.Write(groups.Length);foreach(var g in groups){writer.Write(g.Id.ToString());writer.Write((int)g.Kind);writer.Write((int)g.Aspect);}
                 var heads=map.Entities.Values.OfType<SignalHead>().OrderBy(h=>h.Id).ToArray();writer.Write(heads.Length);foreach(var h in heads){writer.Write(h.Id.ToString());writer.Write((int)h.Kind);writer.Write(h.Target.ToString());writer.Write(h.Stage);writer.Write(h.Group?.ToString()??"");writer.Write((int)h.Aspect);}
                 var crossings=map.Entities.Values.OfType<PedestrianCrossing>().OrderBy(c=>c.Id).ToArray();writer.Write(crossings.Length);foreach(var c in crossings){writer.Write(c.Id.ToString());writer.Write(c.RoadId.ToString());writer.Write(c.Station);writer.Write(c.Width);writer.Write(c.Refuge);}
