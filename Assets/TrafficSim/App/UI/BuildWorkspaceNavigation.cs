@@ -50,6 +50,7 @@ namespace TrafficSim.App
             { "crossings", "buildCrossingCatalog" }, { "spawns", "buildSpawnCatalog" }
         };
         private readonly VisualElement root;
+        private readonly BuildWorkspaceProperties properties;
         private readonly List<(Button button, Action callback)> subscriptions = new List<(Button, Action)>();
         private readonly Dictionary<string, string> choices = new Dictionary<string, string>
         {
@@ -81,6 +82,7 @@ namespace TrafficSim.App
                 artwork.style.left = artwork.style.right = artwork.style.top = artwork.style.bottom = 0;
                 thumbnail.Add(artwork);
             }
+            properties = new BuildWorkspaceProperties(root, SelectTemplate);
             Render();
         }
         private void Bind(string name, Action callback)
@@ -127,85 +129,15 @@ namespace TrafficSim.App
             var entry = Templates.First(t => t.Id == SelectedTemplate);
             foreach (var template in Templates) Active("template-" + template.Id, choices[template.Page] == template.Id);
             root.Q<Label>(className: "build-object-title").text = entry.Title;
-            var header = root.Q(className: "build-header");
-            header.Q(className: "build-field").EnableInClassList("build-hidden", entry.Page != "segments");
             Visible(entry.Panel, true);
-            if (entry.Page == "segments") RoadPreview(entry);
-            if (entry.Page == "junctions") JunctionPreview(entry);
-            if (entry.Page == "signs") SignPreview(entry);
-            if (entry.Page == "signals") SignalPreview(entry);
-            if (entry.Page == "crossings")
-            {
-                var old = root.Q(entry.Panel).Q(className: "build-element-preview");
-                if (!(old is BuildCrossingPreview))
-                { var artwork = new BuildCrossingPreview(); artwork.AddToClassList("build-element-preview"); old.parent.Insert(old.parent.IndexOf(old), artwork); old.RemoveFromHierarchy(); }
-            }
+            properties.Show(entry.Id, entry.Page, entry.Panel, entry.Sign, entry.Forward, entry.Backward, entry.Arms);
         }
-        private static void Value(VisualElement parent, string title, string value)
-        {
-            foreach (var field in parent.Query<VisualElement>(className: "build-field").ToList())
-                if (field.Q<Label>(className: "build-field-label")?.text == title)
-                    field.Q(className: "build-value").Q<Label>().text = value;
-        }
-        private static void FieldVisible(VisualElement parent, string title, bool show)
-        {
-            foreach (var field in parent.Query<VisualElement>(className: "build-field").ToList())
-                if (field.Q<Label>(className: "build-field-label")?.text == title) field.EnableInClassList("build-hidden", !show);
-        }
-        private void RoadPreview(Template entry)
-        {
-            var panel = root.Q(entry.Panel);
-            var strips = panel.Q(className: "build-road-strips");
-            strips.Clear();
-            double total = 1.5 + 3.5 * (entry.Forward + entry.Backward) + (entry.Backward > 0 ? 0.15 : 0);
-            float scale = 250f / Mathf.Max(14, (float)total);
-            void Strip(string style, float width, string icon = null)
-            {
-                var element = new VisualElement(); element.AddToClassList("build-strip"); element.AddToClassList(style);
-                element.style.width = width * scale;
-                if (icon != null) { var arrow = new VisualElement(); arrow.AddToClassList("build-icon"); arrow.AddToClassList("icon-" + icon); element.Add(arrow); }
-                strips.Add(element);
-            }
-            Strip("build-shoulder", .75f); strips[0].AddToClassList("build-strip-selected");
-            for (int i = 0; i < entry.Backward; i++) Strip("build-driving", 3.5f, "arrow-right");
-            if (entry.Backward > 0) Strip("build-centerline", .15f);
-            for (int i = 0; i < entry.Forward; i++) Strip("build-driving", 3.5f, "arrow-left");
-            Strip("build-shoulder", .75f);
-            panel.Q<Label>(className: "build-dimension").text = total.ToString("0.##", CultureInfo.InvariantCulture) + " m";
-            Value(panel, "Typ", "Pobocze"); Value(panel, "Szerokość", "0.75");
-        }
-        private void JunctionPreview(Template entry)
-        {
-            var panel = root.Q(entry.Panel);
-            var preview = panel.Q(className: "build-junction-placeholder");
-            foreach (var template in Templates.Where(t => t.Page == "junctions")) preview.RemoveFromClassList("thumb-" + template.Id);
-            preview.RemoveFromClassList("preview-junction"); preview.RemoveFromClassList("preview-roundabout");
-            preview.AddToClassList("thumb-" + entry.Id);
-            Value(panel, "Liczba wlotów", entry.Arms.ToString(CultureInfo.InvariantCulture));
-            Value(panel, "Liczba pasów", (entry.Forward + entry.Backward).ToString(CultureInfo.InvariantCulture));
-        }
-        private void SignPreview(Template entry)
-        {
-            var panel = root.Q(entry.Panel);
-            var face = panel.Q(className: "build-sign-face");
-            foreach (var name in face.GetClasses().Where(c => c.StartsWith("sign-", StringComparison.Ordinal)).ToArray()) face.RemoveFromClassList(name);
-            face.AddToClassList("sign-" + entry.Sign);
-            FieldVisible(panel, "Wariant", entry.Id != "yield" && entry.Id != "stop");
-            foreach (var section in panel.Query<VisualElement>(className: "build-section").ToList())
-                if (section.Q<Label>(className: "build-section-title")?.text == "Prędkość") section.EnableInClassList("build-hidden", entry.Id != "speed");
-        }
-        private void SignalPreview(Template entry)
-        {
-            var panel = root.Q(entry.Panel); bool pedestrian = entry.Id == "pedestrian-signal";
-            FieldVisible(panel, "Zielona strzałka w prawo", !pedestrian);
-            var old = panel.Q(className: "build-element-preview");
-            var preview = new BuildSignalPreview(pedestrian); preview.AddToClassList("build-element-preview");
-            old.parent.Insert(old.parent.IndexOf(old), preview); old.RemoveFromHierarchy();
-        }
+        public bool HasTextFocus(VisualElement focus) => properties.HasTextFocus(focus);
         public void Dispose()
         {
             foreach (var binding in subscriptions) binding.button.clicked -= binding.callback;
             subscriptions.Clear();
+            properties.Dispose();
         }
     }
 }

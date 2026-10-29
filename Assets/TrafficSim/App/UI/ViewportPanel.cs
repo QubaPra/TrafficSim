@@ -169,7 +169,7 @@ namespace TrafficSim.App
             get
             {
                 var focus = root?.focusController?.focusedElement as VisualElement;
-                return focus != null && (levelHeight.Contains(focus) || width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true || boundaries?.HasTextFocus(focus)==true || signals?.HasTextFocus(focus)==true || crossings?.HasTextFocus(focus)==true || traffic?.HasTextFocus(focus)==true || speeds?.HasTextFocus(focus)==true || elevation?.HasTextFocus(focus)==true || physical?.HasTextFocus(focus)==true || mapFiles?.HasTextFocus(focus)==true);
+                return focus != null && (buildNavigation?.HasTextFocus(focus)==true || levelHeight.Contains(focus) || width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true || boundaries?.HasTextFocus(focus)==true || signals?.HasTextFocus(focus)==true || crossings?.HasTextFocus(focus)==true || traffic?.HasTextFocus(focus)==true || speeds?.HasTextFocus(focus)==true || elevation?.HasTextFocus(focus)==true || physical?.HasTextFocus(focus)==true || mapFiles?.HasTextFocus(focus)==true);
             }
         }
         public void ReleaseTextFocus() => root?.focusController?.focusedElement?.Blur();

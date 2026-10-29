@@ -7,6 +7,7 @@ namespace TrafficSim.App
     internal abstract class BuildTrafficPreview : VisualElement
     {
         protected Painter2D Painter;
+        protected bool ExternalPedestrianArtwork;
         private float sx, sy;
         protected BuildTrafficPreview()
         {
@@ -20,7 +21,7 @@ namespace TrafficSim.App
             };
         }
         protected abstract void Draw();
-        protected Vector2 P(float x, float y) => new Vector2(x * sx, y * sy);
+        protected Vector2 P(float x, float y) => new Vector2(contentRect.x + x * sx, contentRect.y + y * sy);
         protected static Color C(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c; }
         protected void Box(float x, float y, float w, float h, Color color)
         {
@@ -54,7 +55,7 @@ namespace TrafficSim.App
                 var lit = C(on ? color == "red" ? "#f04b40" : color == "yellow" ? "#ffc341" : "#41d98b" : "#30403a");
                 float cx = x + 26 * scale;
                 if (!pedestrian) Circle(cx, cy, 16 * scale, lit);
-                else
+                else if (!ExternalPedestrianArtwork)
                 {
                     Circle(cx, cy - 11 * scale, 3.3f * scale, lit);
                     if (color == "red")
@@ -88,7 +89,24 @@ namespace TrafficSim.App
     {
         public bool Pedestrian, ArrowPresent, ArrowOn;
         public string SignalState = "red";
-        public BuildSignalPreview(bool pedestrian) { Pedestrian = pedestrian; }
+        public BuildSignalPreview(bool pedestrian)
+        {
+            Pedestrian = pedestrian; ExternalPedestrianArtwork = pedestrian;
+            if (!pedestrian) return;
+            for (int i = 0; i < 2; i++)
+            {
+                var glyph = new VisualElement { pickingMode = PickingMode.Ignore }; glyph.AddToClassList("build-pedestrian-glyph"); glyph.AddToClassList(i == 0 ? "pedestrian-red" : "pedestrian-green"); Add(glyph);
+            }
+            RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    var glyph = this[i]; glyph.style.width = Length.Percent(23f / 290 * 100); glyph.style.height = Length.Percent(32f / 195 * 100);
+                    glyph.style.left = Length.Percent(133.5f / 290 * 100); glyph.style.top = Length.Percent((42 + i * 51) / 195f * 100);
+                    glyph.style.unityBackgroundImageTintColor = C(SignalState == (i == 0 ? "red" : "green") ? i == 0 ? "#f04b40" : "#41d98b" : "#30403a");
+                }
+            });
+        }
         protected override void Draw() => Head(119, Pedestrian ? 31 : 9, 1, Pedestrian, SignalState, ArrowPresent, ArrowOn);
     }
     internal sealed class BuildCrossingPreview : BuildTrafficPreview
@@ -97,8 +115,26 @@ namespace TrafficSim.App
         public bool WithSignal;
         public BuildCrossingPreview()
         {
-            var sign = new VisualElement { pickingMode = PickingMode.Ignore };
-            sign.AddToClassList("build-crossing-sign"); Add(sign);
+            for (int i = 0; i < 2; i++)
+            {
+                var sign = new VisualElement { name = i == 0 ? "crossingSignFar" : "crossingSignNear", pickingMode = PickingMode.Ignore };
+                sign.AddToClassList("build-crossing-sign"); Add(sign);
+            }
+            RegisterCallback<GeometryChangedEvent>(_ => PlaceSigns());
+        }
+        private void PlaceSigns()
+        {
+            float left = 145 - Width * 7, right = 145 + Width * 7;
+            bool catalog = parent != null && parent.ClassListContains("build-thumbnail");
+            for (int i = 0; i < 2; i++)
+            {
+                var sign = this[i];
+                sign.style.display = catalog && i == 1 ? DisplayStyle.None : DisplayStyle.Flex;
+                sign.style.width = Length.Percent(23f / 290 * 100); sign.style.height = Length.Percent(23f / 195 * 100);
+                sign.style.left = Length.Percent((catalog ? 133.5f : i == 0 ? right + 6 : left - 36) / 290 * 100);
+                sign.style.top = Length.Percent((i == 0 ? 5 : 141) / 195f * 100);
+                sign.style.right = StyleKeyword.Auto;
+            }
         }
         protected override void Draw()
         {
@@ -108,7 +144,11 @@ namespace TrafficSim.App
                 if (x < left - 12 || x > left + width + 6) Box(x, 87, 7, 1, C("#cbd4cb"));
             // P-10 bars are parallel to the vehicle direction, not perpendicular to it.
             for (float y = 49; y + stripe <= 129; y += stripe * 2) Box(left, y, width, stripe, C("#eceee4"));
-            if (WithSignal) Head(222, 131, .28f, true, "red", false, false);
+            if (WithSignal)
+            {
+                Head(left - 10, 139, .22f, true, "red", false, false);
+                Head(left + width + 34, 5, .22f, true, "red", false, false);
+            }
         }
     }
 }

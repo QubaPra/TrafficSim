@@ -166,4 +166,68 @@ Label { margin: 0; padding: 0; }
 .sign-B-20 { background-image: url("Art/Signs/B-20.svg"); }
 
 .build-crossing-sign { position: absolute; width: 23px; height: 23px; right: 43px; top: 9px; background-image: url("Art/Signs/D-6.svg"); -unity-background-scale-mode: scale-to-fit; }
-.build-workspace Button:enabled { cursor: url("Art/click-cursor.png") 11 2; }
+.build-workspace Button:enabled {  }
+
+.build-plan-preview { position: relative; height: 195px; flex-shrink: 0; background-color: #172023; border-width: 1px; border-color: rgba(255,255,255,0.095); border-radius: 7px; overflow: hidden; }
+.build-click-target {  }
+.build-edit-number, .build-edit-choice { width: 112px; min-width: 112px; max-width: 112px; margin: 0 0 0 8px; padding: 0; height: 31px; flex-shrink: 0; }
+.build-edit-number > .unity-base-field__input, .build-edit-choice > .unity-base-field__input { background-color: #171c20; border-width: 1px; border-color: rgba(255,255,255,0.095); border-radius: 6px; color: #e9ecef; padding: 5px 8px; -unity-font: url("/Assets/TrafficSim/App/UI/Fonts/Outfit-Regular.ttf"); font-size: 12px; }
+.build-edit-number .unity-text-field__input { min-width: 0; }
+.build-edit-choice .unity-base-popup-field__arrow { display: none; }
+.build-edit-choice .build-chevron { position: absolute; right: 9px; top: 14px; }
+.build-edit-choice {  }
+.build-edit-choice .unity-base-popup-field__text { overflow: hidden; text-overflow: ellipsis; margin-right: 12px; -unity-text-align: middle-left; }
+.build-edit-toggle { margin: 0; width: 112px; justify-content: flex-end; }
+.build-edit-toggle .unity-toggle__input { justify-content: flex-end; background-color: rgba(0,0,0,0); border-width: 0; }
+.build-edit-toggle .unity-toggle__checkmark { width: 15px; height: 15px; border-radius: 3px; border-width: 1px; border-color: #8aa99d; background-color: #171c20; }
+.build-edit-toggle:checked .unity-toggle__checkmark { background-color: #8cd4be; -unity-background-image-tint-color: #172023; }
+.build-header .build-edit-number { width: 48px; min-width: 48px; max-width: 48px; }
+.build-speed-number { position: absolute; top: 55px; left: 0; right: 0; height: 80px; -unity-text-align: middle-center; color: #111111; font-size: 48px; -unity-font: url("/Assets/TrafficSim/App/UI/Fonts/Outfit-Semibold.ttf"); }
+.unity-base-dropdown__container { background-color: #20272c; border-width: 1px; border-color: #4d5c58; border-radius: 6px; }
+.unity-base-dropdown__item { background-color: #20272c; color: #e9ecef; padding: 7px 10px; font-size: 12px; }
+.unity-base-dropdown__item:hover, .unity-base-dropdown__item:checked { background-color: #355047; }
+
+.sign-D-43 { background-image: url("Art/Signs/D-43.svg"); }
+.sign-D-8 { background-image: url("Art/Signs/D-8.svg"); }
+.sign-D-10 { background-image: url("Art/Signs/D-10.svg"); }
+.sign-D-2 { background-image: url("Art/Signs/D-2.svg"); }
+.sign-B-42 { background-image: url("Art/Signs/B-42.svg"); }
+
+.build-toggle-mark { display: none; position: absolute; width: 5px; height: 8px; left: 4px; top: 1px; border-right-width: 2px; border-bottom-width: 2px; border-color: #172023; rotate: 40deg; }
+.build-edit-toggle:checked .build-toggle-mark { display: flex; }
+
+.build-merge-arrow { position: absolute; background-image: url("Art/Signs/P-9-glyph.svg"); -unity-background-scale-mode: scale-to-fit; }
+
+.sign-B-34-50 { background-image: url("Art/Signs/B-34-50.svg"); }
+.sign-B-33-10 { background-image: url("Art/Signs/B-33-10.svg"); }
+.sign-B-33-20 { background-image: url("Art/Signs/B-33-20.svg"); }
+.build-speed-number-ended { color: #a8a8a8; }
+.build-speed-end-overlay { position: absolute; left: 50%; top: 35px; margin-left: -62px; width: 124px; height: 124px; background-image: url("Art/Signs/B-42-overlay.svg"); -unity-background-scale-mode: scale-to-fit; }
+
+/* UI Toolkit is the sole cursor owner. No native SetCursor polling. */
+.build-workspace Button:enabled, .build-click-target, .build-edit-choice, .build-edit-toggle { cursor: url("Art/windows-hand.png") 6 0; }
+.build-road-mark, .build-pedestrian-glyph { position: absolute; -unity-background-scale-mode: scale-to-fit; }
+.build-straight-arrow { background-image: url("Art/Signs/P-8a-glyph.svg"); }
+.pedestrian-red { background-image: url("Art/Signs/S-5-red-glyph.svg"); }
+.pedestrian-green { background-image: url("Art/Signs/S-5-green-glyph.svg"); }
+.build-speed-number { -unity-font: url("/Assets/TrafficSim/App/UI/Fonts/RoadNumerals.ttf"); font-size: 48px; }
+.build-speed-number-ended { letter-spacing: 18px; }
+.sign-B-33-5 { background-image: url("Art/Signs/B-33-5.svg"); }
+.sign-B-33-10 { background-image: url("Art/Signs/B-33-10.svg"); }
+.sign-B-33-30 { background-image: url("Art/Signs/B-33-30.svg"); }
+.sign-B-33-40 { background-image: url("Art/Signs/B-33-40.svg"); }
+.sign-B-33-60 { background-image: url("Art/Signs/B-33-60.svg"); }
+.sign-B-33-70 { background-image: url("Art/Signs/B-33-70.svg"); }
+.sign-B-33-80 { background-image: url("Art/Signs/B-33-80.svg"); }
+.sign-B-33-90 { background-image: url("Art/Signs/B-33-90.svg"); }
+.sign-B-33-100 { background-image: url("Art/Signs/B-33-100.svg"); }
+.sign-B-33-110 { background-image: url("Art/Signs/B-33-110.svg"); }
+.sign-B-33-120 { background-image: url("Art/Signs/B-33-120.svg"); }
+.sign-B-33-130 { background-image: url("Art/Signs/B-33-130.svg"); }
+.sign-B-33-140 { background-image: url("Art/Signs/B-33-140.svg"); }
+.sign-B-34-40 { background-image: url("Art/Signs/B-34-40.svg"); }
+.build-workspace Button:enabled Label, .build-workspace Button:enabled VisualElement, .build-edit-choice Label, .build-edit-choice VisualElement, .build-edit-toggle Label, .build-edit-toggle VisualElement { cursor: url("Art/windows-hand.png") 6 0; }
+
+.build-speed-number { top: 56.5px; height: 80px; }
+
+.build-port-number { position: absolute; -unity-text-align: middle-center; font-size: 11px; -unity-font: url("/Assets/TrafficSim/App/UI/Fonts/Outfit-Semibold.ttf"); background-color: #172023; border-radius: 3px; cursor: url("Art/windows-hand.png") 6 0; }

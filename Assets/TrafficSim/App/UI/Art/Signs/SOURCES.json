@@ -35,13 +35,6 @@
     "sha256": "297486a65590d0f9da04bd0c3d6ef34e4c0d587dfaa1e26a0708169a9f109ae2"
   },
   {
-    "download": "https://upload.wikimedia.org/wikipedia/commons/2/2a/PL_road_sign_B-42.svg",
-    "license": "Public domain (see source page)",
-    "file": "B-42.svg",
-    "page": "https://commons.wikimedia.org/wiki/File:PL%20road%20sign%20B-42.svg",
-    "sha256": "9fa5f5e9eb9fbca3e15e9a1132dab72662dae11b574cd3c9e4b4b4a221636858"
-  },
-  {
     "license": "Public domain (see source page)",
     "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_D-9.svg",
     "file": "D-9.svg",
@@ -84,9 +77,337 @@
     "sha256": "7dc30bcb1cc57772009c73de5acdaef39d17cced6751c3ceea257d00cc014406"
   },
   {
-    "file": "D-6.svg",
-    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_D-6.svg",
+    "file": "B-34-50.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-34-50.svg",
     "license": "Public domain, Szczepan1990; see source page",
+    "changes": null,
+    "sha256": "e91fed7a71d159e7bc47d4ef2ead700b935436d986e73b3f626f6fab8edece79"
+  },
+  {
+    "file": "B-33-20.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-20.svg",
+    "license": "Public domain; see source page",
+    "changes": null,
+    "sha256": "891127d611c6c7bcc961dfecfc2e3763b6e9eb337bf3230bf4948120aa6c8fac"
+  },
+  {
+    "file": "B-42-overlay.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-42.svg",
+    "license": "Public domain; see source page",
+    "changes": "Derived: removed white circle to place original ring/slash over a changing number",
+    "sha256": "6e57862168776486357fdc92f53504528f0ac176ecc092e8aac744887a44f148"
+  },
+  {
+    "file": "B-33-10.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-10.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "993c38f3e0406e8377d0f4cfae36ea5411417756c13cd3c5210d38ab31cf0dce"
+  },
+  {
+    "file": "B-33-100.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-100.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "e4644bebaa4361672e7b11ae1564449abff20b8c43f2a7c1fc46c534b0d21039"
+  },
+  {
+    "file": "B-33-110.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-110.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "3deb2a3d093de40fc6de4efafc5fcc6c1ddc233573035ac30ba63bf57cbd513b"
+  },
+  {
+    "file": "B-33-120.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-120.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "f30349692715d90b0aa5674593a5c611b4842cea022725a471eade63659361d0"
+  },
+  {
+    "file": "B-33-130.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-130.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "f72a48519cc9b1dfe7b7cdaec18d18e10fe7dbce84987bf4f2a1dcd05ea885df"
+  },
+  {
+    "file": "B-33-140.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-140.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "decf5ce96c59ee6a7ff8885cdebce3407efcf70049d2e6e1ea2c2bf837ce9a02"
+  },
+  {
+    "file": "B-33-30.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-30.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "b2b5b9f92445579de3a4a6a09f2c7755c00662a21754667eb7f560d8ad4c9ed8"
+  },
+  {
+    "file": "B-33-40.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-40.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "c6d33b0978cac57ba62b8a9e47adca310566f3b64d022a61eadd29c942d7b4f3"
+  },
+  {
+    "file": "B-33-5.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-5.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "6af38c983e1b0f422bac7207fbc92ddaafb31f864bb27521eaf608c3f1eb8a2e"
+  },
+  {
+    "file": "B-33-60.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-60.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "fd45ca74ac287ecda87809cd3abf24ddf1cfbd1315d3147df31ba460a828ab99"
+  },
+  {
+    "file": "B-33-70.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-70.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "d152501a0a6c2ab1feb36011b4f4c2a0d430e3bc53f3e9db5c38da7057b1437f"
+  },
+  {
+    "file": "B-33-80.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-80.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "ad3a978ae52323696f89617972a2308385710f2aafa5b4be416aad7b1978cdc4"
+  },
+  {
+    "file": "B-33-90.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-90.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "8c90a69e72c7381390310e99a2e8151a60eeb92149e8da54493318f5b86bc299"
+  },
+  {
+    "file": "B-34-40.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-34-40.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "ccf54edb1d8da3fa4acb6e34ab0ef3e3b7827f80abf9ac6ed750340edc48be45"
+  },
+  {
+    "file": "B-42.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-42.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "9fa5f5e9eb9fbca3e15e9a1132dab72662dae11b574cd3c9e4b4b4a221636858"
+  },
+  {
+    "file": "C-12.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_C-12.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "048a9a995ec1278062c073303bd3145c3e1331bc4c37b410be78ed58971209a0"
+  },
+  {
+    "file": "D-6.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_D-6.svg",
+    "license": "See original file page and embedded SVG metadata",
     "sha256": "e2c8a48d1699fcb1cfb48d5b74c2d35c7c730dfe079653bfc793eb011b125abe"
+  },
+  {
+    "file": "D-6b.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_D-6b.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "913e4ab43bdcc9c00f7bde306304e787aff1275b466e32aed071d09c8e815e75"
+  },
+  {
+    "file": "S-5.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Sygnalizator_S-5.svg",
+    "license": "Public domain",
+    "sha256": "804b0a33cbde2627aa357883c448ac437167b343f0fb8f37100c3a908f50ec0a",
+    "author": "Szczepan1990"
+  },
+  {
+    "file": "P-1.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-1.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "9d4248a169e54d40723e960a66c978474b7123a572018eb4959333fec80b790a"
+  },
+  {
+    "file": "P-10.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-10.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "dbe401eac972aee3f7c4a141a48b1af70724ec8b55b9d8f2d7c16adbf3986cee"
+  },
+  {
+    "file": "P-11.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-11.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "fb3ff3a2a98d00a288874250ac5da3709a8a858ef5f2952d659114b2cf56d88d"
+  },
+  {
+    "file": "P-12.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-12.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "601a4021e06f694311208de867ea39060417dbe136ccc124c409f016fe016d5d"
+  },
+  {
+    "file": "P-13.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-13.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "ee79e4ef91585b279a8eccb805b295e9bcb484e0ff5391e76289d55f472d8e5d"
+  },
+  {
+    "file": "P-14.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-14.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "44edf0548b436b682c54b74767f787c7131853f740abec1e7608864cb6fcfcc7"
+  },
+  {
+    "file": "P-2.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-2.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "8fc1f00148360034e63d6576c614c98037a24f9512cccf6b8d7038c510c43681"
+  },
+  {
+    "file": "P-4.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-4.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "75e4f7f5b268b82cfb229b89a41ea23df8bb8d723ba3d283e7149ddce4b95dac"
+  },
+  {
+    "file": "P-6.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-6.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "a0a2b9a63bc09a5306cc271e5deccc0f88b4e8b53fcd1f7b22d55408b9f02f8d"
+  },
+  {
+    "file": "P-7a.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-7a.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "b2e7aea77974cbcfd64f2535984df9c53dc2b4b255e5c6bf356d8c6ae53071f6"
+  },
+  {
+    "file": "P-7b.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-7b.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "d7bfe1626cadc02777f294fee3042426a955944e60b77127a53b1eeb6c60c141"
+  },
+  {
+    "file": "P-8a.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-8a.svg",
+    "license": "CC BY-SA 3.0",
+    "sha256": "591913ddc3d87abd2df01e7f3aab7438bfced674fe699a2f3bd96609c3daae64",
+    "author": "Felix.leg",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "file": "P-8b.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-8b.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "bec03d250d16687e29c76adecde8b2f9c033e57e2e95dbf915e82964da80457c"
+  },
+  {
+    "file": "P-8c.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-8c.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "d6162ecdfe02814f1446a3e40241b91b509a564409461088e180f667446d5fab"
+  },
+  {
+    "file": "P-8d.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-8d.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "687aaa5950f302f2398488c0849f734d3f22b3f5aec6ea88ce44357f6d36970a"
+  },
+  {
+    "file": "P-9.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-9.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "ae796ff910d40e649fbf792e180d8a086ca27b087982016decd0b9cbee777336"
+  },
+  {
+    "file": "P-9b.svg",
+    "providedBy": "User SVG collection",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-9b.svg",
+    "license": "See original file page and embedded SVG metadata",
+    "sha256": "6490c085bd5ff1acc56d3e3a4a956bd27fdc5863f9762e2910d6e604b604073e"
+  },
+  {
+    "file": "P-8a-glyph.svg",
+    "derivedFrom": "P-8a.svg",
+    "changes": "Removed gray background rectangle; explicit viewport. Original glyph paths retained.",
+    "sha256": "2b8069694b94a1d795c2b3398a33cc1ae5136c45d3d865a3645b461ec3d0866f",
+    "author": "Felix.leg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "page": "https://commons.wikimedia.org/wiki/File:Znak_P-8a.svg"
+  },
+  {
+    "file": "P-8b-glyph.svg",
+    "derivedFrom": "P-8b.svg",
+    "changes": "Removed gray background rectangle; explicit viewport. Original glyph paths retained.",
+    "sha256": "a6060f000e29335b064e412d19978c0c7afa93efc26b5400195f037fec552fda"
+  },
+  {
+    "file": "P-8c-glyph.svg",
+    "derivedFrom": "P-8c.svg",
+    "changes": "Removed gray background rectangle; explicit viewport. Original glyph paths retained.",
+    "sha256": "8bb441933a1d0fdcac0e54ab7f1d2dcbf3c6eae3a8ff4a842b06b3d537969d84"
+  },
+  {
+    "file": "P-8d-glyph.svg",
+    "derivedFrom": "P-8d.svg",
+    "changes": "Removed gray background rectangle; explicit viewport. Original glyph paths retained.",
+    "sha256": "4c5da608889defb54d15f6df54e4fb98e1bda4dee5e54a0447ac170787842c80"
+  },
+  {
+    "file": "P-9-glyph.svg",
+    "derivedFrom": "P-9.svg",
+    "changes": "Removed gray background rectangle; explicit viewport. Original glyph paths retained.",
+    "sha256": "6c695dcfa4fd33feae4b8bdb655d65bb1b3c1f44c2df765c90f99307d601e8d9"
+  },
+  {
+    "file": "P-9b-glyph.svg",
+    "derivedFrom": "P-9b.svg",
+    "changes": "Removed gray background rectangle; explicit viewport. Original glyph paths retained.",
+    "sha256": "26ff9af77e119d503c7e7990c850d8cdb5ee1fcdd7717413726cdbbc845c5c06"
+  },
+  {
+    "file": "S-5-red-glyph.svg",
+    "derivedFrom": "S-5.svg",
+    "changes": "Isolated signal silhouette; retained affine geometry, normalized glyph fill to white for UI tinting.",
+    "sha256": "098fc3e1ef468a333effd53ce4cd69689fb2589f23a2e94317e9fbd955a3818c",
+    "author": "Szczepan1990",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Sygnalizator_S-5.svg"
+  },
+  {
+    "file": "S-5-green-glyph.svg",
+    "derivedFrom": "S-5.svg",
+    "changes": "Isolated signal silhouette; retained affine geometry, normalized glyph fill to white for UI tinting.",
+    "sha256": "a5f1da6ca768030549df4efd0c5f7f7460c9b32c874fea8864514959df38dd1b",
+    "author": "Szczepan1990",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Sygnalizator_S-5.svg"
   }
 ]
