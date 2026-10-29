@@ -51,7 +51,8 @@
             </ui:Foldout>
             <ui:Foldout name="elevationPanel" text="Profil wysokości" value="false" class="hidden" />
             <ui:Foldout name="junctionTrafficPanel" text="Pierwszeństwo i zatrzymanie" value="false" class="hidden" />
-            <ui:Foldout name="crossingPanel" text="Przejścia dla pieszych" value="false" class="hidden" />
+            <ui:Foldout name="signalPanel" text="Sygnalizacja" value="false" class="hidden" />
+        <ui:Foldout name="crossingPanel" text="Przejścia dla pieszych" value="false" class="hidden" />
             <ui:Foldout name="speedPanel" text="Znaki prędkości" value="false" class="hidden" />
             <ui:Button name="networkToggle" text="Sieć i diagnostyka" tooltip="Kompilacja grafu pasów i sprawdzenie szkicu lub gotowości sieci do przyszłej symulacji." focusable="false" />
             <ui:VisualElement name="networkPanel" class="hidden">

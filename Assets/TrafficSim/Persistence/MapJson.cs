@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 16;
+        public const int CurrentSchemaVersion = 17;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -108,6 +108,8 @@ namespace TrafficSim.Persistence
                     ManualConnection=m.ManualConnection,ManualPath=m.ManualPath,
                     Path=m.Path.Segments.Select(s=>new SegmentDto{Kind=s.Kind.ToString(),Start=ToDto(s.Start),Control1=ToDto(s.Control1),Control2=ToDto(s.Control2),End=ToDto(s.End)}).ToArray()}).ToArray()
             }).ToArray(),
+            SignalGroups=map.Entities.Values.OfType<SignalGroup>().OrderBy(g=>g.Id).Select(g=>new SignalGroupDto{Id=g.Id.ToString(),Name=g.Name,Kind=g.Kind.ToString(),Aspect=g.Aspect.ToString()}).ToArray(),
+            SignalHeads=map.Entities.Values.OfType<SignalHead>().OrderBy(h=>h.Id).Select(h=>new SignalHeadDto{Id=h.Id.ToString(),Kind=h.Kind.ToString(),Target=h.Target.ToString(),Stage=h.Stage,Group=h.Group?.ToString(),Aspect=h.Aspect.ToString()}).ToArray(),
             Crossings=map.Entities.Values.OfType<PedestrianCrossing>().OrderBy(c=>c.Id).Select(c=>new CrossingDto{Id=c.Id.ToString(),Road=c.RoadId.ToString(),Station=c.Station,Width=c.Width,Refuge=c.Refuge}).ToArray(),
             SpeedLimits = map.Entities.Values.OfType<SpeedLimit>().OrderBy(r => r.Id).Select(r => new SpeedLimitDto
             {
@@ -169,6 +171,8 @@ namespace TrafficSim.Persistence
             }
             foreach (var c in Required(dto.Connections))
             { Required(c); entities.Add(new LaneConnection(EntityId.Parse(c.Id), FromDto(c.From), FromDto(c.To))); }
+            foreach(var g in Required(dto.SignalGroups)){Required(g);entities.Add(new SignalGroup(EntityId.Parse(g.Id),g.Name,ParseEnum<SignalKind>(g.Kind),ParseEnum<SignalAspect>(g.Aspect)));}
+            foreach(var h in Required(dto.SignalHeads)){Required(h);entities.Add(new SignalHead(EntityId.Parse(h.Id),ParseEnum<SignalKind>(h.Kind),EntityId.Parse(h.Target),h.Stage,h.Group==null?(EntityId?)null:EntityId.Parse(h.Group),ParseEnum<SignalAspect>(h.Aspect)));}
             foreach(var c in Required(dto.Crossings)){Required(c);entities.Add(new PedestrianCrossing(EntityId.Parse(c.Id),EntityId.Parse(c.Road),c.Station,c.Width,c.Refuge));}
             foreach (var r in Required(dto.SpeedLimits))
             {
@@ -312,6 +316,8 @@ namespace TrafficSim.Persistence
                 }
                 dto.SchemaVersion=16;
             }
+            if(dto.SchemaVersion==16)
+            {if(dto.SignalGroups!=null||dto.SignalHeads!=null)throw new InvalidDataException("V16 cannot declare V17 signals.");dto.SignalGroups=Array.Empty<SignalGroupDto>();dto.SignalHeads=Array.Empty<SignalHeadDto>();dto.SchemaVersion=17;}
             switch (dto.SchemaVersion)
             {
                 case MapJson.CurrentSchemaVersion: return dto;

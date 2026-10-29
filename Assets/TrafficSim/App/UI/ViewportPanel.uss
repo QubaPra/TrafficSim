@@ -67,3 +67,9 @@ Button:disabled { color: #78858b; background-color: #26353d; }
 #speedPanel .unity-base-popup-field__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
 #junctionTrafficPanel .unity-base-popup-field__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
 #crossingPanel .unity-base-popup-field__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
+
+#signalPanel .unity-base-popup-field__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
+#signalList { max-height: 170px; margin: 5px 0; }
+.signal-choice { margin: 4px 0; flex-shrink: 0; }
+.signal-actions { flex-direction: row; }
+.signal-actions > Button { flex-grow: 1; margin-right: 4px; }

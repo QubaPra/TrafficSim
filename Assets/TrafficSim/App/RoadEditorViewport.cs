@@ -185,7 +185,7 @@ namespace TrafficSim.App
         {
             var current=Selection;if(ReferenceEquals(seenSelection,current))return;seenSelection=current;
             // History filters the owner selection after data edits; retain the picked sign within that same selection.
-            if(selectionHit.HasValue&&(selectionHit.Value.Kind==PickKind.Sign||selectionHit.Value.Kind==PickKind.Crossing)&&current.Active==selectionHit.Value.OwnerId&&current.Point.HasValue&&current.Point.Value.Equals(selectionHit.Value.Point))return;
+            if(selectionHit.HasValue&&(selectionHit.Value.Kind==PickKind.Sign||selectionHit.Value.Kind==PickKind.Crossing||selectionHit.Value.Kind==PickKind.Signal)&&current.Active==selectionHit.Value.OwnerId&&current.Point.HasValue&&current.Point.Value.Equals(selectionHit.Value.Point))return;
             selectionHit=current.Active.HasValue?new PickHit(current.Active.Value,null,PickKind.Road,current.Point??default,current.Active.Value):(PickHit?)null;
         }
         public void ResetView()

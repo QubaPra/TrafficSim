@@ -36,6 +36,6 @@ namespace TrafficSim.App
             catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}
         }
         public void RemoveCrossing(EntityId id)
-        {if(!app.Document.Entities.TryGetValue(id,out var e)||!(e is PedestrianCrossing))return;Cancel();app.History.Execute("Usuń przejście",new[]{EntityEdit.Delete(id)},app.Document.Revision);activeCrossing=null;Status="Usunięto przejście. Ctrl+Z przywraca całość.";}
+        {if(!app.Document.Entities.TryGetValue(id,out var e)||!(e is PedestrianCrossing))return;Cancel();app.History.Execute("Usuń przejście",TrafficSignals.DependentDeletes(app.Document,new[]{id}).Select(EntityEdit.Delete),app.Document.Revision);activeCrossing=null;Status="Usunięto przejście. Ctrl+Z przywraca całość.";}
     }
 }

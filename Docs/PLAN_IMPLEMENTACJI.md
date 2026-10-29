@@ -1,6 +1,6 @@
 # TrafficSim — plan implementacji edytora dróg
 
-Data opracowania: 2026-10-25. Aktualizacja: 2026-10-29. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane i zapisane w `afc8a0a`. E7 zamknięty po odbiorze; E8.1 i poprawki zaakceptowane w `95718c3`; E8.2 zaakceptowany w `88bf792`; E8.3a zaakceptowany w `8f23c40`; E8.3b zaakceptowany w `12a1f17`; E8.3c zaakceptowany, 326 zaliczonych testów i kontrola Play Mode; E8 zamknięty w udokumentowanym zakresie. E9.1 zaakceptowany i zapisany w `4e3998a9`; E9.2 zaimplementowany z poprawkami odbioru i uproszczeniem do presetów Liniowy/Gładki S; 365 zaliczonych testów i kontrola Play Mode uproszczonego UI, zaakceptowane przez użytkownika. E9.2 zapisano w `c2aed22`; E9.3 zaakceptowano: automatyczne podpory, przekrój i widok poziomów; 376 zaliczonych testów i kontrola Play Mode. E9.3 zapisano w `b321c55`; E10.1 zaakceptowano mechanicznie, 391 zaliczonych testów i kontrola Play Mode; poprawiono wygląd końca z opcjonalną liczbą. E10.1 zapisano w `ca22563`; E10.2 zaimplementowano, 405 zaliczonych testów pełnej regresji, 14 testów końcowej korekty, kontrola Play Mode i audyt bez powtórzeń. Zaakceptowano po poprawkach odbioru i zapisano w `390b397`. E10.3 zaimplementowano; 426/426 testów regresji, audyt jednego przebiegu bez duplikatów oraz kontrola Play Mode, w tym wyjście bez wyjątków. E10.3 zaakceptowano; drobne problemy wizualne azylu odłożono na później. Następny krok: uproszczone E10.4 — grupy i ręczne stany sygnałów.
+Data opracowania: 2026-10-25. Aktualizacja: 2026-10-29. Status: E1–E6 zaakceptowane; prototyp E7.1 i kierunek uniwersalnych skrzyżowań zapisane w `4f406506`. E7.2 zaakceptowany i zapisany w `1976b28b`; E7.3 zaakceptowany i zapisany w `d646e3e`; E7.4 zaakceptowany i zapisany w `1591744`; E7.5 i kompaktowe wloty zaakceptowane i zapisane w `fa689eb`. E7.6 i korekty odbioru zaakceptowane i zapisane w `afc8a0a`. E7 zamknięty po odbiorze; E8.1 i poprawki zaakceptowane w `95718c3`; E8.2 zaakceptowany w `88bf792`; E8.3a zaakceptowany w `8f23c40`; E8.3b zaakceptowany w `12a1f17`; E8.3c zaakceptowany, 326 zaliczonych testów i kontrola Play Mode; E8 zamknięty w udokumentowanym zakresie. E9.1 zaakceptowany i zapisany w `4e3998a9`; E9.2 zaimplementowany z poprawkami odbioru i uproszczeniem do presetów Liniowy/Gładki S; 365 zaliczonych testów i kontrola Play Mode uproszczonego UI, zaakceptowane przez użytkownika. E9.2 zapisano w `c2aed22`; E9.3 zaakceptowano: automatyczne podpory, przekrój i widok poziomów; 376 zaliczonych testów i kontrola Play Mode. E9.3 zapisano w `b321c55`; E10.1 zaakceptowano mechanicznie, 391 zaliczonych testów i kontrola Play Mode; poprawiono wygląd końca z opcjonalną liczbą. E10.1 zapisano w `ca22563`; E10.2 zaimplementowano, 405 zaliczonych testów pełnej regresji, 14 testów końcowej korekty, kontrola Play Mode i audyt bez powtórzeń. Zaakceptowano po poprawkach odbioru i zapisano w `390b397`. E10.3 zaimplementowano; 426/426 testów regresji, audyt jednego przebiegu bez duplikatów oraz kontrola Play Mode, w tym wyjście bez wyjątków. E10.3 zaakceptowano; drobne problemy wizualne azylu odłożono na później. E10.3 zapisano w `4c47908`. Uproszczone E10.4 zaimplementowano; 444/444 testów i kontrola Play Mode, zaakceptowano — grupy i ręczne stany sygnałów; następny E11.
 
 Dokument obejmuje drogę od pustego projektu Unity 6.7 beta do samodzielnej aplikacji Windows z kompletnym trybem budowania dróg. Uwzględnia wymagania przyszłej symulacji o dużej liczbie pojazdów, importu rzeczywistych sieci i wykonywania pomiarów. Nie obiecuje automatycznej rekonstrukcji dowolnego miejsca ani konkretnej wydajności przed wykonaniem benchmarków.
 
@@ -186,7 +186,7 @@ Każdy moduł ma własny asmdef; testy osobne assemblies. Zależności tylko w u
 | `Roundabout` | Szablon wyspy, jezdni obwiedniowej i wlotów; wynikowo zwykłe pasy, lokalne włączenia/wyłączenia i węzły |
 | `Crosswalk` | Obszar przejścia, końce, powiązane pasy, konflikty i sterowanie |
 | `TrafficRule` | Rodzaj reguły, kierunek, zakres, warunki, wartość i źródło |
-| `SignalController` | Grupy ruchów, programy, fazy, czasy i przejścia międzyfazowe |
+| `SignalHead` / `SignalGroup` | Ruchy wlotu lub etap przejścia, grupa i ręczny kolor; przyszły sterownik programów po ukończeniu edytora dróg |
 | `TrafficBoundary` | Źródło/ujście, powiązane pasy, miejsce wejścia i wyjścia, dane do przyszłego scenariusza |
 | `MeasurementAnchor` | Typ lokalizacji pomiaru, obiekt, przedział/pozycja, ID; bez wyników symulacji |
 | `SourceReference` | Dostawca, zewnętrzne ID i wersja, data, dane pierwotne, status jakości |
@@ -446,7 +446,7 @@ E9.3 zaakceptowano i zapisano w `b321c55`. E10 dzieli się na osobne kroki odbio
 - **E10.1 — znaki prędkości:** B-33/B-34, kierunek i zakres pasa, kotwica niezależna od grafiki, wynikowe przedziały w sieci i zachowanie reguł podczas przebudów. Zaakceptowano mechanikę i poprawiono wygląd końca; 391 zaliczonych testów i kontrola Play Mode. [Obsługa i ograniczenia](SPEED_SIGNS.md).
 - **E10.2 — pierwszeństwo i zatrzymanie:** D-1, A-7, B-20, przypisanie do wlotu/manewrów, linie zatrzymania oraz diagnostyka. Zaakceptowano z poprawkami sprzątania i polskiego oznakowania rond; 405 zaliczonych testów, 14 testów końcowej korekty, kontrola Play Mode i audyt bez powtórzeń: kontekstowy panel, reguły wlotów/nadpisania pasów, linie na wlocie lub dojeździe, relacje ustępowania, zapis v15 i kompilator v12. [Kontrakt i granice](JUNCTION_TRAFFIC_CONTROLS.md).
 - **E10.3 — typowe przejścia (zaakceptowane):** zebra P-10 i znaki D-6 na zwykłej drodze/dojeździe, kontekstowe dodawanie z wlotu, azyl na istniejącym separatorze, natychmiastowa edycja, historia i usuwanie samego przejścia. Dane zawierają przecięte pasy, stacje oczekiwania i jeden/dwa etapy piesze. Wspólne remapowanie zachowuje przejścia przy podziale/scalaniu i przebudowie dojazdów; przecięcie ich obszaru jest odrzucane atomowo. Zapis v16, migracja v15 i kompilator v13. [Obsługa i granice](PEDESTRIAN_CROSSINGS.md). Zgodnie z decyzją użytkownika nie rozwijać dowolnych przejść przez centralny plac ani przez środek ronda; przejścia przy rondzie umieszczać na zwykłych dojazdach poza obwiednią. Geometria nadal wymaga sprawdzenia, lecz nie trzeba budować uniwersalnego edytora dowolnych tras pieszych w węźle.
-- **E10.4 — sygnalizacja:** grupy manewrów i przejść, fazy/czasy, konflikty oraz podgląd programu bez pojazdów.
+- **E10.4 — ręczna sygnalizacja:** sygnalizatory wlotów i etapów przejść, wybór wielu świateł, przypisywanie do grup oraz ręczne stany Wyłączone/Czerwone/Czerwone+żółte/Żółte/Zielone (piesi: czerwone/zielone/wyłączone). Bez automatycznego przełączania, zegara ani edytora faz w tym kroku. 18 testów modułu i 444/444 pełnej regresji oraz kontrola Play Mode; zaakceptowano. Zapis v17, migracja v16 i kompilator v14. [Obsługa i granice](MANUAL_SIGNALS.md).
 
 Zadania:
 
@@ -456,12 +456,14 @@ Zadania:
 - Przejścia przez jeden lub kilka pasów, opcjonalne azyle, połączenia do przyszłego grafu pieszego.
 - Korzystać z regionów i wysp E7/E8: azyl, krawężnik, przejezdny pierścień i malowana powierzchnia mają różne właściwości. Oznakowanie nie zastępuje fizycznej powierzchni ani jej dostępności.
 - Sygnały przypisane do ruchów i grup, a nie tylko do wizualnego słupa.
-- Edytor faz: grupy, czasy, fazy przejściowe i okresy międzyzielone; obsługa ruchów kolizyjnych dopuszczonych warunkowo jako odrębnej semantyki.
-- Kontrola przypadkowego jednoczesnego zezwolenia na kolidujące ruchy; ostrzeżenia dla celowo dopuszczonych konfliktów warunkowych.
-- Podgląd programu świateł jako narzędzie edytora; nie symulacja ruchu.
+- Grupy jednego rodzaju i ręczna zmiana ich koloru, zapis, historia oraz zachowanie referencji przy przebudowie geometrii. Programy faz i okresy międzyzielone są odłożone.
+- Ostrzeżenie dla jednoczesnego ręcznego zielonego kolidujących ruchów pojazdów. Pełna walidacja programów, konfliktów z pieszymi i ruchów warunkowych należy do późniejszego sterownika.
+- Statyczny podgląd aktualnego ręcznego stanu świateł; bez automatyki.
 - Profile reguł drogowych, początkowo ruch prawostronny. Dane nie kodują na stałe jednej jurysdykcji.
 
-Odbiór: zmiana limitu wpływa na dane sieci; przestawienie grafiki znaku nie zrywa reguły. Da się skonfigurować skrzyżowanie ze światłami i przejściem oraz wyświetlić przypisania ruchów. Brak konfiguracji sterowania jest raportowany.
+Odbiór: zmiana limitu wpływa na dane sieci; przestawienie grafiki znaku nie zrywa reguły. Da się skonfigurować skrzyżowanie ze światłami i przejściem oraz wyświetlić przypisania ruchów. Ręczne stany nie oznaczają gotowego programu sterowania.
+
+**Odłożone decyzją użytkownika — po ukończeniu budowania dróg, przed symulacją pojazdów:** edytor programów i faz, czasy, automatyczne przełączanie, okresy międzyzielone, pełna kontrola kolizji z pieszymi i dopuszczonych warunkowo ruchów. To osobna bramka przed uruchomieniem ruchu, nie warunek odbioru bieżącego E10.4.
 
 ### E11 — granice ruchu i kotwice przyszłych pomiarów
 
@@ -731,7 +733,7 @@ Testy generatywne stosować tam, gdzie badają niezmienniki, np. seria losowych 
 5. Ukośne T, asymetryczny węzeł pięciowlotowy, mały wjazd wewnętrzny przy drodze głównej oraz ręcznie poprawiony narożnik/tor.
 6. Rondo jedno- i dwupasowe z nierównymi kątami wlotów, wyspą i przejezdnym pierścieniem; pomiar długości po obwiedni zamiast skrótu przez środek.
 7. Most, najazd i droga pod nim oraz celowo za mały prześwit.
-8. Przejścia, STOP, pierwszeństwo i sygnalizacja z programem.
+8. Przejścia, STOP, pierwszeństwo i ręczna sygnalizacja z grupami. Programy przed symulacją pojazdów.
 9. Kilka przecięć podczas jednej operacji budowania.
 10. Usunięcie/zmiana wlotu po ręcznej konfiguracji połączeń.
 11. Odległy obszar mapy i przesunięcie początku renderowania.
@@ -820,7 +822,7 @@ Orientacyjny nakład dla jednej doświadczonej osoby pracującej pełnoetatowo:
 - [ ] Da się zbudować ronda jedno- i wielopasowe.
 - [ ] Page Up / Down, najazdy, prześwit i wybieranie poziomu działają.
 - [ ] Znaki, przejścia i sygnały zapisują semantyczne reguły, nie tylko modele.
-- [ ] Można konfigurować fazy sygnalizacji i oglądać podgląd programu.
+- [ ] Można grupować światła i ręcznie ustawiać ich kolor; programy i fazy są osobną bramką przed symulacją pojazdów.
 - [ ] Źródła/ujścia i kotwice przyszłych pomiarów pozostają poprawne po edycji.
 - [ ] Undo/redo działa dla wszystkich operacji topologicznych i grupowych.
 - [ ] Zapis, otwarcie, autozapis, odzyskanie i migracja przechodzą testy.

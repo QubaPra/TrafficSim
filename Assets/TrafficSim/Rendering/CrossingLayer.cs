@@ -14,11 +14,12 @@ namespace TrafficSim.Rendering
     {
         private readonly Transform parent;private readonly Camera camera;private readonly WorldFrame frame;private readonly WorldPicker picker;private readonly Material asphalt,marking;private readonly Mesh signMesh;private readonly Dictionary<EntityId,View> views=new Dictionary<EntityId,View>();private readonly Dictionary<EntityId,PedestrianCrossing> targets=new Dictionary<EntityId,PedestrianCrossing>();private MapDocument source;
         public CrossingLayer(Transform parent,Camera camera,WorldFrame frame,WorldPicker picker,Material asphalt,Material marking){this.parent=parent;this.camera=camera;this.frame=frame;this.picker=picker;this.asphalt=asphalt;this.marking=marking;signMesh=D6();}
+        public IReadOnlyList<CrossingGeometry> GeometryData { get; private set; }=Array.Empty<CrossingGeometry>();
         public PedestrianCrossing Picked(EntityId target)=>targets.TryGetValue(target,out var c)?c:null;
         public void Set(MapDocument map,IReadOnlyDictionary<EntityId,RoadGeometry> geometry)
         {
             if(ReferenceEquals(source,map))return;source=map;var live=new HashSet<EntityId>();var issues=new List<NetworkIssue>();
-            foreach(var g in PedestrianCrossings.Analyze(map,issues,prepared:geometry))
+            GeometryData=PedestrianCrossings.Analyze(map,issues,prepared:geometry);foreach(var g in GeometryData)
             {
                 var c=g.Crossing;live.Add(c.Id);if(views.TryGetValue(c.Id,out var old)&&ReferenceEquals(old.Geometry.Crossing,c)&&ReferenceEquals(old.Geometry.Road,g.Road))continue;var ids=old?.SignIds;old?.Dispose();views[c.Id]=new View(g,parent,camera,frame,picker,asphalt,marking,signMesh,ids);
             }
