@@ -1,4 +1,5 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Template name="BuildWorkspace" src="BuildWorkspace.uxml" />
     <ui:Style src="ViewportPanel.uss" />
     <ui:VisualElement name="viewportRoot" class="viewport-root" picking-mode="Ignore">
         <ui:ScrollView name="sidebar" class="panel" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto">
@@ -94,5 +95,6 @@
         <ui:Label name="hoverTip" class="hover-tip hidden" picking-mode="Ignore" />
         <ui:Label name="cursorHint" class="cursor-hint hidden" picking-mode="Ignore" />
         <ui:Label name="heightHint" class="height-hint hidden" picking-mode="Ignore" />
+        <ui:Instance template="BuildWorkspace" name="buildWorkspaceHost" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

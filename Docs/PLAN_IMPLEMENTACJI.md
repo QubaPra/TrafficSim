@@ -484,6 +484,8 @@ Odbiór: na końcach sieci można oznaczyć źródła i cele, ustawić różne w
 
 ### E12 — pełny interfejs i wygoda edycji
 
+Krok 1 migracji: natywny układ UXML/USS, Outfit, katalogi i wizualne właściwości zaakceptowane po korektach. Bez nowych powiązań z edycją świata. [Zakres i weryfikacja](BUILD_UI_MIGRATION.md). Bieżący krok 2a: nawigacja kategorii/zakładek/szablonów; potem 2b: edytowalne parametry i dynamiczne podglądy.
+
 Uzgodniony wzorzec: [makieta HTML](Prototypes/road-editor/index.html) i [decyzje UI](Prototypes/road-editor/UI_DECISIONS.md). Migracja w czterech odbieranych krokach: (1) wygląd i układ, (2) interakcje UI i dynamiczne podglądy, (3) podłączenie istniejących operacji edytora partiami, (4) dopracowanie integracji oraz usunięcie zastąpionego UI i tymczasowych narzędzi przeglądarkowych. Checkpoint zapisuje grę i makietę przed zmianami UI w Unity.
 
 Zadania:

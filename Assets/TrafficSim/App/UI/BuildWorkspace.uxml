@@ -1,0 +1,529 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="BuildWorkspace.uss" />
+    <ui:VisualElement name="buildWorkspace" class="build-workspace" picking-mode="Ignore">
+        <ui:VisualElement class="build-bar build-file-bar">
+            <ui:Button name="buildFile" class="build-button " tooltip="Mapa" focusable="false">
+                <ui:VisualElement class="build-icon icon-folder-open" picking-mode="Ignore" />
+            </ui:Button>
+            <ui:Button name="buildUndo" class="build-button " tooltip="Cofnij · Ctrl+Z" focusable="false">
+                <ui:VisualElement class="build-icon icon-undo-2" picking-mode="Ignore" />
+            </ui:Button>
+            <ui:Button name="buildRedo" class="build-button build-muted build-last" tooltip="Ponów · Ctrl+Y" focusable="false">
+                <ui:VisualElement class="build-icon icon-redo-2" picking-mode="Ignore" />
+            </ui:Button>
+        </ui:VisualElement>
+        <ui:VisualElement class="build-bar build-modes">
+            <ui:Button name="buildMode" class="build-button build-active" tooltip="" focusable="false">
+                <ui:VisualElement class="build-icon icon-construction" picking-mode="Ignore" />
+                <ui:Label text="Budowa" class="" />
+            </ui:Button>
+            <ui:Button name="simulationMode" class="build-button  build-last" tooltip="" focusable="false">
+                <ui:VisualElement class="build-icon icon-car-front" picking-mode="Ignore" />
+                <ui:Label text="Symulacja" class="" />
+            </ui:Button>
+        </ui:VisualElement>
+        <ui:VisualElement class="build-settings-anchor" picking-mode="Ignore">
+            <ui:VisualElement class="build-bar build-settings-bar">
+                <ui:Button name="buildGrid" class="build-button build-active" tooltip="Siatka · G" focusable="false">
+                    <ui:VisualElement class="build-icon icon-grid-2x2" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Label text="5 m" class="build-grid-size" />
+                <ui:Button name="buildSetting-snap-grid" class="build-button build-active" tooltip="Przyciąganie do siatki · H" focusable="false">
+                    <ui:VisualElement class="build-icon icon-magnet" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="buildSetting-snap-road" class="build-button build-active" tooltip="Przyciąganie do dróg" focusable="false">
+                    <ui:VisualElement class="build-icon icon-link-2" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="buildSetting-paths" class="build-button build-active" tooltip="Połączenia i ścieżki" focusable="false">
+                    <ui:VisualElement class="build-icon icon-waypoints" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="buildSetting-junctions" class="build-button build-active" tooltip="Automatyczne skrzyżowania" focusable="false">
+                    <ui:VisualElement class="build-icon icon-git-merge" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="buildSetting-fullscreen" class="build-button  build-last" tooltip="Pełny ekran" focusable="false">
+                    <ui:VisualElement class="build-icon icon-maximize" picking-mode="Ignore" />
+                </ui:Button>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="build-bar build-view">
+            <ui:Button name="buildView2D" class="build-button build-active" tooltip="" focusable="false">
+                <ui:VisualElement class="build-icon icon-square" picking-mode="Ignore" />
+                <ui:Label text="2D" class="" />
+            </ui:Button>
+            <ui:Button name="buildView3D" class="build-button  build-last" tooltip="" focusable="false">
+                <ui:VisualElement class="build-icon icon-box" picking-mode="Ignore" />
+                <ui:Label text="3D" class="" />
+            </ui:Button>
+        </ui:VisualElement>
+        <ui:VisualElement name="buildLibrary" class="build-panel build-library">
+            <ui:VisualElement class="build-categories">
+                <ui:Button name="category-roads" class="build-button build-category build-active" tooltip="" focusable="false">
+                    <ui:VisualElement class="build-icon icon-route" picking-mode="Ignore" />
+                    <ui:Label text="Drogi" class="" />
+                </ui:Button>
+                <ui:Button name="category-elements" class="build-button build-category " tooltip="" focusable="false">
+                    <ui:VisualElement class="build-icon icon-traffic-cone" picking-mode="Ignore" />
+                    <ui:Label text="Elementy" class="" />
+                </ui:Button>
+                <ui:Button name="category-terrain" class="build-button build-category  build-last" tooltip="" focusable="false">
+                    <ui:VisualElement class="build-icon icon-mountain" picking-mode="Ignore" />
+                    <ui:Label text="Teren" class="" />
+                </ui:Button>
+            </ui:VisualElement>
+            <ui:Label text="Drogi" class="build-library-title" />
+            <ui:VisualElement name="buildRoadTabs" class="build-row build-tabs">
+                <ui:Button name="tab-segments" class="build-button build-active" tooltip="" focusable="false">
+                    <ui:Label text="Odcinki" class="" />
+                </ui:Button>
+                <ui:Button name="tab-junctions" class="build-button  build-last" tooltip="" focusable="false">
+                    <ui:Label text="Skrzyżowania" class="" />
+                </ui:Button>
+            </ui:VisualElement>
+            <ui:VisualElement name="buildElementTabs" class="build-row build-tabs build-hidden">
+                <ui:Button name="tab-signs" class="build-button " tooltip="" focusable="false">
+                    <ui:Label text="Znaki" class="" />
+                </ui:Button>
+                <ui:Button name="tab-signals" class="build-button " tooltip="" focusable="false">
+                    <ui:Label text="Światła" class="" />
+                </ui:Button>
+                <ui:Button name="tab-crossings" class="build-button " tooltip="" focusable="false">
+                    <ui:Label text="Przejścia" class="" />
+                </ui:Button>
+                <ui:Button name="tab-spawns" class="build-button  build-last" tooltip="" focusable="false">
+                    <ui:Label text="Spawny" class="" />
+                </ui:Button>
+            </ui:VisualElement>
+            <ui:ScrollView name="buildRoadCatalog" class="build-catalog " horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-cards">
+                    <ui:Button name="template-one" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-one" picking-mode="Ignore" />
+                        <ui:Label text="1" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-two-way" class="build-card build-active" focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-two-way" picking-mode="Ignore" />
+                        <ui:Label text="1 + 1" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-two" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-two" picking-mode="Ignore" />
+                        <ui:Label text="2" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-three" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-three" picking-mode="Ignore" />
+                        <ui:Label text="2 + 1" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-four" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-four" picking-mode="Ignore" />
+                        <ui:Label text="2 + 2" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-merge-in" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-merge-in" picking-mode="Ignore" />
+                        <ui:Label text="1-&gt;2" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-merge-out" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-merge-out" picking-mode="Ignore" />
+                        <ui:Label text="2-&gt;1" class="build-card-label" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildJunctionCatalog" class="build-catalog build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-cards">
+                    <ui:Button name="template-t-11" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-t-11" picking-mode="Ignore" />
+                        <ui:Label text="1 + 1 × 3T" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-x-11" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-x-11" picking-mode="Ignore" />
+                        <ui:Label text="1 + 1 × 4T" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-x-22" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-x-22" picking-mode="Ignore" />
+                        <ui:Label text="2 + 2 × 4T" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-r-11" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-r-11" picking-mode="Ignore" />
+                        <ui:Label text="1 + 1 × 4R" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-r-22" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-r-22" picking-mode="Ignore" />
+                        <ui:Label text="2 + 2 × 4R" class="build-card-label" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildSignCatalog" class="build-catalog build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-cards">
+                    <ui:Button name="template-built-up" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail build-sign-container" picking-mode="Ignore">
+                            <ui:VisualElement class="build-sign-face sign-D-42" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="D-42" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-expressway" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail build-sign-container" picking-mode="Ignore">
+                            <ui:VisualElement class="build-sign-face sign-D-7" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="D-7" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-motorway" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail build-sign-container" picking-mode="Ignore">
+                            <ui:VisualElement class="build-sign-face sign-D-9" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="D-9" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-speed" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail build-sign-container" picking-mode="Ignore">
+                            <ui:VisualElement class="build-sign-face sign-B-33-50" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="B-33" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-priority" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail build-sign-container" picking-mode="Ignore">
+                            <ui:VisualElement class="build-sign-face sign-D-1" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="D-1" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-yield" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail build-sign-container" picking-mode="Ignore">
+                            <ui:VisualElement class="build-sign-face sign-A-7" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="A-7" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-stop" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail build-sign-container" picking-mode="Ignore">
+                            <ui:VisualElement class="build-sign-face sign-B-20" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="B-20" class="build-card-label" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildSignalCatalog" class="build-catalog build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-cards">
+                    <ui:Button name="template-vehicle-signal" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-vehicle-signal" picking-mode="Ignore" />
+                        <ui:Label text="Zwykłe" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-pedestrian-signal" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-pedestrian-signal" picking-mode="Ignore" />
+                        <ui:Label text="Dla pieszych" class="build-card-label" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildCrossingCatalog" class="build-catalog build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-cards">
+                    <ui:Button name="template-crossing" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-crossing" picking-mode="Ignore" />
+                        <ui:Label text="Zwykłe" class="build-card-label" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildSpawnCatalog" class="build-catalog build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-cards">
+                    <ui:Button name="template-spawn" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-spawn" picking-mode="Ignore" />
+                        <ui:Label text="Punkt ruchu" class="build-card-label" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:ScrollView>
+        </ui:VisualElement>
+        <ui:VisualElement name="buildInspector" class="build-panel build-inspector">
+            <ui:VisualElement class="build-header">
+                <ui:Label text="Droga 1 + 1" class="build-object-title" />
+                <ui:VisualElement class="build-grow" />
+                <ui:VisualElement class="build-field">
+                    <ui:Label text="Poziom" class="build-field-label" />
+                    <ui:VisualElement class="build-value">
+                        <ui:Label text="0" class="" />
+                    </ui:VisualElement>
+                    <ui:Label text="m" class="build-unit" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:ScrollView name="buildRoadProperties" class="build-properties " horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Przekrój drogi" class="build-section-title" />
+                    <ui:VisualElement class="build-road-preview">
+                        <ui:VisualElement class="build-road-strips">
+                            <ui:VisualElement class="build-strip build-shoulder build-strip-selected" />
+                            <ui:VisualElement class="build-strip build-driving">
+                                <ui:VisualElement class="build-icon icon-arrow-left" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="build-strip build-centerline" />
+                            <ui:VisualElement class="build-strip build-driving">
+                                <ui:VisualElement class="build-icon icon-arrow-right" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="build-strip build-shoulder" />
+                        </ui:VisualElement>
+                        <ui:Label text="8.65 m" class="build-dimension" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-row build-part-actions">
+                        <ui:Button name="buildAddPart" class="build-button build-grow" tooltip="" focusable="false">
+                            <ui:VisualElement class="build-icon icon-plus" picking-mode="Ignore" />
+                            <ui:Label text="Dodaj pas" class="" />
+                        </ui:Button>
+                        <ui:Button name="buildMoveLeft" class="build-button build-muted" tooltip="" focusable="false">
+                            <ui:VisualElement class="build-icon icon-arrow-left" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="buildMoveRight" class="build-button " tooltip="" focusable="false">
+                            <ui:VisualElement class="build-icon icon-arrow-right" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="buildRemovePart" class="build-button build-danger" tooltip="" focusable="false">
+                            <ui:VisualElement class="build-icon icon-trash-2" picking-mode="Ignore" />
+                        </ui:Button>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Wybrany element" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Typ" class="build-field-label" />
+                        <ui:VisualElement class="build-value build-dropdown">
+                            <ui:Label text="Pobocze" class="" />
+                            <ui:VisualElement class="build-chevron" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Szerokość" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="0.75" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="m" class="build-unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildDrivingProperties" class="build-properties build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Wybrany element" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Typ" class="build-field-label" />
+                        <ui:VisualElement class="build-value build-dropdown">
+                            <ui:Label text="Pas ruchu" class="" />
+                            <ui:VisualElement class="build-chevron" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Szerokość" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="3.5" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="m" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Kierunek" class="build-field-label" />
+                        <ui:VisualElement class="build-value build-dropdown">
+                            <ui:Label text="Zgodny" class="" />
+                            <ui:VisualElement class="build-chevron" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Przebieg" class="build-field-label" />
+                        <ui:VisualElement class="build-value build-dropdown">
+                            <ui:Label text="Stały" class="" />
+                            <ui:VisualElement class="build-chevron" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-chips">
+                        <ui:Button name="access-car-front" class="build-button build-chip build-active" tooltip="" focusable="false">
+                            <ui:VisualElement class="build-icon icon-car-front" picking-mode="Ignore" />
+                            <ui:Label text="Osobowe" class="" />
+                        </ui:Button>
+                        <ui:Button name="access-truck" class="build-button build-chip build-active" tooltip="" focusable="false">
+                            <ui:VisualElement class="build-icon icon-truck" picking-mode="Ignore" />
+                            <ui:Label text="Ciężarowe" class="" />
+                        </ui:Button>
+                        <ui:Button name="access-bus-front" class="build-button build-chip build-active" tooltip="" focusable="false">
+                            <ui:VisualElement class="build-icon icon-bus-front" picking-mode="Ignore" />
+                            <ui:Label text="Autobusy" class="" />
+                        </ui:Button>
+                        <ui:Button name="access-bike" class="build-button build-chip" tooltip="" focusable="false">
+                            <ui:VisualElement class="build-icon icon-bike" picking-mode="Ignore" />
+                            <ui:Label text="Rowery" class="" />
+                        </ui:Button>
+                        <ui:Button name="access-siren" class="build-button build-chip build-active" tooltip="" focusable="false">
+                            <ui:VisualElement class="build-icon icon-siren" picking-mode="Ignore" />
+                            <ui:Label text="Ratunkowe" class="" />
+                        </ui:Button>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildJunctionProperties" class="build-properties build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Podgląd" class="build-section-title" />
+                    <ui:VisualElement name="buildJunctionPreview" class="build-junction-placeholder preview-junction" />
+                </ui:VisualElement>
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Wlot 1" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Liczba pasów" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="2" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Geometria" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Liczba wlotów" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="4" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Promień łuków" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="8" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="m" class="build-unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Trasa" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Połączenie" class="build-field-label" />
+                        <ui:VisualElement class="build-value build-dropdown">
+                            <ui:Label text="1.1-&gt;2.1" class="" />
+                            <ui:VisualElement class="build-chevron" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Dozwolona" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="✓" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildRoundaboutProperties" class="build-properties build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Podgląd" class="build-section-title" />
+                    <ui:VisualElement class="build-junction-placeholder preview-roundabout" />
+                </ui:VisualElement>
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Wlot 1" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Liczba pasów" class="build-field-label" />
+                        <ui:Label text="2" class="build-value" />
+                        <ui:Label class="build-unit" text="" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Geometria" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Liczba wlotów" class="build-field-label" />
+                        <ui:Label text="4" class="build-value" />
+                        <ui:Label class="build-unit" text="" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Średnica wyspy" class="build-field-label" />
+                        <ui:Label text="20 m" class="build-value" />
+                        <ui:Label class="build-unit" text="" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildSignalProperties" class="build-properties build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Podgląd" class="build-section-title" />
+                    <ui:VisualElement class="build-element-preview preview-signal" />
+                </ui:VisualElement>
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Sygnalizator" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Stan" class="build-field-label" />
+                        <ui:VisualElement class="build-value build-dropdown">
+                            <ui:Label text="Czerwone" class="" />
+                            <ui:VisualElement class="build-chevron" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Zielona strzałka w prawo" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="□" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Grupa skrzyżowania" class="build-field-label" />
+                        <ui:VisualElement class="build-value build-dropdown">
+                            <ui:Label text="Bez grupy" class="" />
+                            <ui:VisualElement class="build-chevron" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildCrossingProperties" class="build-properties build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Podgląd" class="build-section-title" />
+                    <ui:VisualElement class="build-element-preview preview-crossing" />
+                </ui:VisualElement>
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Przejście" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Szerokość przejścia" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="4" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="m" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Szerokość białego pasa" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="0.5" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="m" class="build-unit" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Światło dla pieszych" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="□" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildSignProperties" class="build-properties build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Znak" class="build-section-title" />
+                    <ui:VisualElement class="build-element-preview build-sign-container">
+                        <ui:VisualElement class="build-sign-face sign-B-33-50" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Wariant" class="build-field-label" />
+                        <ui:VisualElement class="build-value build-dropdown">
+                            <ui:Label text="Początek" class="" />
+                            <ui:VisualElement class="build-chevron" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Prędkość" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Ograniczenie" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="50" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="km/h" class="build-unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="buildSpawnProperties" class="build-properties build-hidden" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="build-section">
+                    <ui:Label text="Punkt ruchu" class="build-section-title" />
+                    <ui:VisualElement class="build-field">
+                        <ui:Label text="Waga start/end" class="build-field-label" />
+                        <ui:VisualElement class="build-value">
+                            <ui:Label text="1" class="" />
+                        </ui:VisualElement>
+                        <ui:Label text="" class="build-unit" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:ScrollView>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

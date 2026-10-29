@@ -75,3 +75,6 @@ Button:disabled { color: #78858b; background-color: #26353d; }
 .signal-actions > Button { flex-grow: 1; margin-right: 4px; }
 
 #boundaryPanel .unity-base-popup-field__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
+
+/* Retained only for command bindings during the staged UI migration. */
+#sidebar, #coordinates, #hoverTip, #cursorHint, #heightHint { display: none; }

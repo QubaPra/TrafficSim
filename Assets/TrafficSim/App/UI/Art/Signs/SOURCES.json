@@ -1,0 +1,86 @@
+[
+  {
+    "download": "https://upload.wikimedia.org/wikipedia/commons/6/63/PL_road_sign_D-42.svg",
+    "license": "Public domain (see source page)",
+    "file": "D-42.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL%20road%20sign%20D-42.svg",
+    "sha256": "1d808284b4ad90d18b1c19c72039ce9bd652f55f955c9148af364655ccec4497"
+  },
+  {
+    "download": "https://upload.wikimedia.org/wikipedia/commons/f/fd/PL_road_sign_D-43.svg",
+    "license": "Public domain (see source page)",
+    "file": "D-43.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL%20road%20sign%20D-43.svg",
+    "sha256": "fb2182bd92f3cada0b3c4bf341b2ec351fd398b8afb915ed644d350d29edee61"
+  },
+  {
+    "download": "https://upload.wikimedia.org/wikipedia/commons/d/d7/PL_road_sign_D-7.svg",
+    "license": "Public domain (see source page)",
+    "file": "D-7.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL%20road%20sign%20D-7.svg",
+    "sha256": "b1eab4a9d75b2260f5663a71082f77f3f2fcbfbb036a32b198b782b5d45588c1"
+  },
+  {
+    "download": "https://upload.wikimedia.org/wikipedia/commons/7/72/PL_road_sign_D-8.svg",
+    "license": "Public domain (see source page)",
+    "file": "D-8.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL%20road%20sign%20D-8.svg",
+    "sha256": "5b962b8f1147e4271a5c3c96d84fd650091895ecbe7d04806cead25a3da34b68"
+  },
+  {
+    "download": "https://upload.wikimedia.org/wikipedia/commons/d/d4/PL_road_sign_D-1.svg",
+    "license": "Public domain (see source page)",
+    "file": "D-1.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL%20road%20sign%20D-1.svg",
+    "sha256": "297486a65590d0f9da04bd0c3d6ef34e4c0d587dfaa1e26a0708169a9f109ae2"
+  },
+  {
+    "download": "https://upload.wikimedia.org/wikipedia/commons/2/2a/PL_road_sign_B-42.svg",
+    "license": "Public domain (see source page)",
+    "file": "B-42.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL%20road%20sign%20B-42.svg",
+    "sha256": "9fa5f5e9eb9fbca3e15e9a1132dab72662dae11b574cd3c9e4b4b4a221636858"
+  },
+  {
+    "license": "Public domain (see source page)",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_D-9.svg",
+    "file": "D-9.svg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/b/b2/PL_road_sign_D-9.svg",
+    "sha256": "f6e572c70af382b9f0c0f00c0216eb72e5acb8dc08791e126746760541c19bd7"
+  },
+  {
+    "license": "Public domain (see source page)",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_D-10.svg",
+    "file": "D-10.svg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/a/a2/PL_road_sign_D-10.svg",
+    "sha256": "84ebbe3bcae2c5264edacc7253e0f5d1c3cd78ee1118f2700be741aa5c3138c7"
+  },
+  {
+    "license": "Public domain (see source page)",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_D-2.svg",
+    "file": "D-2.svg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/1/1f/PL_road_sign_D-2.svg",
+    "sha256": "bf80d87bab2294742410af340e769855a1081dfc2d55a8952cb5cb7f03e401b2"
+  },
+  {
+    "license": "Public domain (see source page)",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_A-7.svg",
+    "file": "A-7.svg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/7/74/PL_road_sign_A-7.svg",
+    "sha256": "4740dc2a43510ca21b8d160924cb21b8d552dd7bfe7330f78aed0fb7d7ffe665"
+  },
+  {
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-33-50.svg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/5/52/PL_road_sign_B-33-50.svg",
+    "license": "Public domain (see source page)",
+    "file": "B-33-50.svg",
+    "sha256": "d1a545477df65d85496ae72756bed1832eabdc4f9545060df05c465c31e3822c"
+  },
+  {
+    "file": "B-20.svg",
+    "page": "https://commons.wikimedia.org/wiki/File:PL_road_sign_B-20.svg",
+    "providedBy": "User, original downloaded SVG",
+    "license": "Public domain (see source page)",
+    "sha256": "7dc30bcb1cc57772009c73de5acdaef39d17cced6751c3ceea257d00cc014406"
+  }
+]

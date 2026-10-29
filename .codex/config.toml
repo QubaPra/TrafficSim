@@ -8,13 +8,3 @@ tool_timeout_sec = 120
 
 [plugins."unity@unity-agent-plugin"]
 enabled = true
-
-# Temporary browser tooling for the HTML UI prototype. Remove when returning to Unity.
-[mcp_servers.ui_playwright]
-command = 'C:\Program Files\nodejs\node.exe'
-args = ['<PATH_TO_TRAFFICSIM>\.agent-work\browser\node_modules\@playwright\mcp\cli.js', '--headless', '--isolated', '--executable-path', '<PATH_TO_TRAFFICSIM>\.agent-work\browser\browsers\chromium-1248\chrome-win64\chrome.exe']
-enabled = true
-startup_timeout_sec = 30
-
-[mcp_servers.ui_playwright.env]
-PLAYWRIGHT_BROWSERS_PATH = '<PATH_TO_TRAFFICSIM>\.agent-work\browser\browsers'

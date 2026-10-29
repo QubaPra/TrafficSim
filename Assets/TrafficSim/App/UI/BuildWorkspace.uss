@@ -1,0 +1,166 @@
+
+/* Native visual shell. Legacy controls remain hidden until their bindings migrate. */
+#sidebar, #coordinates, #hoverTip, #cursorHint, #heightHint { display: none; }
+#buildWorkspaceHost, .build-workspace { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.build-workspace { -unity-font: url("/Assets/TrafficSim/App/UI/Fonts/Outfit-Regular.ttf"); color: #e9ecef; font-size: 13px; }
+Label { margin: 0; padding: 0; }
+.build-workspace .build-button { margin: 0; padding: 7px; min-height: 34px; border-width: 0; border-radius: 7px; background-color: rgba(0,0,0,0); color: #e9ecef; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; }
+.build-workspace .build-button:hover { background-color: rgba(255,255,255,0.07); }
+.build-workspace .build-active { background-color: rgba(140,212,190,0.12); color: #8cd4be; }
+.build-workspace .build-active .build-icon { -unity-background-image-tint-color: #8cd4be; }
+.build-icon { width: 18px; height: 18px; min-width: 18px; flex-shrink: 0; -unity-background-scale-mode: scale-to-fit; margin-right: 6px; }
+.build-bar { position: absolute; top: 18px; flex-direction: row; align-items: center; padding: 4px; border-radius: 11px; background-color: rgba(31,35,39,0.985); border-width: 1px; border-color: rgba(255,255,255,0.095); }
+.build-file-bar { left: 18px; }
+.build-file-bar .build-button { width: 36px; }
+.build-file-bar .build-icon, .build-settings-bar .build-icon, .build-part-actions .build-icon { margin-right: 0; }
+.build-modes { left: 158px; }
+.build-modes .build-button { padding-left: 11px; padding-right: 11px; }
+.build-view { right: 18px; }
+.build-view .build-button { padding-left: 11px; padding-right: 11px; }
+.build-settings-anchor { position: absolute; left: 0; right: 0; top: 18px; height: 44px; align-items: center; }
+.build-settings-bar { position: relative; top: 0; }
+.build-settings-bar .build-button { width: 36px; }
+.build-grid-size { padding-left: 12px; padding-right: 12px; color: #a2adb4; }
+.build-panel { position: absolute; top: 83px; bottom: 80px; background-color: rgba(31,35,39,0.985); border-width: 1px; border-color: rgba(255,255,255,0.095); border-radius: 11px; overflow: hidden; }
+.build-library { left: 18px; width: 284px; }
+.build-inspector { right: 18px; width: 326px; }
+.build-categories { flex-direction: row; padding: 8px; border-bottom-width: 1px; border-bottom-color: rgba(255,255,255,0.095); }
+.build-workspace .build-category { flex: 1; flex-direction: column; height: 65px; font-size: 11px; }
+.build-category .build-icon { width: 20px; height: 20px; margin-right: 0; margin-bottom: 7px; }
+.build-library-title { font-size: 16px; -unity-font: url("/Assets/TrafficSim/App/UI/Fonts/Outfit-Semibold.ttf"); padding: 18px 17px 12px; }
+.build-row { flex-direction: row; align-items: center; }
+.build-tabs { margin: 0 12px 12px; }
+.build-tabs .build-button { font-size: 11px; min-height: 29px; padding: 6px 8px; }
+.build-catalog { flex-grow: 1; min-height: 0; padding: 0 12px 14px; }
+.build-cards { flex-direction: row; flex-wrap: wrap; }
+.build-workspace .build-card { width: 120px; height: 112px; margin: 0 6px 8px 0; padding: 0; border-radius: 7px; overflow: hidden; border-width: 1px; border-color: rgba(255,255,255,0.095); background-color: #252a2e; flex-shrink: 0; }
+.build-workspace .build-card.build-active { border-color: rgba(140,212,190,0.5); background-color: rgba(140,212,190,0.12); }
+.build-thumbnail { width: 100%; height: 78px; flex-shrink: 0; background-color: #171d20; -unity-background-scale-mode: stretch-to-fill; }
+.build-card-label { height: 34px; padding: 8px 9px; font-size: 12px; -unity-font: url("/Assets/TrafficSim/App/UI/Fonts/Outfit-Semibold.ttf"); }
+.build-header { flex-direction: row; align-items: center; height: 66px; padding: 17px; border-bottom-width: 1px; border-bottom-color: rgba(255,255,255,0.095); flex-shrink: 0; }
+.build-object-title { font-size: 14px; -unity-font: url("/Assets/TrafficSim/App/UI/Fonts/Outfit-Semibold.ttf"); }
+.build-grow { flex-grow: 1; }
+.build-header .build-field { font-size: 10px; margin: 0; }
+.build-header .build-value { min-width: 50px; margin-left: 6px; }
+.build-properties { padding: 0 17px 18px; flex-grow: 1; min-height: 0; }
+.build-section { padding-top: 16px; padding-bottom: 16px; border-bottom-width: 1px; border-bottom-color: rgba(255,255,255,0.095); }
+.build-section-title { font-size: 12px; -unity-font: url("/Assets/TrafficSim/App/UI/Fonts/Outfit-Semibold.ttf"); margin-bottom: 12px; }
+.build-field { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 10px; margin-bottom: 10px; font-size: 12px; color: #c9d0d5; min-height: 28px; }
+.build-value { background-color: #171c20; border-width: 1px; border-color: rgba(255,255,255,0.095); border-radius: 6px; padding: 5px 8px; min-height: 31px; min-width: 80px; margin-left: 12px; justify-content: center; }
+.build-unit { color: #a2adb4; margin-left: 6px; }
+.build-road-preview { background-color: #172023; border-width: 1px; border-color: rgba(255,255,255,0.095); border-radius: 7px; height: 205px; overflow: hidden; }
+.build-road-strips { flex-direction: row; justify-content: center; margin-top: 10px; }
+.build-strip { height: 173px; }
+.build-shoulder { width: 14px; background-color: #7a806e; }
+.build-driving { width: 63px; background-color: #485357; align-items: center; justify-content: center; }
+.build-driving .build-icon { rotate: -90deg; margin: 0; }
+.build-centerline { width: 3px; background-color: #e5e7db; border-left-width: 1px; border-right-width: 1px; border-color: #485357; }
+.build-strip-selected { border-width: 2px; border-color: #8cd4be; }
+.build-dimension { -unity-text-align: middle-center; font-size: 10px; color: #a2adb4; margin-top: 5px; }
+.build-part-actions { margin-top: 9px; }
+.build-part-actions .build-button { border-width: 1px; border-color: rgba(255,255,255,0.095); font-size: 10px; margin-right: 5px; }
+.build-danger { -unity-background-image-tint-color: #ee9389; }
+.build-muted { opacity: 0.4; }
+.build-chips { flex-direction: row; flex-wrap: wrap; margin-top: 14px; }
+.build-chips .build-button { font-size: 10px; padding: 5px 7px; margin-right: 4px; margin-bottom: 4px; border-width: 1px; border-color: rgba(255,255,255,0.095); }
+.build-chip .build-icon { width: 14px; height: 14px; min-width: 14px; }
+.build-element-preview { height: 195px; background-color: #172023; border-width: 1px; border-color: rgba(255,255,255,0.095); border-radius: 7px; -unity-background-scale-mode: scale-to-fit; }
+.build-junction-placeholder { height: 240px; background-color: #172023; border-radius: 7px; }
+.build-hidden { display: none; }
+.icon-folder-open { background-image: url("Art/icon-folder-open.png"); }
+.icon-undo-2 { background-image: url("Art/icon-undo-2.png"); }
+.icon-redo-2 { background-image: url("Art/icon-redo-2.png"); }
+.icon-construction { background-image: url("Art/icon-construction.png"); }
+.icon-car-front { background-image: url("Art/icon-car-front.png"); }
+.icon-grid-2x2 { background-image: url("Art/icon-grid-2x2.png"); }
+.icon-magnet { background-image: url("Art/icon-magnet.png"); }
+.icon-link-2 { background-image: url("Art/icon-link-2.png"); }
+.icon-waypoints { background-image: url("Art/icon-waypoints.png"); }
+.icon-git-merge { background-image: url("Art/icon-git-merge.png"); }
+.icon-maximize { background-image: url("Art/icon-maximize.png"); }
+.icon-square { background-image: url("Art/icon-square.png"); }
+.icon-box { background-image: url("Art/icon-box.png"); }
+.icon-route { background-image: url("Art/icon-route.png"); }
+.icon-traffic-cone { background-image: url("Art/icon-traffic-cone.png"); }
+.icon-mountain { background-image: url("Art/icon-mountain.png"); }
+.icon-plus { background-image: url("Art/icon-plus.png"); }
+.icon-trash-2 { background-image: url("Art/icon-trash-2.png"); }
+.icon-arrow-left { background-image: url("Art/icon-arrow-left.png"); }
+.icon-arrow-right { background-image: url("Art/icon-arrow-right.png"); }
+.icon-truck { background-image: url("Art/icon-truck.png"); }
+.icon-bus-front { background-image: url("Art/icon-bus-front.png"); }
+.icon-bike { background-image: url("Art/icon-bike.png"); }
+.icon-siren { background-image: url("Art/icon-siren.png"); }
+.thumb-one { background-image: url("Art/thumb-one.png"); }
+.thumb-two-way { background-image: url("Art/thumb-two-way.png"); }
+.thumb-two { background-image: url("Art/thumb-two.png"); }
+.thumb-three { background-image: url("Art/thumb-three.png"); }
+.thumb-four { background-image: url("Art/thumb-four.png"); }
+.thumb-merge-in { background-image: url("Art/thumb-merge-in.png"); }
+.thumb-merge-out { background-image: url("Art/thumb-merge-out.png"); }
+.thumb-t-11 { background-image: url("Art/thumb-t-11.png"); }
+.thumb-x-11 { background-image: url("Art/thumb-x-11.png"); }
+.thumb-x-22 { background-image: url("Art/thumb-x-22.png"); }
+.thumb-r-11 { background-image: url("Art/thumb-r-11.png"); }
+.thumb-r-22 { background-image: url("Art/thumb-r-22.png"); }
+.thumb-built-up { background-image: url("Art/thumb-built-up.png"); }
+.thumb-expressway { background-image: url("Art/thumb-expressway.png"); }
+.thumb-motorway { background-image: url("Art/thumb-motorway.png"); }
+.thumb-speed { background-image: url("Art/thumb-speed.png"); }
+.thumb-priority { background-image: url("Art/thumb-priority.png"); }
+.thumb-yield { background-image: url("Art/thumb-yield.png"); }
+.thumb-stop { background-image: url("Art/thumb-stop.png"); }
+.thumb-vehicle-signal { background-image: url("Art/thumb-vehicle-signal.png"); }
+.thumb-pedestrian-signal { background-image: url("Art/thumb-pedestrian-signal.png"); }
+.thumb-crossing { background-image: url("Art/thumb-crossing.png"); }
+.thumb-spawn { background-image: url("Art/thumb-spawn.png"); }
+.preview-signal { background-image: url("Art/preview-signal.png"); }
+.preview-crossing { background-image: url("Art/preview-crossing.png"); }
+
+.preview-junction { background-image: url("Art/preview-junction.png"); -unity-background-scale-mode: scale-to-fit; }
+.preview-roundabout { background-image: url("Art/preview-roundabout.png"); -unity-background-scale-mode: scale-to-fit; }
+
+.build-catalog .unity-scroll-view__content-container { width: 244px; padding-right: 0; }
+.build-cards { width: 244px; }
+.build-workspace .build-card { width: 113px; }
+
+/* Review: match the compact HTML rhythm and prevent inherited debug styles. */
+.build-categories { height: 83px; min-height: 83px; flex-shrink: 0; padding-bottom: 9px; border-bottom-color: rgba(255,255,255,0.055); }
+.build-library-title { margin-top: 0; margin-bottom: 0; padding-top: 17px; padding-bottom: 12px; }
+.build-section { padding-top: 15px; padding-bottom: 15px; }
+.build-section-title { margin-bottom: 12px; }
+.build-field { justify-content: flex-start; margin-top: 8px; margin-bottom: 8px; min-height: 31px; }
+.build-field-label { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.build-value { width: 112px; min-width: 112px; max-width: 112px; margin-left: 8px; flex-shrink: 0; }
+.build-unit { width: 27px; min-width: 27px; margin-left: 6px; flex-shrink: 0; font-size: 10px; }
+.build-header .build-value { width: 48px; min-width: 48px; max-width: 48px; }
+.build-header .build-unit { width: 10px; min-width: 10px; }
+.build-dropdown { flex-direction: row; align-items: center; justify-content: space-between; }
+.build-chevron { width: 6px; height: 6px; margin-left: 6px; margin-right: 2px; margin-top: -3px; border-right-width: 1px; border-bottom-width: 1px; border-right-color: #a2adb4; border-bottom-color: #a2adb4; rotate: 45deg; }
+.build-workspace .build-danger .build-icon { -unity-background-image-tint-color: #ee9389; }
+.build-part-actions .build-button { flex-shrink: 0; width: 29px; margin-right: 5px; padding-left: 5px; padding-right: 5px; }
+.build-part-actions #buildAddPart { width: auto; flex-grow: 1; flex-shrink: 1; }
+.build-part-actions #buildRemovePart { margin-right: 0; }
+.build-part-actions #buildAddPart .build-icon { margin-right: 5px; }
+.build-catalog .unity-scroll-view__vertical-scroller, .build-properties .unity-scroll-view__vertical-scroller { width: 4px; min-width: 4px; margin-left: 3px; background-color: rgba(0,0,0,0); }
+.build-workspace .unity-base-slider__tracker { width: 3px; background-color: rgba(255,255,255,0.025); }
+.build-workspace .unity-base-slider__dragger { width: 3px; min-width: 3px; background-color: rgba(200,212,210,0.25); border-radius: 3px; }
+.build-workspace .unity-base-slider__dragger:hover { background-color: rgba(200,212,210,0.45); }
+
+.build-sign-container { position: relative; background-color: #171d20; }
+.build-sign-face { position: absolute; left: 12px; right: 12px; top: 9px; bottom: 9px; -unity-background-scale-mode: scale-to-fit; }
+.build-element-preview .build-sign-face { left: 70px; right: 70px; top: 35px; bottom: 35px; }
+.sign-D-42 { background-image: url("Art/Signs/D-42.svg"); }
+.sign-D-7 { background-image: url("Art/Signs/D-7.svg"); }
+.sign-D-9 { background-image: url("Art/Signs/D-9.svg"); }
+.sign-B-33-50 { background-image: url("Art/Signs/B-33-50.svg"); }
+.sign-D-1 { background-image: url("Art/Signs/D-1.svg"); }
+.sign-A-7 { background-image: url("Art/Signs/A-7.svg"); }
+.build-card-label { -unity-text-align: middle-left; }
+
+/* Small breathing room between adjacent navigation targets. */
+.build-bar .build-button, .build-categories .build-category { margin-right: 3px; }
+.build-tabs .build-button { margin-right: 4px; }
+.build-bar .build-last, .build-categories .build-last, .build-tabs .build-last { margin-right: 0; }
+.build-part-actions #buildMoveLeft, .build-part-actions #buildMoveRight, .build-part-actions #buildRemovePart { width: 34px; min-width: 34px; max-width: 34px; height: 34px; min-height: 34px; max-height: 34px; padding: 0; flex-grow: 0; flex-shrink: 0; }
+.sign-B-20 { background-image: url("Art/Signs/B-20.svg"); }

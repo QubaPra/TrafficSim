@@ -1,0 +1,5 @@
+{
+  "name": "TrafficSim.BuildUi.Editor",
+  "references": ["TrafficSim.Core", "TrafficSim.Geometry", "TrafficSim.Network", "TrafficSim.Rendering", "TrafficSim.UnityAdapters"],
+  "includePlatforms": ["Editor"]
+}
