@@ -208,7 +208,7 @@ namespace TrafficSim.Network
                     var branch=own[i];int n=(previous?.Arms.Count??0)+i;branch.Arm=arms[n].Id;var original=(branch.Before?branch.Road.Lanes.Reverse():branch.Road.Lanes).ToArray();
                     arms[n]=arms[n].With(physical:branch.Road.Physical,lanes:arms[n].Lanes.Select((l,k)=>new Lane(l.Id,l.Direction,Math.Abs((original[k].WidthMetres.Value??-1)-l.WidthMetres.Value.Value)<0.001?original[k].WidthMetres:l.WidthMetres,l.Kind,original[k].Access,l.RightMarking,l.Turns,null,original[k].Carriageway)));
                 }
-                var lookup=arms.ToDictionary(r=>r.Id);var junction=new Junction(proposal.Junction.Id,proposal.Junction.Centre,settings,armIds,proposal.Junction.Movements.Where(m=>(lookup[m.From.RoadId].Lanes.First(l=>l.Id==m.From.LaneId).Access&lookup[m.To.RoadId].Lanes.First(l=>l.Id==m.To.LaneId).Access)!=VehicleAccess.None),proposal.Junction.Corners,proposal.Junction.Islands);
+                var lookup=arms.ToDictionary(r=>r.Id);var junction=new Junction(proposal.Junction.Id,proposal.Junction.Centre,settings,armIds,proposal.Junction.Movements.Where(m=>(lookup[m.From.RoadId].Lanes.First(l=>l.Id==m.From.LaneId).Access&lookup[m.To.RoadId].Lanes.First(l=>l.Id==m.To.LaneId).Access)!=VehicleAccess.None),proposal.Junction.Corners,proposal.Junction.Islands,controls:proposal.Junction.Controls);
                 JunctionRules.ValidateReferences(junction,lookup);junctions.Add(junction);generated.AddRange(arms);geometries.Add(junction.Id,proposal.Geometry);branches.AddRange(own);
             }
             var pieces=new Dictionary<EntityId,List<Piece>>();var remaps=new List<RoadStationRemap>();

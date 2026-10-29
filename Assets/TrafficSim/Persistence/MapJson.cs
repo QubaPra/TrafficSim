@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 14;
+        public const int CurrentSchemaVersion = 15;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -99,7 +99,7 @@ namespace TrafficSim.Persistence
             { Id = c.Id.ToString(), From = ToDto(c.From), To = ToDto(c.To) }).ToArray(),
             Junctions=map.Entities.Values.OfType<Junction>().OrderBy(j=>j.Id).Select(j=>new JunctionDto
             {
-                Id=j.Id.ToString(),Centre=ToDto(j.Centre),Radius=j.Settings.Radius,ApproachLength=j.Settings.ApproachLength,LaneWidth=j.Settings.LaneWidth,LanesPerDirection=j.Settings.LanesPerDirection,YawDegrees=j.Settings.YawDegrees,
+                Id=j.Id.ToString(),Controls=j.Controls.OrderBy(c=>c.Id).Select(c=>new JunctionControlDto{Id=c.Id.ToString(),Approach=c.Approach.ToString(),Lane=c.Lane?.ToString(),Priority=c.Priority.ToString(),StopSetback=c.StopSetback,SignOffset=c.SignOffset}).ToArray(),Centre=ToDto(j.Centre),Radius=j.Settings.Radius,ApproachLength=j.Settings.ApproachLength,LaneWidth=j.Settings.LaneWidth,LanesPerDirection=j.Settings.LanesPerDirection,YawDegrees=j.Settings.YawDegrees,
                 Approaches=j.Settings.Approaches.Select(a=>new ApproachDto{Angle=a.AngleDegrees,Distance=a.Distance,Length=a.Length,Incoming=a.Incoming,Outgoing=a.Outgoing,Width=a.LaneWidth,Left=a.LeftShoulder,Right=a.RightShoulder,OffsetX=a.OffsetX,OffsetZ=a.OffsetZ}).ToArray(),
                 Corners=j.Corners.Select(c=>new CornerDto{From=c.FromArm.ToString(),To=c.ToArm.ToString(),FirstX=c.First.X,FirstZ=c.First.Y,SecondX=c.Second.X,SecondZ=c.Second.Y}).ToArray(),
                 Islands=j.Islands.Select(i=>new IslandDto{Id=i.Id.ToString(),Kind=i.Kind.ToString(),Height=i.Height,Access=(int)i.Access,Contour=i.Contour.Select(p=>ToDto(new WorldPoint(p.X,0,p.Y))).ToArray()}).ToArray(),
@@ -183,7 +183,7 @@ namespace TrafficSim.Persistence
                 {Required(m);return new JunctionMovement(EntityId.Parse(m.Id),FromDto(m.From),FromDto(m.To),ParseEnum<JunctionTurn>(m.Turn),new ReferenceAlignment(Required(m.Path).Select(FromDto)),m.Enabled,m.ManualConnection,m.ManualPath);}),
                     Required(j.Corners).Select(c=>{Required(c);return new JunctionCorner(EntityId.Parse(c.From),EntityId.Parse(c.To),new Point2d(c.FirstX,c.FirstZ),new Point2d(c.SecondX,c.SecondZ));}),
                     Required(j.Islands).Select(i=>{Required(i);return new JunctionIsland(EntityId.Parse(i.Id),ParseEnum<JunctionIslandKind>(i.Kind),Required(i.Contour).Select(p=>{var v=FromDto(p);if(v.Y!=0)throw new InvalidDataException("Island contour must be local X/Z.");return new Point2d(v.X,v.Z);}),i.Height,(VehicleAccess)i.Access);}),
-                    j.Roundabout==null?null:new RoundaboutLayout(EntityId.Parse(j.Roundabout.Central),EntityId.Parse(j.Roundabout.Apron),Required(j.Roundabout.Sections).Select(s=>{Required(s);return new RoundaboutSection(EntityId.Parse(s.Road),EntityId.Parse(s.Approach),s.Entry);}),Required(j.Roundabout.Changes).Select(c=>{Required(c);return new RoundaboutLaneChange(EntityId.Parse(c.Id),EntityId.Parse(c.Road),EntityId.Parse(c.From),EntityId.Parse(c.To),c.Enabled,c.Start,c.End);}),Required(j.Roundabout.Bypasses).Select(b=>{Required(b);return new RoundaboutBypass(EntityId.Parse(b.Id),EntityId.Parse(b.From),EntityId.Parse(b.To));}))));
+                    j.Roundabout==null?null:new RoundaboutLayout(EntityId.Parse(j.Roundabout.Central),EntityId.Parse(j.Roundabout.Apron),Required(j.Roundabout.Sections).Select(s=>{Required(s);return new RoundaboutSection(EntityId.Parse(s.Road),EntityId.Parse(s.Approach),s.Entry);}),Required(j.Roundabout.Changes).Select(c=>{Required(c);return new RoundaboutLaneChange(EntityId.Parse(c.Id),EntityId.Parse(c.Road),EntityId.Parse(c.From),EntityId.Parse(c.To),c.Enabled,c.Start,c.End);}),Required(j.Roundabout.Bypasses).Select(b=>{Required(b);return new RoundaboutBypass(EntityId.Parse(b.Id),EntityId.Parse(b.From),EntityId.Parse(b.To));})),Required(j.Controls).Select(c=>{Required(c);return new JunctionControl(EntityId.Parse(c.Id),EntityId.Parse(c.Approach),c.Lane==null?(EntityId?)null:EntityId.Parse(c.Lane),ParseEnum<JunctionPriority>(c.Priority),c.StopSetback,c.SignOffset);})));
             }
             return new MapDocument(EntityId.Parse(dto.Id), dto.Name,
                 new MapCoordinates(coordinates.ProjectedCrs, FromDto(coordinates.ProjectedOriginMetres), coordinates.VerticalDatum), entities, dto.Revision,
@@ -289,6 +289,11 @@ namespace TrafficSim.Persistence
                 foreach(var rule in dto.SpeedLimits??throw new InvalidDataException("Missing speed limits."))
                 {if(rule.Kind!=null||rule.Direction!=null||rule.VisualAlong!=0||rule.VisualSide!=0||rule.ShowNumber.HasValue)throw new InvalidDataException("V13 cannot declare V14 speed rules.");rule.Kind="Limit";}
                 dto.SchemaVersion=14;
+            }
+            if(dto.SchemaVersion==14)
+            {
+                foreach(var junction in dto.Junctions??throw new InvalidDataException("Missing junctions.")){if(junction.Controls!=null)throw new InvalidDataException("V14 cannot declare V15 junction controls.");junction.Controls=Array.Empty<JunctionControlDto>();}
+                dto.SchemaVersion=15;
             }
             switch (dto.SchemaVersion)
             {

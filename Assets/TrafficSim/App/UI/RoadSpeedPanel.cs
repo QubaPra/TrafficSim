@@ -28,7 +28,7 @@ namespace TrafficSim.App
         private void Add(SpeedRuleKind kind)
         {try{var road=tool.SpeedRoad;if(road==null)return;var dir=road.Lanes.Any(l=>l.IsMotorLane&&l.Direction==LaneDirection.AlongAlignment)?LaneDirection.AlongAlignment:LaneDirection.AgainstAlignment;selected=tool.AddSpeedSign(kind,dir,null,50);root.value=true;Refresh();}catch(ArgumentException e){tool.ReportStatus(e.Message);}}
         public bool HasTextFocus(VisualElement focus)=>focus!=null&&root.Contains(focus);
-        private void Expand()=>document.Q<ScrollView>("sidebar").EnableInClassList("expanded",new[]{"viewSettings","roadProperties","laneEditor","networkPanel","junctionPanel","physicalPanel","elevationPanel","speedPanel"}.Any(n=>!document.Q(n).ClassListContains("hidden")&&(n!="physicalPanel"&&n!="elevationPanel"&&n!="speedPanel"||document.Q<Foldout>(n).value)));
+        private void Expand()=>document.Q<ScrollView>("sidebar").EnableInClassList("expanded",new[]{"viewSettings","roadProperties","laneEditor","networkPanel","junctionPanel","physicalPanel","elevationPanel","speedPanel","junctionTrafficPanel"}.Any(n=>!document.Q(n).ClassListContains("hidden")&&(n!="physicalPanel"&&n!="elevationPanel"&&n!="speedPanel"&&n!="junctionTrafficPanel"||document.Q<Foldout>(n).value)));
         public void Refresh()
         {
             bool visible=tool.SpeedRoad!=null;bool was=root.ClassListContains("hidden");root.EnableInClassList("hidden",!visible);if(was==visible)Expand();if(!visible){shown=null;tool.SetActiveSpeedSign(null);return;}refreshing=true;
@@ -46,9 +46,9 @@ namespace TrafficSim.App
             if(shown==null)return;
             try
             {
-                if(double.IsNaN(value.value)||value.value<1||value.value>300)throw new ArgumentException("Prędkość na znaku: 1–300 km/h.");var dir=direction.index==2?(LaneDirection?)null:direction.index==0?LaneDirection.AlongAlignment:LaneDirection.AgainstAlignment;
+                bool numbered=kind.index==0||showNumber.value;if(numbered&&(double.IsNaN(value.value)||value.value<1||value.value>300))throw new ArgumentException("Prędkość na znaku: 1–300 km/h.");var dir=direction.index==2?(LaneDirection?)null:direction.index==0?LaneDirection.AlongAlignment:LaneDirection.AgainstAlignment;
                 EntityId? target=lane.index>0&&lane.index<=laneIds.Length?laneIds[lane.index-1]:(EntityId?)null;if(shown.Direction!=dir)target=null;
-                var speed=shown.MetresPerSecond.Value.HasValue&&Math.Abs(value.value/3.6-shown.MetresPerSecond.Value.Value)<1e-9?shown.MetresPerSecond:new MeasuredValue(value.value/3.6,DataStatus.Manual);
+                var speed=!numbered||shown.MetresPerSecond.Value.HasValue&&Math.Abs(value.value/3.6-shown.MetresPerSecond.Value.Value)<1e-9?shown.MetresPerSecond:new MeasuredValue(value.value/3.6,DataStatus.Manual);
                 tool.ChangeSpeedSign(new SpeedLimit(shown.Id,shown.RoadId,target,station.value,speed,kind.index==0?SpeedRuleKind.Limit:SpeedRuleKind.End,dir,along.value,side.value,showNumber.value));
             }
             catch(ArgumentException e){tool.ReportStatus(e.Message);}shown=null;Refresh();

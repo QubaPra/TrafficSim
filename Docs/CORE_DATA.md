@@ -66,3 +66,5 @@ Raporty i pliki tymczasowe trafiają do `.agent-work/`. Testy nie uruchamiają s
 Sesję sprawdzono również w Play Mode: start pustej mapy, otwarcie fixture, transakcja i undo/redo, zapis, ponowne otwarcie oraz zachowanie sesji przy błędzie odczytu. Weryfikacja nie wymaga dodatkowego komponentu diagnostycznego w scenie.
 
 Aktualizacja E10.1: format v14 dodaje rodzaj Limit/End, opcjonalny kierunek i osobne przesunięcia grafiki istniejącego SpeedLimit. Migracja v13 zachowuje dawne oba kierunki bez przebudowy mapy. [Kontrakt reguł i obsługa](SPEED_SIGNS.md).
+
+Aktualizacja E10.2: format v15 zapisuje Junction.Controls z ID wlotu/pasa, pierwszeństwem i pozycją linii zatrzymania. Migracja v14 dodaje puste reguły bez zmiany geometrii. [Pierwszeństwo i zatrzymanie](JUNCTION_TRAFFIC_CONTROLS.md).

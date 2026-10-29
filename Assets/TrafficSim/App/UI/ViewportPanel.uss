@@ -65,3 +65,4 @@ Button:disabled { color: #78858b; background-color: #26353d; }
 .status { position: absolute; left: 12px; right: 12px; bottom: 12px; background-color: rgba(20, 30, 36, 0.94); border-radius: 5px; padding: 9px; white-space: normal; }
 
 #speedPanel .unity-base-popup-field__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
+#junctionTrafficPanel .unity-base-popup-field__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }

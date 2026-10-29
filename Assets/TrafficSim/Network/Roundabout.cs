@@ -162,7 +162,7 @@ namespace TrafficSim.Network
                 }
                 roads.Add(JunctionGenerator.PreserveOwnedMetadata(source,new Road(roadId,"Jezdnia obwiedniowa",alignment,profile.Lanes,ElevationProfile.Constant(settings.Height),leftMarking:BoundaryMarking.Solid,laneRelations:relations,physical:physical),false));sections.Add(new RoundaboutSection(roadId,e.arm,e.entry));
             }
-            var layout=new RoundaboutLayout(centralId,apronId,sections,changes,bypasses);var seed=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,Array.Empty<JunctionMovement>(),islands:islands,roundabout:layout);var obstacles=RoundaboutGeometry.Islands(seed);
+            var layout=new RoundaboutLayout(centralId,apronId,sections,changes,bypasses);var seed=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,Array.Empty<JunctionMovement>(),islands:islands,roundabout:layout,controls:JunctionTraffic.RoundaboutDefaults(previous,ids,roads));var obstacles=RoundaboutGeometry.Islands(seed);
             for(int i=0;i<events.Count;i++)
             {
                 var e=events[i];var arm=roads.Single(r=>r.Id==e.arm);var ring=roads.Single(r=>r.Id==sections[e.entry?i:(i+events.Count-1)%events.Count].RoadId);var lanes=arm.Lanes.Where(l=>l.IsMotorLane&&l.Direction==(e.entry?LaneDirection.AgainstAlignment:LaneDirection.AlongAlignment)).ToArray();if(lanes.Length==0)continue;
@@ -195,7 +195,7 @@ namespace TrafficSim.Network
                 var path=old?.ManualPath==true?JunctionPathEditing.Retarget(old.Path,af.Port(fromLane.Id),bf.Port(toLane.Id),af.Tangent*-1,bf.Tangent,previous,at,settings):BypassConnector(af.Port(fromLane.Id),bf.Port(toLane.Id),af.Tangent*-1,bf.Tangent,seed,obstacles);
                 moves.Add(new JunctionMovement(bypass.Id,new LaneEndpoint(a.Id,fromLane.Id,RoadEnd.Start),new LaneEndpoint(b.Id,toLane.Id,RoadEnd.Start),JunctionTurn.Right,path,old?.Enabled??true,true,old?.ManualPath??false));
             }
-            var junction=new Junction(seed.Id,at,settings,ids,moves,islands:islands,roundabout:layout);for(int i=0;i<ids.Length;i++)roads[i]=JunctionGenerator.Arrows(roads[i],moves);
+            var junction=new Junction(seed.Id,at,settings,ids,moves,islands:islands,roundabout:layout,controls:seed.Controls);for(int i=0;i<ids.Length;i++)roads[i]=JunctionGenerator.Arrows(roads[i],moves);
             var geometry=JunctionGeometry.Build(junction,roads.ToDictionary(r=>r.Id));string error=null;
             try
             {

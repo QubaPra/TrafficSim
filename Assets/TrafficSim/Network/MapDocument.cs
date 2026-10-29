@@ -72,7 +72,7 @@ namespace TrafficSim.Network
                         if((a.Access&b.Access)==VehicleAccess.None) throw new ArgumentException("Lane relation has no common vehicle access.");
                     }
                 }
-                if(entity is Junction junction)foreach(var movement in junction.Movements)if(!ids.Add(movement.Id))throw new ArgumentException("Duplicate junction movement identity.");
+                if(entity is Junction junction){foreach(var movement in junction.Movements)if(!ids.Add(movement.Id))throw new ArgumentException("Duplicate junction movement identity.");foreach(var control in junction.Controls)if(!ids.Add(control.Id))throw new ArgumentException("Duplicate junction control identity.");}
                 if (!(entity is Road) && !(entity is LaneConnection) && !(entity is SpeedLimit) && !(entity is Junction))
                     throw new ArgumentException("Unsupported map entity: " + entity.GetType().Name);
             }

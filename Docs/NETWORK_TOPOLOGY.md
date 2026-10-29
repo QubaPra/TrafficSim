@@ -77,3 +77,5 @@ W Play Mode sprawdzono Shift+klik i Shift+obrys wraz z historią, „—” i br
 Pierwsza implementacja kompiluje na żądanie, z limitami 200 tys. kroków na drogę, 2 mln węzłów i 4 mln krawędzi. Złożoność i czas dużych map wymagają pomiarów E14. Dopasowanie szerokości, kontrola geometrii i próbkowanie mają tolerancje numeryczne; nie są walidatorem polskiej organizacji ruchu. Następny E7 to skrzyżowania T/X i formalne dołączenie do wnętrza drogi.
 
 Aktualizacja E10.1: kompilator v11 eksportuje kierunkowe kotwice Limit/End oraz wynikowe SpeedSections; zakresy przechodzą zwykłe kontynuacje, a zatrzymują się na węzłach. WithAnchor zachowuje rodzaj, kierunek i przesunięcia grafiki; scalenie z odwróceniem osi odwraca kierunek reguły. Dane wizualne nie zmieniają fingerprintu sieci. [Semantyka i ograniczenia](SPEED_SIGNS.md).
+
+Aktualizacja E10.2: kompilator v12 eksportuje JunctionControls i JunctionPrecedence. Kontrola linii idzie po zapisanych połączeniach dojazdu, reguły pasów nadpisują cały wlot, a PriorityIsLane wskazuje rzeczywiste pasy obwiedni ronda. Reguły i blokady zachowują tożsamość przy przebudowie. [Kontrakt i granice](JUNCTION_TRAFFIC_CONTROLS.md).

@@ -153,6 +153,7 @@ namespace TrafficSim.Persistence
     [DataContract]
     internal sealed class JunctionDto
     {
+        [DataMember(Name="controls")] public JunctionControlDto[] Controls;
         [DataMember(Name="id",IsRequired=true)] public string Id;
         [DataMember(Name="centre",IsRequired=true)] public PointDto Centre;
         [DataMember(Name="radius",IsRequired=true)] public double Radius;
@@ -261,5 +262,15 @@ namespace TrafficSim.Persistence
         [DataMember(IsRequired=true)] public string Id;
         [DataMember(IsRequired=true)] public string From;
         [DataMember(IsRequired=true)] public string To;
+    }
+    [DataContract]
+    internal sealed class JunctionControlDto
+    {
+        [DataMember(Name="id",IsRequired=true)] public string Id;
+        [DataMember(Name="approach",IsRequired=true)] public string Approach;
+        [DataMember(Name="lane")] public string Lane;
+        [DataMember(Name="priority",IsRequired=true)] public string Priority;
+        [DataMember(Name="stopSetback")] public double? StopSetback;
+        [DataMember(Name="signOffset")] public double SignOffset;
     }
 }

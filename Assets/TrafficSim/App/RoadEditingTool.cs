@@ -293,7 +293,7 @@ namespace TrafficSim.App
                     return;
                 }
                 if (!overUi && Pressed("InsertKnot")) EditJoin(false);
-                if (!overUi && Pressed("Delete")){var sign=PickedSpeedSign;if(sign!=null)RemoveSpeedSign(sign.Id);else EditJoin(true);}
+                if (!overUi && Pressed("Delete")){var sign=PickedSpeedSign;if(sign!=null)RemoveSpeedSign(sign.Id);else if(PickedTrafficControl is CompiledJunctionControl control)SetJunctionControl(control.Approach,control.Rule?.Lane,JunctionPriority.Unspecified,null,0);else if(viewport.SelectionHit?.Kind==PickKind.Sign)Status="Znak już nie istnieje. Wybierz ponownie.";else EditJoin(true);}
                 if(viewport.PointerPressed&&!overUi)
                 {
                     if(viewport.HoveredHit?.Kind==PickKind.Sign){BeginSelection(viewport.ScreenPointer,viewport.HoveredHit,viewport.PointerPoint);return;}

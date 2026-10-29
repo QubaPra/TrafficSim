@@ -127,6 +127,7 @@ namespace TrafficSim.Network
                 if(rule.Kind==SpeedRuleKind.Limit&&!rule.MetresPerSecond.Value.HasValue)Issue(options.SimulationReadiness?NetworkSeverity.Error:NetworkSeverity.Warning,"UnknownSpeedLimit",rule.Id,"Nieznana wartość ograniczenia prędkości.");
                 foreach(var lane in affected)speeds.Add(new CompiledSpeedLimit(rule.Id,lane.i,rule.StationMetres,rule.MetresPerSecond,rule.Kind));
             }
+            var controls=JunctionTraffic.Resolve(map,issues,options.SimulationReadiness,physicalGeometry);var precedence=JunctionTraffic.Precedence(map,controls,conflicts,issues,options.SimulationReadiness);
             var speedSections=SpeedRules.Compile(map,lanes,speeds,issues);
             if(lanes.Count==0)Issue(options.SimulationReadiness?NetworkSeverity.Error:NetworkSeverity.Warning,"EmptyNetwork",map.Id,"Brak czynnych pasów w sieci.");
             var sorted=edges.OrderBy(e=>e.From).ThenBy(e=>e.To).ThenBy(e=>e.Kind).ThenBy(e=>e.Source).ToArray();var offsets=new int[nodes.Count+1];foreach(var e in sorted)offsets[e.From+1]++;for(int i=1;i<offsets.Length;i++)offsets[i]+=offsets[i-1];
@@ -134,8 +135,8 @@ namespace TrafficSim.Network
             foreach(var e in sorted){int a=Root(e.From),b=Root(e.To);if(a!=b)parent[b]=a;}
             int components=sorted.SelectMany(e=>new[]{e.From,e.To}).Select(Root).Distinct().Count();if(components>1)Issue(NetworkSeverity.Warning,"DisconnectedComponents",map.Id,$"Sieć ma {components} odłączonych składowych pasów.");
             string hash=Fingerprint(map,options,lanes,nodes,sorted,speeds,movements,conflicts,compiledIslands);
-            bool geometryError=issues.Any(i=>i.Severity==NetworkSeverity.Error&&i.Code!="OpenPort"&&i.Code!="EmptyNetwork");
-            var snapshot=geometryError?null:new NetworkSnapshot(map,lanes.ToArray(),nodes.ToArray(),sorted,offsets,speeds.ToArray(),hash,movements.ToArray(),conflicts.ToArray(),compiledIslands.ToArray(),speedSections);
+            bool geometryError=issues.Any(i=>i.Severity==NetworkSeverity.Error&&i.Code!="OpenPort"&&i.Code!="EmptyNetwork"&&i.Code!="UnconfiguredPriority"&&i.Code!="StopLineOutsideApproach"&&i.Code!="RoundaboutEntryPriority");
+            var snapshot=geometryError?null:new NetworkSnapshot(map,lanes.ToArray(),nodes.ToArray(),sorted,offsets,speeds.ToArray(),hash,movements.ToArray(),conflicts.ToArray(),compiledIslands.ToArray(),speedSections,controls,precedence);
             return new NetworkCompilation(snapshot,issues,components,snapshot!=null&&lanes.Count>0&&open==0&&!issues.Any(i=>i.Severity==NetworkSeverity.Error));
         }
         private static string Fingerprint(MapDocument map,NetworkCompileOptions options,List<CompiledLane> lanes,List<NetworkNode> nodes,NetworkEdge[] edges,List<CompiledSpeedLimit> speeds,List<CompiledJunctionMovement> movements,List<JunctionConflict> conflicts,List<CompiledJunctionIsland> compiledIslands)
@@ -149,6 +150,8 @@ namespace TrafficSim.Network
                 writer.Write(nodes.Count);foreach(var n in nodes){writer.Write(n.Lane);writer.Write(n.Station);writer.Write(n.Width);writer.Write(n.Point.X);writer.Write(n.Point.Y);writer.Write(n.Point.Z);}
                 writer.Write(edges.Length);foreach(var e in edges){writer.Write(e.From);writer.Write(e.To);writer.Write((int)e.Kind);writer.Write(e.Source.ToString());writer.Write((int)e.Access);writer.Write(e.LengthMetres);}
                 writer.Write(speeds.Count);foreach(var s in speeds){writer.Write(s.Id.ToString());writer.Write(s.Lane);writer.Write(s.Station);writer.Write((int)s.Kind);writer.Write(s.MetresPerSecond.Value.HasValue);if(s.MetresPerSecond.Value.HasValue)writer.Write(s.MetresPerSecond.Value.Value);writer.Write((int)s.MetresPerSecond.Status);writer.Write(s.MetresPerSecond.Source??"");}
+                foreach(var junction in map.Entities.Values.OfType<Junction>().OrderBy(j=>j.Id))
+                {writer.Write(junction.Id.ToString());writer.Write(junction.Controls.Count);foreach(var c in junction.Controls.OrderBy(c=>c.Id)){writer.Write(c.Id.ToString());writer.Write(c.Approach.ToString());writer.Write(c.Lane?.ToString()??"");writer.Write((int)c.Priority);writer.Write(c.StopSetback.HasValue);if(c.StopSetback.HasValue)writer.Write(c.StopSetback.Value);}}
                 writer.Write(movements.Count);foreach(var m in movements){writer.Write(m.JunctionId.ToString());writer.Write(m.Id.ToString());writer.Write((int)m.Turn);writer.Write((int)m.Role);writer.Write(m.Geometry.Count);for(int i=0;i<m.Geometry.Count;i++){var p=m.Geometry[i];writer.Write(p.X);writer.Write(p.Y);writer.Write(p.Z);writer.Write(m.Distances[i]);}}
                 writer.Write(conflicts.Count);foreach(var c in conflicts){writer.Write(c.Junction.ToString());writer.Write(c.First.ToString());writer.Write(c.Second.ToString());writer.Write((int)c.Kind);writer.Write(c.Bounds.Min.X);writer.Write(c.Bounds.Min.Z);writer.Write(c.Bounds.Max.X);writer.Write(c.Bounds.Max.Z);writer.Write(c.FirstFrom);writer.Write(c.FirstTo);writer.Write(c.SecondFrom);writer.Write(c.SecondTo);}
                 var islands=compiledIslands.OrderBy(i=>i.JunctionId).ThenBy(i=>i.Id).ToArray();writer.Write(islands.Length);

@@ -61,6 +61,7 @@ namespace TrafficSim.Network
             var list=(approaches??new[]{180.0,0,270}.Select(a=>new JunctionApproach(a,radius,approachLength,lanesPerDirection,lanesPerDirection,laneWidth))).ToArray();
             if(list.Length<2||list.Length>16||list.Any(a=>a==null))throw new ArgumentException("Skrzyżowanie wymaga 2–16 niezależnych wlotów.");
             Approaches=Array.AsReadOnly(list);
+
             Roundabout=roundabout;
         }
         public double HalfWidth=>Approaches.Max(a=>(a.Incoming+a.Outgoing)*a.LaneWidth/2+Math.Max(a.LeftShoulder,a.RightShoulder));
@@ -100,8 +101,9 @@ namespace TrafficSim.Network
         public IReadOnlyList<JunctionCorner> Corners { get; }
         public IReadOnlyList<JunctionIsland> Islands { get; }
         public RoundaboutLayout Roundabout { get; }
+        public IReadOnlyList<JunctionControl> Controls { get; }
         public IEnumerable<EntityId> OwnedRoads=>Arms.Concat(Roundabout?.Sections.Select(s=>s.RoadId)??Array.Empty<EntityId>());
-        public Junction(EntityId id,WorldPoint centre,JunctionSettings settings,IEnumerable<EntityId> arms,IEnumerable<JunctionMovement> movements,IEnumerable<JunctionCorner> corners=null,IEnumerable<JunctionIsland> islands=null,RoundaboutLayout roundabout=null):base(id)
+        public Junction(EntityId id,WorldPoint centre,JunctionSettings settings,IEnumerable<EntityId> arms,IEnumerable<JunctionMovement> movements,IEnumerable<JunctionCorner> corners=null,IEnumerable<JunctionIsland> islands=null,RoundaboutLayout roundabout=null,IEnumerable<JunctionControl> controls=null):base(id)
         {
             Settings=settings??throw new ArgumentNullException(nameof(settings));Centre=new WorldPoint(centre.X,settings.Height,centre.Z);
             var a=arms?.ToArray()??throw new ArgumentNullException(nameof(arms));var m=movements?.ToArray()??throw new ArgumentNullException(nameof(movements));
@@ -109,10 +111,12 @@ namespace TrafficSim.Network
             Arms=Array.AsReadOnly(a);Movements=Array.AsReadOnly(m);Corners=Array.AsReadOnly((corners??Array.Empty<JunctionCorner>()).ToArray());
             if(Corners.Any(c=>c==null||!a.Contains(c.FromArm)||!a.Contains(c.ToArm))||Corners.Select(c=>(c.FromArm,c.ToArm)).Distinct().Count()!=Corners.Count)throw new ArgumentException("Niepoprawne narożniki skrzyżowania.");
             Islands=Array.AsReadOnly((islands??Array.Empty<JunctionIsland>()).ToArray());if(Islands.Count>32||Islands.Any(i=>i==null)||Islands.Select(i=>i.Id).Distinct().Count()!=Islands.Count)throw new ArgumentException("Skrzyżowanie obsługuje do 32 różnych wysp.");
+            Controls=Array.AsReadOnly((controls??Array.Empty<JunctionControl>()).ToArray());if(Controls.Count>256||Controls.Any(c=>c==null||!a.Contains(c.Approach))||Controls.Select(c=>(c.Approach,c.Lane)).Distinct().Count()!=Controls.Count||Controls.Select(c=>c.Id).Distinct().Count()!=Controls.Count)throw new ArgumentException("Niepoprawne lub powtórzone reguły wlotów.");
             Roundabout=roundabout;if((settings.Roundabout==null)!=(roundabout==null))throw new ArgumentException("Niekompletne dane ronda.");
         }
+        public Junction WithControls(IEnumerable<JunctionControl> controls)=>new Junction(Id,Centre,Settings,Arms,Movements,Corners,Islands,Roundabout,controls);
         public Junction SetMovement(EntityId id,bool enabled)
-        {if(!Movements.Any(m=>m.Id==id))throw new ArgumentException("Nie znaleziono ruchu.");return new Junction(Id,Centre,Settings,Arms,Movements.Select(m=>m.Id==id?m.WithEnabled(enabled):m),Corners,Islands,Roundabout);}
+        {if(!Movements.Any(m=>m.Id==id))throw new ArgumentException("Nie znaleziono ruchu.");return new Junction(Id,Centre,Settings,Arms,Movements.Select(m=>m.Id==id?m.WithEnabled(enabled):m),Corners,Islands,Roundabout,Controls);}
     }
     public sealed class JunctionProposal
     {
@@ -212,7 +216,7 @@ namespace TrafficSim.Network
                 movements.Add(new JunctionMovement(old.Id,old.From,old.To,turn,path,old.Enabled,true,old.ManualPath));
             }
             for(int arm=0;arm<count;arm++)roads[arm]=Arrows(roads[arm],movements);
-            var junction=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,movements,previous?.Corners.Where(c=>ids.Contains(c.FromArm)&&ids.Contains(c.ToArm)),previous?.Islands);JunctionGeometry geometry=null;string error=null;
+            var junction=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,movements,previous?.Corners.Where(c=>ids.Contains(c.FromArm)&&ids.Contains(c.ToArm)),previous?.Islands,controls:previous?.Controls.Where(c=>ids.Contains(c.Approach)));JunctionGeometry geometry=null;string error=null;
             try
             {
                 if(previous!=null&&previous.Movements.Any(old=>(!old.Enabled||old.ManualConnection||old.ManualPath)&&ids.Contains(old.From.RoadId)&&ids.Contains(old.To.RoadId)&&!movements.Any(m=>m.Id==old.Id)))throw new ArgumentException("Zmiana usunęłaby ręczny lub wyłączony przejazd. Najpierw usuń jego nadpisanie albo zachowaj pasy.");
@@ -229,7 +233,7 @@ namespace TrafficSim.Network
                 }
                 if(resolveIslandConflicts)for(int i=0;i<movements.Count;i++)if(movements[i].Enabled&&shape.IslandAccess(junction,movements[i])==VehicleAccess.None)movements[i]=movements[i].WithEnabled(false);
                 for(int arm=0;arm<count;arm++)roads[arm]=Arrows(roads[arm],movements);
-                junction=new Junction(junction.Id,at,settings,ids,movements,junction.Corners,junction.Islands);
+                junction=new Junction(junction.Id,at,settings,ids,movements,junction.Corners,junction.Islands,controls:junction.Controls);
                 geometry=JunctionGeometry.Build(junction,roads.ToDictionary(r=>r.Id));
                 foreach(var road in roads){var g=RoadGeometry.Build(road);if(!source.Area.Contains(g.Bounds.Min)||!source.Area.Contains(g.Bounds.Max))throw new ArgumentException("Skrzyżowanie wychodzi poza mapę.");}
                 if(!source.Area.Contains(geometry.Bounds.Min)||!source.Area.Contains(geometry.Bounds.Max))throw new ArgumentException("Skrzyżowanie wychodzi poza mapę.");

@@ -43,7 +43,7 @@ namespace TrafficSim.Network
                 cancellation.ThrowIfCancellationRequested();var circle=JunctionIsland.Create(JunctionIslandKind.Raised,JunctionIslandShape.Circle,parameters.IslandRadius*2);
                 if(!parameters.Shape.IsCircle)circle=circle.With(contour:new RoundaboutCurve(parameters.IslandRadius,parameters.Shape).IslandContour(0));
                 var layout=new RoundaboutLayout(circle.Id,EntityId.New(),Array.Empty<RoundaboutSection>());
-                var seed=new Junction(source.Id,source.Centre,candidate,source.Arms,Array.Empty<JunctionMovement>(),islands:source.Islands.Append(circle),roundabout:layout);
+                var seed=new Junction(source.Id,source.Centre,candidate,source.Arms,Array.Empty<JunctionMovement>(),islands:source.Islands.Append(circle),roundabout:layout,controls:source.Controls);
                 return JunctionEditing.Rebuild(map,source,candidate,authoring:seed);
             }
             JunctionEditPlan proposal;

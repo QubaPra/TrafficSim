@@ -48,7 +48,7 @@ namespace TrafficSim.Network
             if(lane.HasValue&&(lane.Value<0||lane.Value>=road.Lanes.Count))throw new ArgumentException("Nieznany pas obwiedni.");
             var next=lane.HasValue?new LaneEndpoint(road.Id,road.Lanes[lane.Value].Id,endpoint.End):endpoint;
             var changed=new JunctionMovement(movement.Id,entry?movement.From:next,entry?next:movement.To,movement.Turn,movement.Path,movement.Enabled,lane.HasValue,movement.ManualPath);
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==id?changed:m),source.Corners,source.Islands,source.Roundabout);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==id?changed:m),source.Corners,source.Islands,source.Roundabout,source.Controls);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan SetRoundaboutLaneChange(MapDocument map,Junction source,EntityId id,bool enabled)
@@ -56,7 +56,7 @@ namespace TrafficSim.Network
             if(source.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");
             if(!source.Roundabout.LaneChanges.Any(c=>c.Id==id))throw new ArgumentException("Nieznana relacja pasów obwiedni.");
             var r=source.Roundabout;var layout=new RoundaboutLayout(r.CentralIsland,r.Apron,r.Sections,r.LaneChanges.Select(c=>c.Id==id?c.With(enabled:enabled):c),r.Bypasses);
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,source.Islands,layout);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,source.Islands,layout,source.Controls);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan SetRoundaboutBypass(MapDocument map,Junction source,EntityId fromApproach,bool remove=false)
@@ -75,7 +75,7 @@ namespace TrafficSim.Network
                 settings=settings.WithApproach(index,settings.Approaches[index].With(incoming:Math.Min(settings.Roundabout.LaneCount,settings.Approaches[index].Incoming)));
                 int target=source.Arms.ToList().IndexOf(previous.ToApproach);settings=settings.WithApproach(target,settings.Approaches[target].With(outgoing:Math.Min(settings.Roundabout.LaneCount,settings.Approaches[target].Outgoing)));
             }
-            var layout=new RoundaboutLayout(r.CentralIsland,r.Apron,r.Sections,r.LaneChanges,values);var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,source.Islands,layout);
+            var layout=new RoundaboutLayout(r.CentralIsland,r.Apron,r.Sections,r.LaneChanges,values);var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,source.Islands,layout,source.Controls);
             return Rebuild(map,source,settings,authoring:author);
         }
         public static JunctionEditPlan AddApproach(MapDocument map,Junction source,JunctionApproach approach,bool spread=false)
@@ -124,7 +124,7 @@ namespace TrafficSim.Network
             if(source.Roundabout!=null)throw new ArgumentException("Obwiednię ronda zmieniaj jej parametrami, a wloty lokalnymi torami.");
             var old=source.Corners.FirstOrDefault(c=>c.FromArm==from&&c.ToArm==to);var corners=source.Corners.Where(c=>c.FromArm!=from||c.ToArm!=to);
             if(!reset)corners=corners.Append(new JunctionCorner(from,to,first??old?.First??default,second??old?.Second??default));
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,corners,source.Islands,source.Roundabout);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,corners,source.Islands,source.Roundabout,source.Controls);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan MoveApproach(MapDocument map,Junction source,int index,WorldPoint point,bool direction)
@@ -160,13 +160,13 @@ namespace TrafficSim.Network
             var turn=Vector3d.Dot(incoming,outgoing)>Math.Cos(Math.PI/6)?JunctionTurn.Straight:incoming.X*outgoing.Z-incoming.Z*outgoing.X>0?JunctionTurn.Left:JunctionTurn.Right;
             var a=new LaneEndpoint(from.Id,fromLane,RoadEnd.Start);var b=new LaneEndpoint(to.Id,toLane,RoadEnd.Start);
             var movement=old?.WithEnabled(true)??new JunctionMovement(EntityId.New(),a,b,turn,DefaultPath(map,a,b),true,true);
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Where(m=>old==null||m.Id!=old.Id).Append(movement),source.Corners,source.Islands,source.Roundabout);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Where(m=>old==null||m.Id!=old.Id).Append(movement),source.Corners,source.Islands,source.Roundabout,source.Controls);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan SetPath(MapDocument map,Junction source,EntityId id,ReferenceAlignment path,bool automatic=false)
         {
             var movement=source.Movements.Single(m=>m.Id==id);var changed=movement.WithPath(automatic?DefaultPath(map,movement.From,movement.To):path,!automatic);
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==id?changed:m),source.Corners,source.Islands,source.Roundabout);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==id?changed:m),source.Corners,source.Islands,source.Roundabout,source.Controls);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
         public static JunctionEditPlan InsertPathKnot(MapDocument map,Junction source,EntityId id)
@@ -182,7 +182,7 @@ namespace TrafficSim.Network
         public static JunctionEditPlan SetIsland(MapDocument map,Junction source,JunctionIsland island,EntityId? remove=null)
         {
             var list=source.Islands.Where(i=>i.Id!=(island?.Id??remove)).ToList();if(island!=null)list.Add(island);
-            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,list,source.Roundabout);
+            var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,list,source.Roundabout,source.Controls);
             return Rebuild(map,source,source.Settings,authoring:author,resolveIslandConflicts:true);
         }
         public static JunctionEditPlan MoveIslandVertex(MapDocument map,Junction source,EntityId island,int vertex,WorldPoint point)
@@ -208,7 +208,7 @@ namespace TrafficSim.Network
                 var p=(right*(offset*sign)).AddTo(middle);double a=Vector3d.Between(start,p).Length/3*scale,b=Vector3d.Between(p,end).Length/3*scale;
                 var path=new ReferenceAlignment(new[]{AlignmentSegment.Bezier(start,(incoming*a).AddTo(start),(direction*-a).AddTo(p),p),AlignmentSegment.Bezier(p,(direction*b).AddTo(p),(outgoing*-b).AddTo(end),end)});
                 var candidate=movement.WithPath(path,true).WithEnabled(true);if(!shape.PathFits(source,candidate))continue;
-                var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==movementId?candidate:m),source.Corners,source.Islands,source.Roundabout);
+                var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements.Select(m=>m.Id==movementId?candidate:m),source.Corners,source.Islands,source.Roundabout,source.Controls);
                 return Rebuild(map,source,source.Settings,authoring:author);
             }
             throw new ArgumentException("Brak bezpiecznego prostego objazdu. Przesuń wyspę, powiększ plac lub popraw tor ręcznymi punktami.");

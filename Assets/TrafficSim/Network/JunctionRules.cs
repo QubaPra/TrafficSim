@@ -24,6 +24,7 @@ namespace TrafficSim.Network
                 for(int i=0;i<road.Lanes.Count;i++)if(road.Lanes[i].Kind!=profile.Lanes[i].Kind||(road.Lanes[i].IsMotorLane&&road.Lanes[i].Direction!=profile.Lanes[i].Direction)||Math.Abs(frame.Section.Widths[i]-profile.Lanes[i].WidthMetres.Value.Value)>0.001)
                     throw new ArgumentException("Kierunki lub szerokości wlotu nie pasują do ustawień.");
             }
+            foreach(var control in junction.Controls){var road=roads[control.Approach];if(control.Lane.HasValue&&!road.Lanes.Any(l=>l.Id==control.Lane.Value&&l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment))throw new ArgumentException("Reguła pierwszeństwa wskazuje usunięty lub niewjazdowy pas. Usuń nadpisanie przed zmianą przekroju.");}
             if(junction.Roundabout!=null){RoundaboutGenerator.ValidateReferences(junction,roads);return;}
             var pairs=new HashSet<(EntityId,EntityId)>();
             foreach(var m in junction.Movements)

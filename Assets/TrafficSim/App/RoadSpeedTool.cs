@@ -13,7 +13,7 @@ namespace TrafficSim.App
         public EditorSelection SpeedSelection=>viewport.Selection;
         public void SetActiveSpeedSign(EntityId? id){activeSpeedSign=id;}
         public Road SpeedRoad=>Mode==RoadToolMode.Select&&SelectedRoads.Count==1&&JunctionRules.Owner(app.Document,SelectedRoads[0].Id)==null?SelectedRoads[0]:null;
-        public SpeedLimit PickedSpeedSign=>viewport.SelectionHit.HasValue?rendering?.SpeedSignFor(viewport.SelectionHit.Value.TargetId):null;
+        public SpeedLimit PickedSpeedSign=>viewport.SelectionHit?.Kind==TrafficSim.UnityAdapters.PickKind.Sign?rendering?.SpeedSignFor(viewport.SelectionHit.Value.TargetId)??(activeSpeedSign.HasValue&&app.Document.Entities.TryGetValue(activeSpeedSign.Value,out var value)&&value is SpeedLimit sign&&sign.RoadId==viewport.SelectionHit.Value.OwnerId?sign:null):null;
         public SpeedLimit[] SpeedSigns=>SpeedRoad==null?Array.Empty<SpeedLimit>():app.Document.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==SpeedRoad.Id).OrderBy(r=>r.StationMetres).ThenBy(r=>r.Id).ToArray();
         public double SpeedPlacementStation
         {get{var r=SpeedRoad;if(r==null)return 0;var axis=AlignmentTable.Build(r.Alignment,r.Elevation);return viewport.SelectionPoint.HasValue?axis.StationAtParameter(axis.NearestParameter(viewport.SelectionPoint.Value)):axis.Length/2;}}
