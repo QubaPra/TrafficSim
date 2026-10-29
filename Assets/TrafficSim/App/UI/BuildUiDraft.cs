@@ -12,6 +12,8 @@ namespace TrafficSim.App
             public float Width = 3.5f;
             public float LineWidth = .12f;
             public bool MarkingAuthored;
+            public TrafficSim.Network.Lane Source;
+            public string SourceShape;
             public int Access = 23;
             public Part Copy() => (Part)MemberwiseClone();
         }

@@ -3,14 +3,82 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
+using TrafficSim.Network;
+using TrafficSim.Core;
+using EntityId = TrafficSim.Core.EntityId;
 using UnityEngine.UIElements;
 
 namespace TrafficSim.App
 {
-    /// <summary>Editable local UI drafts. Applying them to the world is a separate integration stage.</summary>
+    /// <summary>Build drafts and road editing through the existing transactional world commands.</summary>
     internal sealed class BuildWorkspaceProperties : IDisposable
     {
         private readonly VisualElement root;
+        private readonly RoadEditingTool tool;
+        private readonly RoadEditorApplication app;
+        private Road observedRoad;
+        private bool initialized;
+        private string bindingError = "";
+        public void BeginRoadBuild()
+        {
+            if (draft?.Page != "segments" || tool == null) return;
+            tool.SetMode(RoadToolMode.Curve); observedRoad = null; Publish(false);
+        }
+        public void Tick()
+        {
+            if (tool == null || app?.History == null || tool.Placement == null || draft?.Page != "segments") return;
+            if (!initialized) { initialized = true; Publish(false); }
+            var selected = tool.Mode == RoadToolMode.Select ? tool.SelectedRoad : null;
+            if (!ReferenceEquals(selected, observedRoad))
+            {
+                observedRoad = selected;
+                if (selected != null) LoadRoad(selected);
+            }
+            UpdateHistory();
+        }
+        private void LoadRoad(Road road)
+        {
+            draft = draft.Copy(); draft.Parts.Clear();
+            foreach (var lane in road.Lanes)
+            {
+                string kind = lane.Kind == LaneKind.Shoulder ? "shoulder" : lane.Kind == LaneKind.Sidewalk ? "sidewalk" : lane.Kind == LaneKind.Cycleway ? "cycle" : lane.Kind == LaneKind.SharedPath ? "shared" : lane.Kind == LaneKind.EmergencyLane ? "emergency" : lane.Kind == LaneKind.Median ? "island" : "driving";
+                draft.Parts.Add(new BuildUiDraft.Part { Source = lane, Kind = kind, Width = (float)(lane.WidthMetres.Value ?? 3.5), Direction = lane.Direction == LaneDirection.AlongAlignment ? "forward" : "backward", Access = (int)lane.Access, Marking = MarkName(lane.RightMarking), MarkingAuthored = true, Shape = lane.WidthProfile == null ? "normal" : lane.WidthAt(0,100) < lane.WidthAt(100,100) ? (lane.Direction == LaneDirection.AlongAlignment ? "split" : "merge") : (lane.Direction == LaneDirection.AlongAlignment ? "merge" : "split") });
+            }
+            foreach (var part in draft.Parts) part.SourceShape = part.Shape;
+            draft.LeftMarking = MarkName(road.LeftMarking); draft.Height = (float)road.Elevation.HeightAt(0); bindingError = ""; Render();
+        }
+        private static string MarkName(BoundaryMarking m) => m == BoundaryMarking.DoubleSolid ? "double" : m == BoundaryMarking.Solid ? "solid" : m == BoundaryMarking.Dashed ? "dashed" : "none";
+        private static BoundaryMarking Mark(string m) => m == "double" ? BoundaryMarking.DoubleSolid : m == "solid" ? BoundaryMarking.Solid : m == "dashed" ? BoundaryMarking.Dashed : m == "none" ? BoundaryMarking.None : throw new ArgumentException("Linia ostrzegawcza nie jest jeszcze obsługiwana na mapie.");
+        private RoadProfileDefinition Profile()
+        {
+            if (Math.Abs(draft.LeftLineWidth - .12f) > .001f) throw new ArgumentException("Mapa używa obecnie stałej grubości oznakowania 0.12 m.");
+            var lanes = draft.Parts.Select(p =>
+            {
+                if (Math.Abs(p.LineWidth - .12f) > .001f) throw new ArgumentException("Mapa używa obecnie stałej grubości oznakowania 0.12 m.");
+                var kind = p.Kind == "shoulder" ? LaneKind.Shoulder : p.Kind == "sidewalk" ? LaneKind.Sidewalk : p.Kind == "cycle" ? LaneKind.Cycleway : p.Kind == "shared" ? LaneKind.SharedPath : p.Kind == "emergency" ? LaneKind.EmergencyLane : p.Kind == "island" ? LaneKind.Median : p.Source?.Kind ?? LaneKind.Driving;
+                var direction = p.Direction == "forward" ? LaneDirection.AlongAlignment : LaneDirection.AgainstAlignment;
+                LaneWidthProfile width = null;
+                if (p.Shape != "normal") { bool grows = (p.Shape == "split") == (direction == LaneDirection.AlongAlignment); width = new LaneWidthProfile(new[]{new LaneWidthKey(0,grows?0:p.Width),new LaneWidthKey(1,grows?p.Width:0)}); }
+                if (p.Source?.WidthProfile != null && p.Shape == p.SourceShape && direction == p.Source.Direction) width = p.Source.WidthProfile.Scale(p.Width / (p.Source.WidthMetres.Value ?? p.Width));
+                return new Lane(p.Source?.Id ?? EntityId.New(), direction, new MeasuredValue(p.Width, DataStatus.Manual), kind, kind == LaneKind.Median || kind == LaneKind.Shoulder || kind == LaneKind.Sidewalk ? VehicleAccess.None : (VehicleAccess)p.Access, Mark(p.Marking), p.Source?.Turns ?? LaneTurns.Straight, width, p.Source?.Carriageway ?? 0);
+            }).ToArray();
+            var road = tool.Mode == RoadToolMode.Select ? tool.SelectedRoad : null;
+            var ids = lanes.Select(l=>l.Id).ToHashSet();
+            return new RoadProfileDefinition("Przekrój UI", lanes, road?.LaneRelations.Where(r=>ids.Contains(r.From)&&ids.Contains(r.To)), road?.Anchor ?? CrossSectionAnchor.Centre, road?.LateralOffset ?? 0, Mark(draft.LeftMarking));
+        }
+        private bool Publish(bool heightOnly)
+        {
+            try
+            {
+                if (tool == null) return true;
+                bool selected = tool.Mode == RoadToolMode.Select && tool.SelectedRoad != null;
+                if (heightOnly) { tool.EndHeight = draft.Height; if (selected && !tool.ApplySelectedParameters(true,false)) throw new ArgumentException(tool.Status); }
+                else { var profile = Profile(); if (selected) { if (!tool.ApplyProfile(profile)) throw new ArgumentException(tool.Status); } else tool.SetNewProfile(profile); }
+                if (!selected) tool.EndHeight = draft.Height;
+                observedRoad = selected ? tool.SelectedRoad : null; bindingError = ""; return true;
+            }
+            catch (ArgumentException e) { bindingError = e.Message; return false; }
+        }
         private readonly Action<string> selectTemplate;
         private readonly Dictionary<string, BuildUiDraft> drafts = new Dictionary<string, BuildUiDraft>();
         private readonly List<string> groups = new List<string>();
@@ -22,9 +90,9 @@ namespace TrafficSim.App
         private readonly Action undoAction, redoAction, pathsAction;
         private static readonly Dictionary<string, string> Kinds = new Dictionary<string, string>
         { { "driving", "Pas ruchu" }, { "shoulder", "Pobocze" }, { "sidewalk", "Chodnik" }, { "cycle", "Ścieżka rowerowa" }, { "shared", "Piesi i rowery" }, { "emergency", "Pas awaryjny" }, { "island", "Separator" } };
-        public BuildWorkspaceProperties(VisualElement root, Action<string> selectTemplate)
+        public BuildWorkspaceProperties(VisualElement root, Action<string> selectTemplate, RoadEditingTool tool, RoadEditorApplication app)
         {
-            this.root = root; this.selectTemplate = selectTemplate;
+            this.root = root; this.selectTemplate = selectTemplate; this.tool = tool; this.app = app;
             foreach (var panel in root.Query<ScrollView>(className: "build-properties").ToList()) panel.Clear();
             undo = root.Q<Button>("buildUndo"); redo = root.Q<Button>("buildRedo"); pathsButton = root.Q<Button>("buildSetting-paths");
             undoAction = () => History(false); redoAction = () => History(true); pathsAction = () => { paths = !paths; pathsButton.EnableInClassList("build-active", paths); if (draft?.Page == "junctions") Render(); };
@@ -43,19 +111,20 @@ namespace TrafficSim.App
         {
             if (!drafts.TryGetValue(id, out draft)) { draft = BuildUiDraft.Create(id, page, sign, forward, backward, arms); drafts.Add(id, draft); }
             if (panelName != null && panelName != panel) root.Q<ScrollView>(panelName).Clear();
-            panelName = panel; Render();
+            panelName = panel; observedRoad = null; Render();
         }
         private void Change(Action action)
         {
-            var before = draft.Copy(); var groupNames = groups.ToArray(); action(); if (draft.Page == "segments") draft.ReconcileBoundaries(); past.Push((draft.Id, before, draft.Copy(), groupNames, groups.ToArray())); future.Clear(); UpdateHistory(); Render(); root.Focus();
+            var before = draft.Copy(); var groupNames = groups.ToArray(); action(); if (draft.Page == "segments") draft.ReconcileBoundaries(); if (draft.Page == "segments" && !Publish(before.Height != draft.Height)) { draft = before; Render(); return; } past.Push((draft.Id, before, draft.Copy(), groupNames, groups.ToArray())); future.Clear(); UpdateHistory(); Render(); root.Focus();
         }
         private void History(bool again)
         {
+            if (draft?.Page == "segments" && app != null) { if (again && app.History.CanRedo) app.History.Redo(); else if (!again && app.History.CanUndo) app.History.Undo(); observedRoad = null; Tick(); return; }
             var source = again ? future : past; if (source.Count == 0) return;
             var edit = source.Pop(); (again ? past : future).Push(edit);
             drafts[edit.id] = (again ? edit.after : edit.before).Copy(); groups.Clear(); groups.AddRange(again ? edit.groupsAfter : edit.groupsBefore); UpdateHistory(); selectTemplate(edit.id); root.Focus();
         }
-        private void UpdateHistory() { undo.SetEnabled(past.Count > 0); redo.SetEnabled(future.Count > 0); redo.RemoveFromClassList("build-muted"); }
+        private void UpdateHistory() { if (app != null && app.History == null) return; undo.SetEnabled(draft?.Page == "segments" && app != null ? app.History.CanUndo : past.Count > 0); redo.SetEnabled(draft?.Page == "segments" && app != null ? app.History.CanRedo : future.Count > 0); redo.RemoveFromClassList("build-muted"); }
         private static VisualElement Section(VisualElement parent, string title)
         {
             var section = new VisualElement(); section.AddToClassList("build-section");
@@ -116,6 +185,7 @@ namespace TrafficSim.App
             else if (draft.Page == "crossings") Crossing(scroll);
             else if (draft.Page == "signs") Sign(scroll);
             else Spawn(scroll);
+            if (!string.IsNullOrEmpty(bindingError)) { var error = new Label(bindingError); error.style.whiteSpace = WhiteSpace.Normal; error.style.color = new Color(1,.5f,.45f); scroll.Add(error); }
             scroll.schedule.Execute(() => scroll.scrollOffset = offset);
         }
         private void Road(VisualElement parent)

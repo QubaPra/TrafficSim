@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace TrafficSim.App
 {
-    /// <summary>Presentation-only navigation. No map, editing tool or command history references.</summary>
+    /// <summary>Catalog navigation with staged bindings to the road editor.</summary>
     internal sealed class BuildWorkspaceNavigation : IDisposable
     {
         private sealed class Template
@@ -62,7 +62,7 @@ namespace TrafficSim.App
         public string Page { get; private set; } = "segments";
         public string SelectedTemplate => Category == "terrain" ? null : choices[Page];
 
-        public BuildWorkspaceNavigation(VisualElement root)
+        public BuildWorkspaceNavigation(VisualElement root, RoadEditingTool tool, RoadEditorApplication app)
         {
             this.root = root ?? throw new ArgumentNullException(nameof(root));
             foreach (var category in new[] { "roads", "elements", "terrain" })
@@ -82,7 +82,7 @@ namespace TrafficSim.App
                 artwork.style.left = artwork.style.right = artwork.style.top = artwork.style.bottom = 0;
                 thumbnail.Add(artwork);
             }
-            properties = new BuildWorkspaceProperties(root, SelectTemplate);
+            properties = new BuildWorkspaceProperties(root, SelectTemplate, tool, app);
             Render();
         }
         private void Bind(string name, Action callback)
@@ -108,6 +108,7 @@ namespace TrafficSim.App
             var entry = Templates.First(t => t.Id == id);
             choices[entry.Page] = id;
             SelectPage(entry.Page);
+            if (entry.Page == "segments") properties.BeginRoadBuild();
             root.Q<ScrollView>(entry.Panel).scrollOffset = Vector2.zero;
         }
         private void Visible(string name, bool show) => root.Q(name).EnableInClassList("build-hidden", !show);
@@ -132,6 +133,7 @@ namespace TrafficSim.App
             Visible(entry.Panel, true);
             properties.Show(entry.Id, entry.Page, entry.Panel, entry.Sign, entry.Forward, entry.Backward, entry.Arms);
         }
+        public void Tick() => properties.Tick();
         public bool HasTextFocus(VisualElement focus) => properties.HasTextFocus(focus);
         public void Dispose()
         {

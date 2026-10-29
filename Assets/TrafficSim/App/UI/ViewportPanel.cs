@@ -58,7 +58,7 @@ namespace TrafficSim.App
             if (ReferenceEquals(root, current)) return;
             root = current; root.pickingMode = PickingMode.Ignore; root.AddToClassList("document-root");
             buildNavigation?.Dispose();
-            buildNavigation = new BuildWorkspaceNavigation(root.Q("buildWorkspace"));
+            buildNavigation = new BuildWorkspaceNavigation(root.Q("buildWorkspace"), roads, application);
             mapFiles=new MapFilePanel(root.Q<Foldout>("mapFiles"),application,roads);
             width = root.Q<DoubleField>("mapWidth"); length = root.Q<DoubleField>("mapLength"); height = root.Q<DoubleField>("pickHeight");
             coordinates = root.Q<Label>("coordinates"); message = root.Q<Label>("message");
@@ -182,6 +182,7 @@ namespace TrafficSim.App
         }
         private void Update()
         {
+            buildNavigation?.Tick();
             selectionOverlay?.SetPoints(roads?.LassoPoints);
             if (root == null || !application || application.History == null || Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + 0.1f;
