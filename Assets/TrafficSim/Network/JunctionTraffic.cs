@@ -83,6 +83,7 @@ namespace TrafficSim.Network
                     }
                     bool line=rule?.Priority==JunctionPriority.Yield||rule?.Priority==JunctionPriority.Stop;double setback=line?(rule.StopSetback??1):0;
                     if(!Locate(setback)){if(line&&rule.StopSetback.HasValue)Issue("StopLineOutsideApproach","Linia zatrzymania nie mieści się na ciągu wlotu i dojazdu. Zmniejsz odległość lub podłącz dojazd.");Locate(0);}
+                    if(line&&map.Entities.Values.OfType<PedestrianCrossing>().Any(c=>c.RoadId==current.Id&&Math.Abs(c.Station-station)<c.Width/2+0.25))Issue("StopLineOnCrossing","Linia zatrzymania wypada na przejściu. Przesuń ręczną linię albo przejście.");
                     result.Add(new CompiledJunctionControl(j.Id,id,lane.Id,rule,current,currentLane,Axis(current),station));
                 }
             }

@@ -29,7 +29,7 @@ namespace TrafficSim.App
         private bool PublishJunctionControls(Junction source,Junction next)
         {
             var map=app.Document;var final=map.WithEntities(map.Entities.Values.Select(e=>e.Id==next.Id?next:e),map.Revision);var issues=new System.Collections.Generic.List<NetworkIssue>();JunctionTraffic.Resolve(final,issues);
-            var error=issues.FirstOrDefault(i=>i.Entity==next.Id&&i.Code=="StopLineOutsideApproach");if(error!=null)throw new ArgumentException(error.Message);
+            var error=issues.FirstOrDefault(i=>i.Entity==next.Id&&(i.Code=="StopLineOutsideApproach"||i.Code=="StopLineOnCrossing"));if(error!=null)throw new ArgumentException(error.Message);
             Cancel();app.History.Execute("Zmień pierwszeństwo i linie zatrzymania",new[]{EntityEdit.Update(next)},app.Document.Revision);Status="Zmieniono reguły wlotu. Ctrl+Z cofa zmianę.";return true;
         }
     }

@@ -73,7 +73,7 @@ namespace TrafficSim.Network
                     }
                 }
                 if(entity is Junction junction){foreach(var movement in junction.Movements)if(!ids.Add(movement.Id))throw new ArgumentException("Duplicate junction movement identity.");foreach(var control in junction.Controls)if(!ids.Add(control.Id))throw new ArgumentException("Duplicate junction control identity.");}
-                if (!(entity is Road) && !(entity is LaneConnection) && !(entity is SpeedLimit) && !(entity is Junction))
+                if (!(entity is Road) && !(entity is LaneConnection) && !(entity is SpeedLimit) && !(entity is Junction) && !(entity is PedestrianCrossing))
                     throw new ArgumentException("Unsupported map entity: " + entity.GetType().Name);
             }
             var owned=new HashSet<EntityId>();var roads=entities.Values.OfType<Road>().ToDictionary(r=>r.Id);
@@ -95,6 +95,7 @@ namespace TrafficSim.Network
                     if((from.Access & to.Access)==VehicleAccess.None) throw new ArgumentException("A connection has no common vehicle access.");
                     CheckActive(entities,connection.From,from); CheckActive(entities,connection.To,to);
                 }
+                if(entity is PedestrianCrossing crossing)ResolveRoad(entities,crossing.RoadId);
                 if (entity is SpeedLimit rule)
                 {
                     ResolveRoad(entities, rule.RoadId);

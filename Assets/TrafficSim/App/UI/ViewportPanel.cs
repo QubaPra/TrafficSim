@@ -21,7 +21,7 @@ namespace TrafficSim.App
         private DoubleField angleField, buildLength;
         private RoadPhysicalPanel physical;
         private RoadElevationPanel elevation;
-        private RoadSpeedPanel speeds;private JunctionTrafficPanel traffic;
+        private RoadSpeedPanel speeds;private JunctionTrafficPanel traffic;private RoadCrossingPanel crossings;
         private Button grid, snap, filter, undo, redo;
         private Label coordinates, message;
         private Label modeName, parameterSummary;
@@ -83,7 +83,7 @@ namespace TrafficSim.App
             void Expand(VisualElement element)
             {
                 element.ToggleInClassList("hidden");
-                root.Q<ScrollView>("sidebar").EnableInClassList("expanded", !settings.ClassListContains("hidden") || !properties.ClassListContains("hidden") || !root.Q("laneEditor").ClassListContains("hidden") || !root.Q("networkPanel").ClassListContains("hidden") || !root.Q("junctionPanel").ClassListContains("hidden") || (!root.Q("physicalPanel").ClassListContains("hidden") && root.Q<Foldout>("physicalPanel").value) || (!root.Q("elevationPanel").ClassListContains("hidden") && root.Q<Foldout>("elevationPanel").value) || (!root.Q("speedPanel").ClassListContains("hidden") && root.Q<Foldout>("speedPanel").value) || (!root.Q("junctionTrafficPanel").ClassListContains("hidden") && root.Q<Foldout>("junctionTrafficPanel").value));
+                root.Q<ScrollView>("sidebar").EnableInClassList("expanded", !settings.ClassListContains("hidden") || !properties.ClassListContains("hidden") || !root.Q("laneEditor").ClassListContains("hidden") || !root.Q("networkPanel").ClassListContains("hidden") || !root.Q("junctionPanel").ClassListContains("hidden") || (!root.Q("physicalPanel").ClassListContains("hidden") && root.Q<Foldout>("physicalPanel").value) || (!root.Q("elevationPanel").ClassListContains("hidden") && root.Q<Foldout>("elevationPanel").value) || (!root.Q("speedPanel").ClassListContains("hidden") && root.Q<Foldout>("speedPanel").value) || (!root.Q("junctionTrafficPanel").ClassListContains("hidden") && root.Q<Foldout>("junctionTrafficPanel").value) || (!root.Q("crossingPanel").ClassListContains("hidden") && root.Q<Foldout>("crossingPanel").value));
             }
             root.Q<Button>("settingsToggle").clicked += () => Expand(settings);
             root.Q<Button>("propertiesToggle").clicked += () => Expand(properties);
@@ -148,7 +148,7 @@ namespace TrafficSim.App
             junctions=new JunctionPanel(root,roads);
             physical=new RoadPhysicalPanel(root,roads);
             elevation=new RoadElevationPanel(root,roads);
-            speeds=new RoadSpeedPanel(root,roads);traffic=new JunctionTrafficPanel(root,roads);
+            speeds=new RoadSpeedPanel(root,roads);traffic=new JunctionTrafficPanel(root,roads);crossings=new RoadCrossingPanel(root,roads);
             selectionOverlay=new SelectionOverlay();root.Add(selectionOverlay);
         }
         private void ApplyArea()
@@ -165,7 +165,7 @@ namespace TrafficSim.App
             get
             {
                 var focus = root?.focusController?.focusedElement as VisualElement;
-                return focus != null && (levelHeight.Contains(focus) || width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true || traffic?.HasTextFocus(focus)==true || speeds?.HasTextFocus(focus)==true || elevation?.HasTextFocus(focus)==true || physical?.HasTextFocus(focus)==true || mapFiles?.HasTextFocus(focus)==true);
+                return focus != null && (levelHeight.Contains(focus) || width.Contains(focus) || length.Contains(focus) || height.Contains(focus) || laneWidth.Contains(focus) || endHeight.Contains(focus) || angleField.Contains(focus) || buildLength.Contains(focus) || profiles?.HasTextFocus(focus)==true || junctions?.HasTextFocus(focus)==true || crossings?.HasTextFocus(focus)==true || traffic?.HasTextFocus(focus)==true || speeds?.HasTextFocus(focus)==true || elevation?.HasTextFocus(focus)==true || physical?.HasTextFocus(focus)==true || mapFiles?.HasTextFocus(focus)==true);
             }
         }
         public void ReleaseTextFocus() => root?.focusController?.focusedElement?.Blur();
@@ -185,7 +185,7 @@ namespace TrafficSim.App
             junctions?.Refresh();
             physical?.Refresh();
             elevation?.Refresh();
-            speeds?.Refresh();traffic?.Refresh();
+            speeds?.Refresh();traffic?.Refresh();crossings?.Refresh();
             splitRoad.SetEnabled(roads.Mode==RoadToolMode.Select&&roads.SelectedRoads.Count==1);
             mergeRoads.SetEnabled(roads.Mode==RoadToolMode.Select&&roads.SelectedRoads.Count==2);
             if(shownCompilation!=null&&application.CurrentCompilation==null){networkSummary.text="Mapa zmieniona · sprawdź sieć ponownie.";networkDetails.text="";shownCompilation=null;}

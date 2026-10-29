@@ -15,6 +15,7 @@ namespace TrafficSim.Persistence
         [DataMember(Name = "roads", IsRequired = true, Order = 6)] public RoadDto[] Roads;
         [DataMember(Name = "connections", IsRequired = true, Order = 7)] public ConnectionDto[] Connections;
         [DataMember(Name = "speedLimits", IsRequired = true, Order = 8)] public SpeedLimitDto[] SpeedLimits;
+        [DataMember(Name="crossings",Order=11)] public CrossingDto[] Crossings;
         [DataMember(Name = "area", Order = 9)] public AreaDto Area;
         [DataMember(Name = "junctions",Order=10)] public JunctionDto[] Junctions;
     }
@@ -272,5 +273,14 @@ namespace TrafficSim.Persistence
         [DataMember(Name="priority",IsRequired=true)] public string Priority;
         [DataMember(Name="stopSetback")] public double? StopSetback;
         [DataMember(Name="signOffset")] public double SignOffset;
+    }
+    [DataContract]
+    internal sealed class CrossingDto
+    {
+        [DataMember(Name="id",IsRequired=true)] public string Id;
+        [DataMember(Name="road",IsRequired=true)] public string Road;
+        [DataMember(Name="station",IsRequired=true)] public double Station;
+        [DataMember(Name="width",IsRequired=true)] public double Width;
+        [DataMember(Name="refuge",IsRequired=true)] public bool Refuge;
     }
 }

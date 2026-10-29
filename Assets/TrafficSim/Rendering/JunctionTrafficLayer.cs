@@ -51,7 +51,7 @@ namespace TrafficSim.Rendering
         }
         private sealed class Mark : IDisposable
         {
-            public readonly EntityId Target;public readonly CompiledJunctionControl Data;private readonly GameObject root,board;private readonly Camera camera;private readonly WorldFrame frame;private readonly WorldPicker picker;private readonly WorldPoint anchor;private readonly List<(GameObject root,WorldPoint anchor,Mesh mesh)> lines=new List<(GameObject,WorldPoint,Mesh)>();private bool disposed;private readonly TextMesh text;private bool selectable,visible;private float radius=-1;
+            public readonly EntityId Target;public readonly CompiledJunctionControl Data;private readonly GameObject root,board;private readonly GameObject roundaboutBoard;private readonly Camera camera;private readonly WorldFrame frame;private readonly WorldPicker picker;private readonly WorldPoint anchor;private readonly List<(GameObject root,WorldPoint anchor,Mesh mesh)> lines=new List<(GameObject,WorldPoint,Mesh)>();private bool disposed;private readonly TextMesh text;private bool selectable,visible;private float radius=-1;
             public Mark(CompiledJunctionControl data,CompiledJunctionControl[] lanes,MapDocument map,Transform parent,Camera camera,WorldFrame frame,WorldPicker picker,Material material,Mesh mesh,Font font,EntityId target,Mesh roundabout)
             {
                 Target=target;Data=data;this.camera=camera;this.frame=frame;this.picker=picker;anchor=data.Rule?.Lane.HasValue==true?data.Point:data.SignPoint;root=new GameObject("Priority "+data.Priority);root.transform.SetParent(parent,false);board=new GameObject("Board");board.transform.SetParent(root.transform,false);board.transform.localPosition=Vector3.up*2.2f;board.AddComponent<MeshFilter>().sharedMesh=mesh;var render=board.AddComponent<MeshRenderer>();render.sharedMaterial=material;render.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -60,7 +60,7 @@ namespace TrafficSim.Rendering
                 {
                     bool main=data.Priority==JunctionPriority.Stop||data.Priority==JunctionPriority.Yield||data.Priority==JunctionPriority.Priority;
                     if(!main)board.GetComponent<MeshRenderer>().enabled=false;
-                    var circle=new GameObject("C-12 roundabout");circle.transform.SetParent(board.transform,false);circle.transform.localPosition=main?new Vector3(0,-1.5f,0):Vector3.zero;circle.AddComponent<MeshFilter>().sharedMesh=roundabout;var r=circle.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.SetPropertyBlock(block);
+                    var circle=new GameObject("C-12 roundabout");roundaboutBoard=circle;circle.transform.SetParent(board.transform,false);circle.transform.localPosition=main?new Vector3(0,-1.5f,0):Vector3.zero;circle.AddComponent<MeshFilter>().sharedMesh=roundabout;var r=circle.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.SetPropertyBlock(block);
                 }
                 if(data.Priority==JunctionPriority.Stop){var label=new GameObject("STOP");label.transform.SetParent(board.transform,false);label.transform.localPosition=new Vector3(0,0,-0.02f);text=label.AddComponent<TextMesh>();text.font=font;text.fontSize=64;text.fontStyle=FontStyle.Bold;text.anchor=TextAnchor.MiddleCenter;text.alignment=TextAlignment.Center;text.color=Color.white;text.text="STOP";text.characterSize=0.12f;label.GetComponent<MeshRenderer>().sharedMaterial=font.material;}
                 foreach(var lane in lanes.Where(c=>c.HasLine))
@@ -79,9 +79,9 @@ namespace TrafficSim.Rendering
             {
                 if(!root)return;selectable=canSelect;visible=!level||Math.Abs(anchor.Y-height)<=1.5;root.SetActive(visible);foreach(var l in lines)l.root.SetActive(visible);if(!visible)return;board.transform.rotation=camera.transform.rotation;float scale=Mathf.Max(1,12*(2*camera.orthographicSize/Math.Max(1,camera.pixelHeight))/0.72f);board.transform.localScale=Vector3.one*scale;
                 if(text){var size=text.GetComponent<MeshRenderer>().localBounds.size;if(size.x>0&&text.transform.localScale.x==1)text.transform.localScale=Vector3.one*Mathf.Min(1.05f/size.x,0.38f/Mathf.Max(0.01f,size.y));}
-                if(Math.Abs(radius-scale*0.72)<1e-5)return;radius=scale*0.72f;picker.Register(Target,Data.Junction,Data.Lane,PickKind.Sign,Bounds3.Around(anchor,radius+3),Raycast);
+                if(Math.Abs(radius-scale*0.72)<1e-5)return;radius=scale*0.72f;picker.Register(Target,Data.Junction,Data.Lane,PickKind.Sign,Bounds3.Around(anchor,radius+3+(roundaboutBoard?scale*1.5f:0)),Raycast);
             }
-            private WorldPoint? Raycast(Ray ray){if(!selectable||!visible)return null;var centre=board.transform.position;var plane=new Plane(camera.transform.forward,centre);if(!plane.Raycast(ray,out float d)||(ray.GetPoint(d)-centre).sqrMagnitude>radius*radius)return null;return anchor;}
+            private WorldPoint? Raycast(Ray ray){if(!selectable||!visible)return null;bool Hit(Vector3 centre){var plane=new Plane(camera.transform.forward,centre);return plane.Raycast(ray,out float d)&&(ray.GetPoint(d)-centre).sqrMagnitude<=radius*radius;}return Hit(board.transform.position)||roundaboutBoard&&Hit(roundaboutBoard.transform.position)?anchor:(WorldPoint?)null;}
             public void Dispose(){if(disposed)return;disposed=true;picker.Remove(Target);foreach(var l in lines){Release(l.mesh);Release(l.root);}lines.Clear();Release(root);}
         }
     }

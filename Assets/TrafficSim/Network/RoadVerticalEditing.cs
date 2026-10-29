@@ -63,7 +63,7 @@ namespace TrafficSim.Network
                 foreach(var rule in map.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==road.Id))
                 {if(rule.StationMetres>a.Length+0.001)throw new ArgumentException("Reguła leży poza drogą. Popraw ją przed przebudową profilu.");upserts.Add(rule.WithAnchor(rule.RoadId,rule.LaneId,station(rule.StationMetres)));}
             }
-            return new RoadTopologyChange(map,upserts,Array.Empty<EntityId>(),remaps,new[]{source.Id});
+            var plan=new RoadTopologyChange(map,upserts,Array.Empty<EntityId>(),remaps,new[]{source.Id});PedestrianCrossings.Analyze(plan.Apply(map,map.Revision),scope:updates.Keys.ToHashSet());return plan;
         }
         public static Road RetargetEnd(Road road,RoadEnd end,double height,double grade)
         {

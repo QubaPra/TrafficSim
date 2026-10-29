@@ -28,7 +28,7 @@ namespace TrafficSim.Network
         public IReadOnlyList<RoadStationRemap> Remapping { get; }
         public IReadOnlyList<EntityId> Selection { get; }
         internal RoadTopologyChange(MapDocument source,IEnumerable<MapEntity> upserts,IEnumerable<EntityId> deletes,IEnumerable<RoadStationRemap> remapping,IEnumerable<EntityId> selection)
-        {this.source=source;Upserts=Array.AsReadOnly(upserts.OrderBy(e=>e.Id).ToArray());Deletes=Array.AsReadOnly(deletes.Distinct().OrderBy(id=>id).ToArray());Remapping=Array.AsReadOnly(remapping.ToArray());Selection=Array.AsReadOnly(selection.ToArray());}
+        {this.source=source;Remapping=Array.AsReadOnly(remapping.ToArray());var values=upserts.ToList();foreach(var crossing in PedestrianCrossings.Remap(source,Remapping,values.OfType<PedestrianCrossing>().Select(c=>c.Id).ToHashSet()))if(!values.Any(e=>e.Id==crossing.Id))values.Add(crossing);Upserts=Array.AsReadOnly(values.OrderBy(e=>e.Id).ToArray());Deletes=Array.AsReadOnly(deletes.Distinct().OrderBy(id=>id).ToArray());Selection=Array.AsReadOnly(selection.ToArray());}
         public bool IsCurrent(MapDocument document)=>ReferenceEquals(source,document);
         public MapDocument Apply(MapDocument source,long revision)
         {if(!IsCurrent(source))throw new InvalidOperationException("Plan dotyczy nieaktualnej mapy.");return source.WithEntities(source.Entities.Values.Where(e=>!Deletes.Contains(e.Id)&&!Upserts.Any(u=>u.Id==e.Id)).Concat(Upserts),revision);}
@@ -49,7 +49,7 @@ namespace TrafficSim.Network
             if(station<1||station>axis.Length-1)throw new ArgumentException("Podział wymaga co najmniej 1 m po obu stronach.");
             if(source.Lanes.Any(l=>l.IsTrafficLane&&l.WidthAt(station,axis.Length)>1e-6&&l.WidthAt(station,axis.Length)<0.1))throw new ArgumentException("Podziel poza samym czubkiem zwężającego się pasa.");
             foreach(var r in map.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==roadId))if(r.StationMetres>axis.Length+1e-7)throw new ArgumentException("Najpierw popraw regułę leżącą poza drogą.");
-            var anchors=map.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==roadId).Select(r=>r.StationMetres).ToArray();
+            var anchors=map.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==roadId).Select(r=>r.StationMetres).Concat(map.Entities.Values.OfType<PedestrianCrossing>().Where(c=>c.RoadId==roadId).SelectMany(PedestrianCrossings.Anchors)).ToArray();
             double parameter=axis.ParameterAtStation(station);var left=Restrict(source,axis,0,parameter,source.Id,false,anchors);var right=Restrict(source,axis,parameter,source.Alignment.Segments.Count,EntityId.New(),true,anchors);
             var relationIds=new HashSet<EntityId>();
             left.Road=left.Road.With(laneRelations:SliceRelations(source,left,0,station,axis.Length,relationIds));
@@ -209,7 +209,7 @@ namespace TrafficSim.Network
         private static void Validate(MapDocument source,RoadTopologyChange plan)
         {
             foreach(var road in plan.Upserts.OfType<Road>()){var g=RoadGeometry.Build(road);if(!source.Area.Contains(g.Bounds.Min)||!source.Area.Contains(g.Bounds.Max))throw new ArgumentException("Nawierzchnia wychodzi poza mapę.");}
-            plan.Apply(source,source.Revision);
+            var next=plan.Apply(source,source.Revision);PedestrianCrossings.Analyze(next,scope:plan.Upserts.OfType<Road>().Select(r=>r.Id).ToHashSet());
         }
     }
 }

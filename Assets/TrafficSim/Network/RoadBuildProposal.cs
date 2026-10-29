@@ -32,7 +32,7 @@ namespace TrafficSim.Network
             {
                 cancellation.ThrowIfCancellationRequested();var plan=edit();cancellation.ThrowIfCancellationRequested();
                 if(!ReferenceEquals(plan.Source,source))throw new InvalidOperationException("Podgląd dotyczy innej rewizji mapy.");
-                RoadClearance.ValidatePlan(plan,cancellation);
+                RoadClearance.ValidatePlan(plan,cancellation);PedestrianCrossings.Analyze(plan.Apply(source,source.Revision),scope:plan.Upserts.OfType<Road>().Select(r=>r.Id).ToHashSet());
                 return new RoadBuildProposal(source,new List<(Road,RoadGeometry)>(),null,plan.Summary,plan);
             }
             catch(Exception e)when(e is ArgumentException||e is InvalidOperationException)
@@ -49,9 +49,9 @@ namespace TrafficSim.Network
                 if(automaticJunctions)
                 {
                     var plan=AutomaticJunctions.Propose(source,proposed,cancellation);
-                    if(plan!=null){RoadClearance.ValidatePlan(plan,cancellation);return new RoadBuildProposal(source,plan.Upserts.OfType<Road>().Select(r=>(r,RoadGeometry.Build(r,cancellation:cancellation))).ToList(),null,plan.Summary,plan);}
+                    if(plan!=null){RoadClearance.ValidatePlan(plan,cancellation);PedestrianCrossings.Analyze(plan.Apply(source,source.Revision),scope:plan.Upserts.OfType<Road>().Select(r=>r.Id).ToHashSet());return new RoadBuildProposal(source,plan.Upserts.OfType<Road>().Select(r=>(r,RoadGeometry.Build(r,cancellation:cancellation))).ToList(),null,plan.Summary,plan);}
                 }
-                JunctionRules.ValidateRoadEdits(source,proposed);
+                JunctionRules.ValidateRoadEdits(source,proposed);PedestrianCrossings.ValidateChanges(source,proposed);
                 RoadVerticalEditing.ValidateJoins(source,proposed);
                 foreach (var road in proposed)
                 {

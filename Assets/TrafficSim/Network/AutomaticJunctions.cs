@@ -221,7 +221,7 @@ namespace TrafficSim.Network
                 foreach(var range in ranges)
                 {
                     if(range.to-range.from<1)throw new ArgumentException("Między skrzyżowaniami pozostaje mniej niż 1 m drogi.");
-                    var part=RoadTopologyEditing.Restrict(road,table,table.ParameterAtStation(range.from),table.ParameterAtStation(range.to),parts.Count==0?road.Id:EntityId.New(),parts.Count>0,source.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==road.Id).Select(r=>r.StationMetres));
+                    var part=RoadTopologyEditing.Restrict(road,table,table.ParameterAtStation(range.from),table.ParameterAtStation(range.to),parts.Count==0?road.Id:EntityId.New(),parts.Count>0,source.Entities.Values.OfType<SpeedLimit>().Where(r=>r.RoadId==road.Id).Select(r=>r.StationMetres).Concat(source.Entities.Values.OfType<PedestrianCrossing>().Where(c=>c.RoadId==road.Id).SelectMany(PedestrianCrossings.Anchors)));
                     part.Road=part.Road.With(laneRelations:RoadTopologyEditing.SliceRelations(road,part,range.from,range.to,table.Length,relationIds));parts.Add(new Piece{Slice=part,From=range.from,To=range.to});
                     remaps.Add(new RoadStationRemap(road.Id,part.Road.Id,range.from,range.to,part.Lanes,part.Station));
                 }

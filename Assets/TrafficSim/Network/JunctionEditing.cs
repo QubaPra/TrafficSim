@@ -16,7 +16,7 @@ namespace TrafficSim.Network
         public IReadOnlyList<RoadStationRemap> Remapping { get; }
         public string Summary { get; }
         internal JunctionEditPlan(MapDocument source,Junction junction,IEnumerable<MapEntity> upserts,IEnumerable<EntityId> deletes,string summary,Dictionary<EntityId,JunctionGeometry> geometries,IEnumerable<RoadStationRemap> remapping=null)
-        {Source=source;Junction=junction;Upserts=Array.AsReadOnly(upserts.OrderBy(e=>e.Id).ToArray());Deletes=Array.AsReadOnly(deletes.OrderBy(id=>id).ToArray());Summary=summary;Geometries=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,JunctionGeometry>(geometries);Remapping=Array.AsReadOnly((remapping??Array.Empty<RoadStationRemap>()).ToArray());}
+        {Source=source;Junction=junction;Remapping=Array.AsReadOnly((remapping??Array.Empty<RoadStationRemap>()).ToArray());var values=upserts.ToList();foreach(var crossing in PedestrianCrossings.Remap(source,Remapping,values.OfType<PedestrianCrossing>().Select(c=>c.Id).ToHashSet()))if(!values.Any(e=>e.Id==crossing.Id))values.Add(crossing);Upserts=Array.AsReadOnly(values.OrderBy(e=>e.Id).ToArray());Deletes=Array.AsReadOnly(deletes.OrderBy(id=>id).ToArray());Summary=summary;Geometries=new System.Collections.ObjectModel.ReadOnlyDictionary<EntityId,JunctionGeometry>(geometries);}
         public MapDocument Apply(MapDocument source,long revision)
         {if(!ReferenceEquals(source,Source))throw new InvalidOperationException("Mapa zmieniła się. Ponów edycję węzła.");var ids=Upserts.Select(e=>e.Id).ToHashSet();return source.WithEntities(source.Entities.Values.Where(e=>!Deletes.Contains(e.Id)&&!ids.Contains(e.Id)).Concat(Upserts),revision);}
     }
@@ -289,6 +289,8 @@ namespace TrafficSim.Network
                 if(Vector3d.Between(a.Port(link.From.LaneId),b.Port(link.To.LaneId)).Length>0.001||Vector3d.Dot(a.Tangent,b.Tangent)*(link.From.End==link.To.End?-1:1)<0.999999)
                     throw new ArgumentException("Ograniczenia połączonych wlotów są sprzeczne. Rozsuń węzły lub popraw przekrój; mapa pozostaje bez zmian.");
             }
+            var crossingRemaps=new List<RoadStationRemap>();foreach(var road in upserts.Values.OfType<Road>().Where(r=>map.Entities.TryGetValue(r.Id,out var e)&&e is Road))
+            {var old=(Road)map.Entities[road.Id];var a=AlignmentTable.Build(old.Alignment,old.Elevation);var b=AlignmentTable.Build(road.Alignment,road.Elevation);crossingRemaps.Add(new RoadStationRemap(old.Id,road.Id,0,a.Length,old.Lanes.Where(l=>road.Lanes.Any(n=>n.Id==l.Id)).ToDictionary(l=>l.Id,l=>l.Id),s=>b.StationAtParameter(a.ParameterAtStation(s))));}
             foreach(var rule in map.Entities.Values.OfType<SpeedLimit>())
             {
                 if(removed.Contains(rule.RoadId)){deletes.Add(rule.Id);continue;}
@@ -303,8 +305,8 @@ namespace TrafficSim.Network
             foreach(var link in map.Entities.Values.OfType<LaneConnection>())if(!links.Any(c=>c.Id==link.Id))deletes.Add(link.Id);
             foreach(var j in junctions.Values)upserts[j.Id]=j;
             int blocked=source.Movements.Count(m=>m.Enabled&&proposal.Junction.Movements.Any(n=>n.Id==m.Id&&!n.Enabled));
-            var plan=new JunctionEditPlan(map,proposal.Junction,upserts.Values,deletes,$"Przebudowano węzły: {junctions.Count}, odcinki: {upserts.Values.OfType<Road>().Count()}. "+(blocked>0?$"Wyspa zablokowała {blocked} przejazdów; popraw ich tory i włącz je ręcznie. ":"")+$"Usunięte wloty: {removed.Count}, zależne obiekty: {deletes.Count-removed.Count}. Ctrl+Z cofa całość.",geometries);
-            var final=plan.Apply(map,map.Revision);
+            var plan=new JunctionEditPlan(map,proposal.Junction,upserts.Values,deletes,$"Przebudowano węzły: {junctions.Count}, odcinki: {upserts.Values.OfType<Road>().Count()}. "+(blocked>0?$"Wyspa zablokowała {blocked} przejazdów; popraw ich tory i włącz je ręcznie. ":"")+$"Usunięte wloty: {removed.Count}, zależne obiekty: {deletes.Count-removed.Count}. Ctrl+Z cofa całość.",geometries,crossingRemaps);
+            var final=plan.Apply(map,map.Revision);PedestrianCrossings.Analyze(final,scope:upserts.Values.OfType<Road>().Select(r=>r.Id).ToHashSet());
             foreach(var road in upserts.Values.OfType<Road>()){var g=RoadGeometry.Build(road);if(!map.Area.Contains(g.Bounds.Min)||!map.Area.Contains(g.Bounds.Max))throw new ArgumentException("Przebudowana nawierzchnia wychodzi poza mapę.");}
             foreach(var j in junctions.Values)
             {

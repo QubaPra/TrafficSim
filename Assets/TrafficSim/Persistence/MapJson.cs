@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 15;
+        public const int CurrentSchemaVersion = 16;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -108,6 +108,7 @@ namespace TrafficSim.Persistence
                     ManualConnection=m.ManualConnection,ManualPath=m.ManualPath,
                     Path=m.Path.Segments.Select(s=>new SegmentDto{Kind=s.Kind.ToString(),Start=ToDto(s.Start),Control1=ToDto(s.Control1),Control2=ToDto(s.Control2),End=ToDto(s.End)}).ToArray()}).ToArray()
             }).ToArray(),
+            Crossings=map.Entities.Values.OfType<PedestrianCrossing>().OrderBy(c=>c.Id).Select(c=>new CrossingDto{Id=c.Id.ToString(),Road=c.RoadId.ToString(),Station=c.Station,Width=c.Width,Refuge=c.Refuge}).ToArray(),
             SpeedLimits = map.Entities.Values.OfType<SpeedLimit>().OrderBy(r => r.Id).Select(r => new SpeedLimitDto
             {
                 Id = r.Id.ToString(), RoadId = r.RoadId.ToString(), LaneId = r.LaneId?.ToString(),
@@ -168,6 +169,7 @@ namespace TrafficSim.Persistence
             }
             foreach (var c in Required(dto.Connections))
             { Required(c); entities.Add(new LaneConnection(EntityId.Parse(c.Id), FromDto(c.From), FromDto(c.To))); }
+            foreach(var c in Required(dto.Crossings)){Required(c);entities.Add(new PedestrianCrossing(EntityId.Parse(c.Id),EntityId.Parse(c.Road),c.Station,c.Width,c.Refuge));}
             foreach (var r in Required(dto.SpeedLimits))
             {
                 Required(r);
@@ -294,6 +296,21 @@ namespace TrafficSim.Persistence
             {
                 foreach(var junction in dto.Junctions??throw new InvalidDataException("Missing junctions.")){if(junction.Controls!=null)throw new InvalidDataException("V14 cannot declare V15 junction controls.");junction.Controls=Array.Empty<JunctionControlDto>();}
                 dto.SchemaVersion=15;
+            }
+            if(dto.SchemaVersion==15)
+            {
+                if(dto.Crossings!=null)throw new InvalidDataException("V15 cannot declare V16 pedestrian crossings.");dto.Crossings=Array.Empty<CrossingDto>();
+                foreach(var j in dto.Junctions??throw new InvalidDataException("Missing junctions."))
+                {
+                    if(j==null)throw new InvalidDataException("Null junction.");if(j.Roundabout==null)continue;var rules=(j.Controls??Array.Empty<JunctionControlDto>()).ToList();if(rules.Any(c=>c==null))throw new InvalidDataException("Null junction control.");
+                    foreach(var id in (j.Arms??throw new InvalidDataException("Missing arms.")).Where(id=>!rules.Any(c=>c.Approach==id&&c.Lane==null)))
+                    {
+                        var road=(dto.Roads??throw new InvalidDataException("Missing roads.")).SingleOrDefault(r=>r!=null&&r.Id==id)??throw new InvalidDataException("Missing roundabout approach.");if(!road.Lanes.Any(l=>l.Direction=="AgainstAlignment"&&l.Kind!="Shoulder"))continue;
+                        using(var hash=System.Security.Cryptography.SHA256.Create()){var bytes=hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes("TrafficSim/roundabout-yield/"+j.Id+"/"+id));rules.Add(new JunctionControlDto{Id=new Guid(bytes.Take(16).ToArray()).ToString("D"),Approach=id,Priority="Yield"});}
+                    }
+                    j.Controls=rules.ToArray();
+                }
+                dto.SchemaVersion=16;
             }
             switch (dto.SchemaVersion)
             {

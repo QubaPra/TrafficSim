@@ -36,6 +36,7 @@ namespace TrafficSim.Network
                     if(lane==null||!lane.IsTrafficLane||lane.WidthMetres.Value.HasValue&&lane.WidthAt(r.StationMetres,Length(road))<0.05){deleted.Add(r.Id);rules++;}
                 }
             }
+            PedestrianCrossings.ValidateChanges(document,updates.Values);
             Updated=Array.AsReadOnly(updates.Values.OrderBy(r=>r.Id).ToArray());DeleteIds=Array.AsReadOnly(deleted.OrderBy(id=>id).ToArray());
             Summary=$"Zmieniono {updates.Count} odc. Usunięto {connections} nieaktualnych połączeń i {rules} reguł. Ctrl+Z cofa całą zmianę.";
             Road Road(EntityId id)=>updates.TryGetValue(id,out var changed)?changed:(Road)document.Entities[id];

@@ -197,6 +197,7 @@ namespace TrafficSim.Network
                 if (entity is LaneConnection c && (Invalid(c.From,true) || Invalid(c.To,false) || NoCommonAccess(c))) { deleted.Add(c.Id); connections++; }
                 if (entity is SpeedLimit r && r.RoadId == source.Id && r.LaneId.HasValue && !Updated.Lanes.Any(l=>l.Id==r.LaneId.Value && l.IsTrafficLane && (!l.WidthMetres.Value.HasValue || l.WidthAt(r.StationMetres,length)>0.05))) { deleted.Add(r.Id); rules++; }
             }
+            PedestrianCrossings.ValidateChanges(document,new[]{Updated});
             DeleteIds = Array.AsReadOnly(deleted.OrderBy(id=>id).ToArray());
             int changed = source.Lanes.Count(l=>Updated.Lanes.Any(n=>n.Id==l.Id && n.Direction!=l.Direction));
             int relations=source.LaneRelations.Count(r=>!Updated.LaneRelations.Any(n=>n.Id==r.Id));

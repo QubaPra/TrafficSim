@@ -40,7 +40,9 @@ namespace TrafficSim.Rendering
         public string SupportDiagnostic=>SupportData==null?null:$"Podpory: {SupportData.Rows.Count} · pominięte miejsca: {SupportData.Skipped}";
         private readonly List<JunctionView> junctionEditPreviews=new List<JunctionView>();
         private readonly JunctionControls junctionControls;
-        private readonly RoadSignLayer speedSigns;private readonly JunctionTrafficLayer traffic;
+        private readonly RoadSignLayer speedSigns;private readonly JunctionTrafficLayer traffic;private readonly CrossingLayer crossings;
+        public EntityId? ActiveCrossing { get; set; }
+        public PedestrianCrossing CrossingFor(EntityId target)=>crossings.Picked(target);
         public CompiledJunctionControl TrafficControlFor(EntityId target)=>traffic.Picked(target);
         public bool SpeedSignsSelectable { get; set; }
         public bool LevelViewEnabled { get; set; }
@@ -80,7 +82,7 @@ namespace TrafficSim.Rendering
             heightRuler = Line("Selected road height above ground");
             portOverlay=new RoadPortOverlay(root,camera,frame,handleMaterial);
             junctionControls=new JunctionControls(root,camera,frame,picker,handleMesh,handleMaterial);
-            speedSigns=new RoadSignLayer(root,camera,frame,picker,marking);traffic=new JunctionTrafficLayer(root,camera,frame,picker,marking);
+            speedSigns=new RoadSignLayer(root,camera,frame,picker,marking);traffic=new JunctionTrafficLayer(root,camera,frame,picker,marking);crossings=new CrossingLayer(root,camera,frame,picker,asphalt,marking);
         }
         private LineRenderer Line(string name)
         {
@@ -115,7 +117,7 @@ namespace TrafficSim.Rendering
                 catch(ArgumentException e){Diagnostic=e.Message;}
             }
             SynchronizeStructures(document);
-            speedSigns.Synchronize(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry));traffic.Set(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry));
+            speedSigns.Synchronize(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry));traffic.Set(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry));crossings.Set(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry));
             portSnapshot=new RoadPorts(views.Values.Select(v=>v.Road),r=>views[r.Id].Geometry.Axis,preferred:document.Entities.Values.OfType<LaneConnection>(),junctions:document.Entities.Values.OfType<Junction>());
             portOverlay.Set(portSnapshot);
             displayedDocument = document;
@@ -189,7 +191,7 @@ namespace TrafficSim.Rendering
             }
             controlLine.enabled = previews.Count == 0 && !ShowLanePorts;
             portOverlay.Draw(ShowLanePorts,selectedGroup);
-            speedSigns.Update(SpeedSignsSelectable,ActiveSpeedSign,LevelViewEnabled,LevelViewHeight);traffic.Update(SpeedSignsSelectable,LevelViewEnabled,LevelViewHeight);
+            speedSigns.Update(SpeedSignsSelectable,ActiveSpeedSign,LevelViewEnabled,LevelViewHeight);traffic.Update(SpeedSignsSelectable,LevelViewEnabled,LevelViewHeight);crossings.Update(SpeedSignsSelectable,ActiveCrossing,selectedGroup,LevelViewEnabled,LevelViewHeight);
             foreach(var pair in junctionViews)pair.Value.SetPaths(ShowJunctionPaths&&selectedGroup.Contains(pair.Key));
             var activeJunction=selected.HasValue&&junctionViews.TryGetValue(selected.Value,out var active)?active:null;
             junctionControls.Update(activeJunction?.Junction,activeJunction?.Geometry,JunctionControlMode,EditedMovement,!ShowLanePorts&&previews.Count==0&&junctionEditPreviews.Count==0,displayedDocument,LinkingJunctionLanes);
@@ -328,7 +330,7 @@ namespace TrafficSim.Rendering
         }
         private void Rebase()
         {
-            speedSigns.Rebase();traffic.Rebase();
+            speedSigns.Rebase();traffic.Rebase();crossings.Rebase();
             foreach(var state in structures.Values)state.View.Place(frame.ToLocal(state.Anchor));
             foreach (var view in views.Values) view.Rebase(); foreach (var preview in previews) preview.Rebase();
             foreach(var view in junctionViews.Values)view.Rebase();junctionPreview?.Rebase();
@@ -346,7 +348,7 @@ namespace TrafficSim.Rendering
             foreach(var state in structures.Values)state.View.Dispose();structures.Clear();
             foreach (var view in views.Values) view.Dispose();
             foreach(var view in junctionViews.Values)view.Dispose();
-            junctionControls.Dispose();speedSigns.Dispose();traffic.Dispose();
+            junctionControls.Dispose();speedSigns.Dispose();traffic.Dispose();crossings.Dispose();
             foreach (var handle in handles) { picker.Remove(handle.TargetId); Release(handle.View); }
             Release(handleMesh);
             if (controlLine) Release(controlLine.gameObject);

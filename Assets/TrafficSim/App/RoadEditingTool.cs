@@ -237,7 +237,7 @@ namespace TrafficSim.App
         private void Update()
         {
             if (rendering == null || viewport.Input == null) return;
-            rendering.SpeedSignsSelectable=Mode==RoadToolMode.Select;rendering.LevelViewEnabled=viewport.LevelViewEnabled;rendering.LevelViewHeight=viewport.LevelViewHeight;rendering.ActiveSpeedSign=PickedSpeedSign?.Id??activeSpeedSign;
+            rendering.ActiveCrossing=PickedCrossing?.Id??activeCrossing;rendering.SpeedSignsSelectable=Mode==RoadToolMode.Select;rendering.LevelViewEnabled=viewport.LevelViewEnabled;rendering.LevelViewHeight=viewport.LevelViewHeight;rendering.ActiveSpeedSign=PickedSpeedSign?.Id??activeSpeedSign;
             rendering.LinkingJunctionLanes=junctionControlDrag?.Kind==JunctionHandleKind.LaneEntry;
             rendering.ShowLanePorts=Mode!=RoadToolMode.Select || dragHandle!=null || junctionControlDrag!=null;
             rendering.Synchronize(app.Document, viewport.SelectionHit?.OwnerId,viewport.SelectedRoadIds); rendering.Update();
@@ -293,10 +293,10 @@ namespace TrafficSim.App
                     return;
                 }
                 if (!overUi && Pressed("InsertKnot")) EditJoin(false);
-                if (!overUi && Pressed("Delete")){var sign=PickedSpeedSign;if(sign!=null)RemoveSpeedSign(sign.Id);else if(PickedTrafficControl is CompiledJunctionControl control)SetJunctionControl(control.Approach,control.Rule?.Lane,JunctionPriority.Unspecified,null,0);else if(viewport.SelectionHit?.Kind==PickKind.Sign)Status="Znak już nie istnieje. Wybierz ponownie.";else EditJoin(true);}
+                if (!overUi && Pressed("Delete")){var sign=PickedSpeedSign;if(PickedCrossing is PedestrianCrossing crossing)RemoveCrossing(crossing.Id);else if(sign!=null)RemoveSpeedSign(sign.Id);else if(PickedTrafficControl is CompiledJunctionControl control)SetJunctionControl(control.Approach,control.Rule?.Lane,JunctionPriority.Unspecified,null,0);else if(viewport.SelectionHit?.Kind==PickKind.Sign||viewport.SelectionHit?.Kind==PickKind.Crossing)Status="Znak już nie istnieje. Wybierz ponownie.";else EditJoin(true);}
                 if(viewport.PointerPressed&&!overUi)
                 {
-                    if(viewport.HoveredHit?.Kind==PickKind.Sign){BeginSelection(viewport.ScreenPointer,viewport.HoveredHit,viewport.PointerPoint);return;}
+                    if(viewport.HoveredHit?.Kind==PickKind.Sign||viewport.HoveredHit?.Kind==PickKind.Crossing){BeginSelection(viewport.ScreenPointer,viewport.HoveredHit,viewport.PointerPoint);return;}
                     var junctionHandle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindJunctionHandle(viewport.HoveredHit.Value.TargetId):null;
                     if(junctionHandle!=null){BeginJunctionControl(junctionHandle);return;}
                     var handle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindHandle(viewport.HoveredHit.Value.TargetId):null;
@@ -689,7 +689,7 @@ namespace TrafficSim.App
         private IEnumerable<EntityEdit> RoadEdits(IEnumerable<Road> roads,IEnumerable<EntityId> deleteIds,Junction junctionUpdate=null)
         {
             var updates=roads.ToDictionary(r=>r.Id);var deleted=new HashSet<EntityId>(deleteIds);
-            RoadVerticalEditing.ValidateJoins(app.Document,updates.Values);
+            RoadVerticalEditing.ValidateJoins(app.Document,updates.Values);PedestrianCrossings.ValidateChanges(app.Document,updates.Values);
             RoadClearance.ValidateChanges(app.Document,updates.Values,junctionUpdate==null?null:new[]{junctionUpdate},deleted);
             var finalRoads=app.Document.Entities.Values.OfType<Road>().Select(r=>updates.TryGetValue(r.Id,out var n)?n:r).Concat(updates.Values.Where(r=>!app.Document.Entities.ContainsKey(r.Id))).ToArray();
             var old=app.Document.Entities.Values.OfType<LaneConnection>().ToArray();
@@ -794,7 +794,7 @@ namespace TrafficSim.App
             if(delete&&hit.HasValue&&hit.Value.Kind!=PickKind.Handle)
             {
                 var selected=viewport.Selection.Roads.Select(id=>JunctionRules.Owner(app.Document,id)?.Id??id).ToHashSet();var owned=selected.Where(id=>app.Document.Entities[id] is Junction).SelectMany(id=>((Junction)app.Document.Entities[id]).OwnedRoads).ToArray();selected.UnionWith(owned);
-                var dependents=app.Document.Entities.Values.Where(e=>e is LaneConnection c&&(selected.Contains(c.From.RoadId)||selected.Contains(c.To.RoadId))||e is SpeedLimit r&&selected.Contains(r.RoadId)).Select(e=>e.Id);
+                var dependents=app.Document.Entities.Values.Where(e=>e is LaneConnection c&&(selected.Contains(c.From.RoadId)||selected.Contains(c.To.RoadId))||e is SpeedLimit r&&selected.Contains(r.RoadId)||e is PedestrianCrossing crossing&&selected.Contains(crossing.RoadId)).Select(e=>e.Id);
                 if(selected.Count>0){Cancel();app.History.Execute("Usuń zaznaczenie",selected.Concat(dependents).Distinct().Select(EntityEdit.Delete),app.Document.Revision);Status="Usunięto zaznaczone obiekty. Ctrl+Z: cofnij.";}return;
             }
             if (!hit.HasValue || !app.Document.Entities.TryGetValue(hit.Value.OwnerId, out var entity) || !(entity is Road road)) return;
@@ -803,7 +803,7 @@ namespace TrafficSim.App
                 if (delete && hit.Value.Kind != PickKind.Handle)
                 {
                     var ids=new HashSet<EntityId>(SelectedRoads.Select(r=>r.Id));
-                    var dependents=app.Document.Entities.Values.Where(e=>e is LaneConnection c&&(ids.Contains(c.From.RoadId)||ids.Contains(c.To.RoadId))||e is SpeedLimit rule&&ids.Contains(rule.RoadId)).Select(e=>e.Id);
+                    var dependents=app.Document.Entities.Values.Where(e=>e is LaneConnection c&&(ids.Contains(c.From.RoadId)||ids.Contains(c.To.RoadId))||e is SpeedLimit rule&&ids.Contains(rule.RoadId)||e is PedestrianCrossing crossing&&ids.Contains(crossing.RoadId)).Select(e=>e.Id);
                     app.History.Execute("Usuń zaznaczone drogi",ids.Concat(dependents).Distinct().Select(EntityEdit.Delete),app.Document.Revision);
                 }
                 else
