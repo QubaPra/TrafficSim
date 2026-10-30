@@ -58,6 +58,8 @@ namespace TrafficSim.App
         public double ActiveHeight { get; private set; }
         public double GridSpacing { get; private set; }
         public double SnapSpacing => snapMetres;
+        public void SetGridSpacing(double metres)
+        {if(double.IsNaN(metres)||double.IsInfinity(metres)||metres<.1||metres>100)throw new ArgumentException("Siatka: 0.1–100 m.");snapMetres=(float)metres;GridSpacing=metres;}
         public double PickHeightTolerance => heightTolerance;
         public float ZoomSize => size;
         public Camera Camera => worldCamera;

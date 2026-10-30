@@ -27,7 +27,7 @@
                 <ui:Button name="buildGrid" class="build-button build-active" tooltip="Siatka · G" focusable="false">
                     <ui:VisualElement class="build-icon icon-grid-2x2" picking-mode="Ignore" />
                 </ui:Button>
-                <ui:Label text="5 m" class="build-grid-size" />
+                <ui:Button name="buildGridSize" text="5 m" class="build-button build-grid-size" tooltip="Rozmiar siatki i przyciągania" focusable="false" />
                 <ui:Button name="buildSetting-snap-grid" class="build-button build-active" tooltip="Przyciąganie do siatki · H" focusable="false">
                     <ui:VisualElement class="build-icon icon-magnet" picking-mode="Ignore" />
                 </ui:Button>

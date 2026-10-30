@@ -70,6 +70,7 @@ namespace TrafficSim.App
         public void Tick()
         {
             if (tool == null || app?.History == null || tool.Placement == null) return;
+            if(paths!=tool.ShowJunctionPaths){paths=tool.ShowJunctionPaths;pathsButton.EnableInClassList("build-active",paths);if(draft?.Page=="junctions")Render();}
             if(IsElementPage) { TickElements(); UpdateHistory(); return; }
             if (draft?.Page == "junctions") { var j = tool.Mode == RoadToolMode.Select ? tool.SelectedJunction : null; if (!ReferenceEquals(j,observedJunction) || contextVersion != tool.JunctionContextVersion) { observedJunction=j; contextVersion=tool.JunctionContextVersion; if(j!=null) LoadJunction(j); } UpdateHistory(); return; }
             if (draft?.Page != "segments") return;

@@ -101,8 +101,10 @@ namespace TrafficSim.App
         private Lane[] nextLanes;
         private RoadProfileDefinition nextProfile;
         private int profileRevision;
+        public bool AutomaticJunctions {get;private set;}=true;
+        public void SetAutomaticJunctions(bool enabled){if(AutomaticJunctions==enabled)return;Cancel();AutomaticJunctions=enabled;}
         public RoadProfileDefinition NewProfile { get; private set; } = RoadProfiles.Create(0);
-        private int BuildConfiguration => HashCode.Combine(Placement.Configuration,profileRevision);
+        private int BuildConfiguration => HashCode.Combine(Placement.Configuration,profileRevision,AutomaticJunctions);
         public void SetNewProfile(RoadProfileDefinition profile)
         {
             NewProfile=profile ?? throw new ArgumentNullException(nameof(profile)); profileRevision++; previousPoint=null;
@@ -434,7 +436,7 @@ namespace TrafficSim.App
                     var segment=AlignmentSegment.Bezier(start,((first?.Tangent??Vector3d.Between(start,finish).Normalized)*(Vector3d.Between(start,finish).HorizontalLength/3)).AddTo(start),
                         ((end?.Tangent??Vector3d.Between(start,finish).Normalized)*(-Vector3d.Between(start,finish).HorizontalLength/3)).AddTo(finish),finish);
                     return new[]{profile.Apply(RoadAuthoring.Segment(id,"Podgląd drogi",segment,lanes,a.Y,point.Y))};
-                },automaticJunctions:true);
+                },automaticJunctions:AutomaticJunctions);
         }
         private BuildAttachment? CopyTangent(BuildAttachment? value) => !value.HasValue ? null :
             new BuildAttachment(value.Value.Point, value.Value.RoadId, value.Value.Parameter, Placement.TangentSnapping ? value.Value.Tangent : null, value.Value.LaneId, value.Value.AnchorPoint);

@@ -231,3 +231,25 @@ Label { margin: 0; padding: 0; }
 .build-speed-number { top: 56.5px; height: 80px; }
 
 .build-port-number { position: absolute; -unity-text-align: middle-center; font-size: 11px; -unity-font: url("/Assets/TrafficSim/App/UI/Fonts/Outfit-Semibold.ttf"); background-color: #172023; border-radius: 3px; cursor: url("Art/windows-hand.png") 6 0; }
+
+/* Live toolbar menus. */
+.build-toolbar-popup { position: absolute; top: 68px; padding: 16px; border-radius: 10px; background-color: rgba(31,35,39,0.99); border-width: 1px; border-color: rgba(255,255,255,0.12); }
+.build-map-popup { left: 18px; width: 345px; max-height: 80%; }
+.build-grid-popup { left: 41%; width: 265px; }
+.build-settings-bar .build-grid-size { padding-left: 9px; padding-right: 9px; min-width: 48px; }
+.build-toolbar-popup .unity-base-field { flex-direction: column; margin-top: 6px; margin-bottom: 10px; min-width: 0; }
+.build-toolbar-popup .unity-base-field__label { min-width: 0; width: auto; color: #a2adb4; margin-bottom: 5px; padding: 0; }
+.build-toolbar-popup .unity-base-field__input { min-height: 30px; background-color: #151b1f; color: #e9ecef; border-width: 1px; border-color: #596063; border-radius: 6px; padding-left: 8px; padding-right: 8px; }
+.build-map-popup .build-button { background-color: #293136; margin-right: 5px; margin-bottom: 6px; }
+.build-map-popup .row { flex-direction: row; flex-wrap: wrap; }
+.build-map-popup .message { white-space: normal; color: #a2adb4; margin-top: 9px; }
+.build-map-popup .unity-foldout__toggle { color: #e9ecef; margin-bottom: 6px; }
+.build-map-popup .unity-foldout__content { margin-left: 0; }
+.build-element-preview .sign-D-42, .build-element-preview .sign-D-43 { left: 52px; right: 52px; }
+
+.build-toolbar-popup .unity-base-field { height: auto; align-items: stretch; flex-shrink: 0; }
+.build-toolbar-popup .unity-base-field__label { width: auto; align-self: stretch; }
+.build-toolbar-popup .unity-base-field__input { flex-grow: 0; flex-shrink: 0; height: 32px; min-height: 32px; }
+.build-map-popup #buildMapTitle { font-size: 14px; -unity-font-style: bold; margin-bottom: 12px; }
+.build-map-popup .unity-base-popup-field__arrow { width: 6px; height: 6px; min-height: 0; border-width: 0; border-right-width: 1px; border-bottom-width: 1px; border-radius: 0; background-color: rgba(0,0,0,0); border-color: #a2adb4; margin-right: 6px; rotate: 45deg; }
+.build-map-popup .unity-base-popup-field__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
