@@ -43,7 +43,11 @@ namespace TrafficSim.Network
         public Bounds3 Bounds { get; }
         public IReadOnlyList<double> Stations { get; }
         public WorldPoint Point(double station,int lane,double fraction)
-        {var section=RoadCrossSection.At(Road,station,Axis.Length);double parameter=Axis.ParameterAtStation(station);var t=Axis.AxisDerivative(parameter);var right=new Vector3d(t.Z,0,-t.X).Normalized;return (right*(section.Boundaries[lane]+(section.Boundaries[lane+1]-section.Boundaries[lane])*fraction)).AddTo(Axis.PointAt(parameter));}
+        {
+            var section=RoadCrossSection.At(Road,Crossing.Station,Axis.Length);double centre=Axis.ParameterAtStation(Crossing.Station);var t=Axis.AxisDerivative(centre);var along=new Vector3d(t.X,0,t.Z).Normalized;var right=new Vector3d(along.Z,0,-along.X);var at=Axis.PointAt(centre);
+            var point=(along*(station-Crossing.Station)+right*(section.Boundaries[lane]+(section.Boundaries[lane+1]-section.Boundaries[lane])*fraction)).AddTo(at);
+            return new WorldPoint(point.X,Axis.PointAt(Axis.ParameterAtStation(station)).Y,point.Z);
+        }
         public static CrossingGeometry Build(PedestrianCrossing crossing,Road road,RoadGeometry geometry=null)=>new CrossingGeometry(crossing,road,geometry);
         private CrossingGeometry(PedestrianCrossing c,Road road,RoadGeometry geometry)
         {

@@ -9,7 +9,14 @@ namespace TrafficSim.App
 {
     public sealed partial class RoadEditingTool
     {
-        public CompiledJunctionControl PickedTrafficControl=>viewport.SelectionHit.HasValue?rendering?.TrafficControlFor(viewport.SelectionHit.Value.TargetId):null;
+        public CompiledJunctionControl PickedTrafficControl
+        {
+            get
+            {
+                if(viewport?.SelectionHit is not TrafficSim.UnityAdapters.PickHit hit || hit.Kind!=TrafficSim.UnityAdapters.PickKind.Sign)return null;
+                return rendering?.TrafficControlFor(hit.TargetId)??(app?.History==null?null:JunctionTraffic.Resolve(app.Document).FirstOrDefault(c=>c.Rule?.Id==hit.TargetId));
+            }
+        }
         public Road DocumentRoad(EntityId id)=>(Road)app.Document.Entities[id];
         public bool SetJunctionControl(EntityId approach,EntityId? lane,JunctionPriority priority,double? setback,double signOffset)
         {

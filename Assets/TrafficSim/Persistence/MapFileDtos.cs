@@ -4,6 +4,16 @@ namespace TrafficSim.Persistence
 {
     // File-only contracts. No Unity types, domain object graphs or CLR type names in the format.
     [DataContract]
+    internal sealed class RoadSignDto
+    {
+        [DataMember(Name="id",Order=0)] public string Id;
+        [DataMember(Name="road",Order=1)] public string Road;
+        [DataMember(Name="station",Order=2)] public double Station;
+        [DataMember(Name="direction",Order=3)] public string Direction;
+        [DataMember(Name="kind",Order=4)] public string Kind;
+        [DataMember(Name="end",Order=5)] public bool End;
+    }
+    [DataContract]
     internal sealed class MapFileDto
     {
         [DataMember(Name = "format", IsRequired = true, Order = 0)] public string Format;
@@ -19,6 +29,7 @@ namespace TrafficSim.Persistence
         [DataMember(Name="signalGroups",Order=12)] public SignalGroupDto[] SignalGroups;
         [DataMember(Name="signalHeads",Order=13)] public SignalHeadDto[] SignalHeads;
         [DataMember(Name="trafficBoundaries",Order=14)] public TrafficBoundaryDto[] TrafficBoundaries;
+        [DataMember(Name="roadSigns",Order=15)] public RoadSignDto[] RoadSigns;
         [DataMember(Name = "area", Order = 9)] public AreaDto Area;
         [DataMember(Name = "junctions",Order=10)] public JunctionDto[] Junctions;
     }
@@ -43,6 +54,8 @@ namespace TrafficSim.Persistence
     [DataContract]
     internal sealed class SignalHeadDto
     {
+        [DataMember(Name="rightArrowPresent",Order=8)] public bool RightArrowPresent;
+        [DataMember(Name="rightArrowOn",Order=9)] public bool RightArrowOn;
         [DataMember(Name="id",IsRequired=true)] public string Id;
         [DataMember(Name="kind",IsRequired=true)] public string Kind;
         [DataMember(Name="target",IsRequired=true)] public string Target;

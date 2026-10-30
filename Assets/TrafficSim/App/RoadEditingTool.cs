@@ -32,6 +32,11 @@ namespace TrafficSim.App
         private string junctionControlError;
         private bool junctionControlCommitQueued;
         private long junctionResultGeneration=-1;
+        public RoadSign PickedAreaSign=>viewport?.SelectionHit is PickHit hit && hit.Kind==PickKind.Sign ? rendering?.AreaSignFor(hit.TargetId)??(app.Document.Entities.TryGetValue(hit.TargetId,out var value)?value as RoadSign:null):null;
+        internal Action<TrafficSim.UnityAdapters.PickHit?,WorldPoint> ElementPlacement { get; set; }
+        internal TrafficSim.UnityAdapters.PickHit? ElementSelection => viewport?.SelectionHit;
+        internal void SelectElement(TrafficSim.UnityAdapters.PickHit hit) => viewport.SelectHit(hit,hit.Point,false);
+        internal void ClearElementSelection() => viewport.SelectRoads(Array.Empty<EntityId>(),record:false);
         public int JunctionContextVersion { get; private set; }
         public int SelectedJunctionApproach { get; private set; }
         public string SelectedJunctionPart { get; private set; } = "approach";
@@ -230,7 +235,7 @@ namespace TrafficSim.App
         }
         public void SetMode(RoadToolMode mode)
         {
-            Cancel(); Mode = mode;
+            ElementPlacement=null; Cancel(); Mode = mode;
             if(mode==RoadToolMode.JunctionT)junctionId=EntityId.New();
             if (mode == RoadToolMode.Select) Placement?.ClearLocks();
             Status = mode==RoadToolMode.JunctionT?"Węzeł · wybierz szablon i kliknij wolne miejsce. Esc: wybierz.":mode == RoadToolMode.Select ? "Wybierz · Shift+klik/obrys: dodaj. Shift+kotwica: wspólne przesunięcie." :
@@ -258,7 +263,7 @@ namespace TrafficSim.App
         private void Update()
         {
             if (rendering == null || viewport.Input == null) return;
-            rendering.ActiveBoundary=PickedBoundary?.Id;rendering.SelectedSignals=signalSelection;rendering.ActiveCrossing=PickedCrossing?.Id??activeCrossing;rendering.SpeedSignsSelectable=Mode==RoadToolMode.Select;rendering.LevelViewEnabled=viewport.LevelViewEnabled;rendering.LevelViewHeight=viewport.LevelViewHeight;rendering.ActiveSpeedSign=PickedSpeedSign?.Id??activeSpeedSign;
+            rendering.ActiveBoundary=PickedBoundary?.Id;rendering.SelectedSignals=signalSelection;rendering.ActiveCrossing=PickedCrossing?.Id??activeCrossing;rendering.SpeedSignsSelectable=Mode==RoadToolMode.Select;rendering.LevelViewEnabled=viewport.LevelViewEnabled;rendering.LevelViewHeight=viewport.LevelViewHeight;rendering.ActiveSpeedSign=PickedAreaSign?.Id??PickedSpeedSign?.Id??activeSpeedSign;
             rendering.LinkingJunctionLanes=junctionControlDrag?.Kind==JunctionHandleKind.LaneEntry;
             rendering.ShowLanePorts=Mode!=RoadToolMode.Select || dragHandle!=null || junctionControlDrag!=null;
             rendering.Synchronize(app.Document, viewport.SelectionHit?.OwnerId,viewport.SelectedRoadIds); rendering.Update();
@@ -314,9 +319,10 @@ namespace TrafficSim.App
                     return;
                 }
                 if (!overUi && Pressed("InsertKnot")) EditJoin(false);
-                if (!overUi && Pressed("Delete")){var sign=PickedSpeedSign;if(PickedBoundary is TrafficBoundary boundary)RemoveBoundary(boundary.Id);else if(PickedSignal is SignalHead signal)RemoveSignals(signalSelection.Contains(signal.Id)?signalSelection:new[]{signal.Id});else if(PickedCrossing is PedestrianCrossing crossing)RemoveCrossing(crossing.Id);else if(sign!=null)RemoveSpeedSign(sign.Id);else if(PickedTrafficControl is CompiledJunctionControl control)SetJunctionControl(control.Approach,control.Rule?.Lane,JunctionPriority.Unspecified,null,0);else if(viewport.SelectionHit?.Kind==PickKind.Sign||viewport.SelectionHit?.Kind==PickKind.Crossing||viewport.SelectionHit?.Kind==PickKind.Signal||viewport.SelectionHit?.Kind==PickKind.Boundary)Status="Znak już nie istnieje. Wybierz ponownie.";else EditJoin(true);}
+                if (!overUi && Pressed("Delete")){var sign=PickedSpeedSign;if(PickedAreaSign is RoadSign areaSign){Cancel();app.History.Execute("Usuń znak obszarowy",new[]{EntityEdit.Delete(areaSign.Id)},app.Document.Revision);}else if(PickedBoundary is TrafficBoundary boundary)RemoveBoundary(boundary.Id);else if(PickedSignal is SignalHead signal)RemoveSignals(signalSelection.Contains(signal.Id)?signalSelection:new[]{signal.Id});else if(PickedCrossing is PedestrianCrossing crossing)RemoveCrossing(crossing.Id);else if(sign!=null)RemoveSpeedSign(sign.Id);else if(PickedTrafficControl is CompiledJunctionControl control)SetJunctionControl(control.Approach,control.Rule?.Lane,JunctionPriority.Unspecified,null,0);else if(viewport.SelectionHit?.Kind==PickKind.Sign||viewport.SelectionHit?.Kind==PickKind.Crossing||viewport.SelectionHit?.Kind==PickKind.Signal||viewport.SelectionHit?.Kind==PickKind.Boundary)Status="Znak już nie istnieje. Wybierz ponownie.";else EditJoin(true);}
                 if(viewport.PointerPressed&&!overUi)
                 {
+                    if(ElementPlacement!=null){ElementPlacement(viewport.HoveredHit,viewport.PointerPoint);return;}
                     if(viewport.HoveredHit?.Kind==PickKind.Sign||viewport.HoveredHit?.Kind==PickKind.Crossing||viewport.HoveredHit?.Kind==PickKind.Signal||viewport.HoveredHit?.Kind==PickKind.Boundary){BeginSelection(viewport.ScreenPointer,viewport.HoveredHit,viewport.PointerPoint);return;}
                     var junctionHandle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindJunctionHandle(viewport.HoveredHit.Value.TargetId):null;
                     if(junctionHandle!=null){BeginJunctionControl(junctionHandle);return;}
@@ -720,6 +726,8 @@ namespace TrafficSim.App
             var graph=new RoadPorts(finalRoads,preferred:old.Where(c=>!deleted.Contains(c.Id)),junctions:junctions);var direct=graph.Connections(old.Where(c=>!deleted.Contains(c.Id)),new HashSet<EntityId>(updates.Keys)).ToArray();
             foreach(var c in old.Where(c=>updates.ContainsKey(c.From.RoadId)||updates.ContainsKey(c.To.RoadId)))if(!direct.Any(n=>n.Id==c.Id))deleted.Add(c.Id);
             foreach(var id in deleted)yield return EntityEdit.Delete(id);
+            foreach(var sign in app.Document.Entities.Values.OfType<RoadSign>().Where(s=>updates.ContainsKey(s.RoadId)&&!deleted.Contains(s.Id)))
+            {var previousRoad=app.Document.Entities[sign.RoadId] as Road;if(previousRoad!=null){var before=AlignmentTable.Build(previousRoad.Alignment,previousRoad.Elevation);var after=AlignmentTable.Build(updates[sign.RoadId].Alignment,updates[sign.RoadId].Elevation);yield return EntityEdit.Update(sign.WithAnchor(sign.RoadId,after.StationAtParameter(before.ParameterAtStation(Math.Min(sign.Station,before.Length)))));}}
             foreach(var road in updates.Values)yield return app.Document.Entities.ContainsKey(road.Id)?EntityEdit.Update(road):EntityEdit.Create(road);
             foreach(var c in direct)if(!app.Document.Entities.ContainsKey(c.Id))yield return EntityEdit.Create(c);
         }

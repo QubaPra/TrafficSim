@@ -24,9 +24,11 @@ namespace TrafficSim.Network
         public int Stage { get; }
         public EntityId? Group { get; }
         public SignalAspect Aspect { get; }
-        public SignalHead(EntityId id,SignalKind kind,EntityId target,int stage=0,EntityId? group=null,SignalAspect aspect=SignalAspect.Red):base(id)
-        {TrafficSignals.Check(kind,aspect);if(target.IsEmpty||stage<0||stage>1||kind==SignalKind.Vehicle&&stage!=0||group.HasValue&&group.Value.IsEmpty)throw new ArgumentException("Niepoprawna kotwica sygnalizatora.");Kind=kind;Target=target;Stage=stage;Group=group;Aspect=aspect;}
-        public SignalHead With(EntityId? group,SignalAspect aspect)=>new SignalHead(Id,Kind,Target,Stage,group,aspect);
+        public bool RightArrowPresent {get;}
+        public bool RightArrowOn {get;}
+        public SignalHead(EntityId id,SignalKind kind,EntityId target,int stage=0,EntityId? group=null,SignalAspect aspect=SignalAspect.Red,bool rightArrowPresent=false,bool rightArrowOn=false):base(id)
+        {TrafficSignals.Check(kind,aspect);if(target.IsEmpty||stage<0||stage>1||kind==SignalKind.Vehicle&&stage!=0||group.HasValue&&group.Value.IsEmpty)throw new ArgumentException("Niepoprawna kotwica sygnalizatora.");Kind=kind;Target=target;Stage=stage;Group=group;Aspect=aspect;if(kind==SignalKind.Pedestrian&&(rightArrowPresent||rightArrowOn)||rightArrowOn&&!rightArrowPresent)throw new ArgumentException("Strzałka S-2 wymaga samochodowego sygnalizatora i obecności strzałki.");RightArrowPresent=rightArrowPresent;RightArrowOn=rightArrowOn;}
+        public SignalHead With(EntityId? group,SignalAspect aspect)=>new SignalHead(Id,Kind,Target,Stage,group,aspect,RightArrowPresent,RightArrowOn);
     }
     public sealed class CompiledSignal
     {
@@ -58,7 +60,7 @@ namespace TrafficSim.Network
         }
         public static IReadOnlyList<EntityId> DependentDeletes(MapDocument map,IEnumerable<EntityId> removed)
         {
-            var ids=removed.ToHashSet();foreach(var c in map.Entities.Values.OfType<PedestrianCrossing>().Where(c=>ids.Contains(c.RoadId)))ids.Add(c.Id);
+            var ids=removed.ToHashSet();foreach(var sign in map.Entities.Values.OfType<RoadSign>().Where(s=>ids.Contains(s.RoadId)))ids.Add(sign.Id);foreach(var c in map.Entities.Values.OfType<PedestrianCrossing>().Where(c=>ids.Contains(c.RoadId)))ids.Add(c.Id);
             foreach(var h in map.Entities.Values.OfType<SignalHead>().Where(h=>ids.Contains(h.Target)))ids.Add(h.Id);return Array.AsReadOnly(ids.OrderBy(id=>id).ToArray());
         }
         public static IReadOnlyList<CompiledSignal> Resolve(MapDocument map,IReadOnlyList<CrossingGeometry> crossings=null,IReadOnlyList<CompiledJunctionControl> controls=null,ICollection<NetworkIssue> issues=null)
@@ -74,7 +76,7 @@ namespace TrafficSim.Network
             }
             var result=new List<CompiledSignal>();foreach(var h in heads)
             {
-                var aspect=h.Group.HasValue?((SignalGroup)map.Entities[h.Group.Value]).Aspect:h.Aspect;
+                var aspect=h.Aspect;
                 if(h.Kind==SignalKind.Vehicle)
                 {
                     var node=nodes[h.Target];var stops=controls.Where(c=>c.Junction==node.Id&&c.Approach==h.Target).Select(Stop).ToArray();var boards=stops.Select(s=>(Vector3d.Between(s.Point,s.SignPoint).Normalized*2).AddTo(s.SignPoint)).Distinct().ToArray();

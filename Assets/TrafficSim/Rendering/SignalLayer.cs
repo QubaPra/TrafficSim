@@ -12,19 +12,19 @@ namespace TrafficSim.Rendering
 {
     internal sealed class SignalLayer : IDisposable
     {
-        private readonly Transform parent;private readonly Camera camera;private readonly WorldFrame frame;private readonly WorldPicker picker;private readonly Material material;private readonly Dictionary<(SignalKind,SignalAspect),Mesh> meshes=new Dictionary<(SignalKind,SignalAspect),Mesh>();private readonly Dictionary<EntityId,View> views=new Dictionary<EntityId,View>();private MapDocument source;
+        private readonly Transform parent;private readonly Camera camera;private readonly WorldFrame frame;private readonly WorldPicker picker;private readonly Material material;private readonly Dictionary<(SignalKind,SignalAspect,bool,bool),Mesh> meshes=new Dictionary<(SignalKind,SignalAspect,bool,bool),Mesh>();private readonly Dictionary<EntityId,View> views=new Dictionary<EntityId,View>();private MapDocument source;
         public SignalLayer(Transform parent,Camera camera,WorldFrame frame,WorldPicker picker,Material material){this.parent=parent;this.camera=camera;this.frame=frame;this.picker=picker;this.material=material;}
         public void Set(MapDocument map,IReadOnlyList<CrossingGeometry> crossingGeometry)
         {
             if(ReferenceEquals(map,source))return;source=map;var live=new HashSet<EntityId>();
-            var issues=new List<NetworkIssue>();foreach(var data in TrafficSignals.Resolve(map,crossingGeometry,issues:issues)){live.Add(data.Head.Id);if(views.TryGetValue(data.Head.Id,out var old)&&old.Matches(data))continue;old?.Dispose();var key=(data.Head.Kind,data.Aspect);if(!meshes.TryGetValue(key,out var mesh))meshes[key]=mesh=Board(key.Item1,key.Item2);views[data.Head.Id]=new View(data,parent,camera,frame,picker,material,mesh);}
+            var issues=new List<NetworkIssue>();foreach(var data in TrafficSignals.Resolve(map,crossingGeometry,issues:issues)){live.Add(data.Head.Id);if(views.TryGetValue(data.Head.Id,out var old)&&old.Matches(data))continue;old?.Dispose();var key=(data.Head.Kind,data.Aspect,data.Head.RightArrowPresent,data.Head.RightArrowOn);if(!meshes.TryGetValue(key,out var mesh))meshes[key]=mesh=Board(key.Item1,key.Item2,key.Item3,key.Item4);views[data.Head.Id]=new View(data,parent,camera,frame,picker,material,mesh);}
             foreach(var id in views.Keys.Where(id=>!live.Contains(id)).ToArray()){views[id].Dispose();views.Remove(id);}
         }
         public void Update(bool selectable,ISet<EntityId> selected,bool level,double height){foreach(var v in views.Values)v.Update(selectable,selected.Contains(v.Data.Head.Id),level,height);}
         public void Rebase(){foreach(var v in views.Values)v.Rebase();}
         public void Dispose(){foreach(var v in views.Values)v.Dispose();views.Clear();foreach(var m in meshes.Values)Release(m);meshes.Clear();}
         private static void Release(UnityEngine.Object o){if(!o)return;if(Application.isPlaying)UnityEngine.Object.Destroy(o);else UnityEngine.Object.DestroyImmediate(o);}
-        private static Mesh Board(SignalKind kind,SignalAspect aspect)
+        private static Mesh Board(SignalKind kind,SignalAspect aspect,bool arrowPresent,bool arrowOn)
         {
             var vertices=new List<Vector3>();var colors=new List<Color>();var indices=new List<int>();
             void Tri(Vector2 a,Vector2 b,Vector2 c,Color color,float z){int i=vertices.Count;vertices.AddRange(new[]{new Vector3(a.x,a.y,z),new Vector3(b.x,b.y,z),new Vector3(c.x,c.y,z)});colors.AddRange(new[]{color,color,color});if((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>0)indices.AddRange(new[]{i,i+2,i+1});else indices.AddRange(new[]{i,i+1,i+2});}
@@ -42,6 +42,11 @@ namespace TrafficSim.Rendering
                     if(i==0){Line(o+new Vector2(-0.06f,0.05f),o+new Vector2(-0.09f,-0.1f),0.04f,color);Line(o+new Vector2(0.06f,0.05f),o+new Vector2(0.09f,-0.1f),0.04f,color);Line(o+new Vector2(-0.025f,-0.06f),o+new Vector2(-0.035f,-0.23f),0.045f,color);Line(o+new Vector2(0.025f,-0.06f),o+new Vector2(0.035f,-0.23f),0.045f,color);}
                     else{Line(o+new Vector2(0,0.04f),o+new Vector2(-0.13f,-0.04f),0.04f,color);Line(o+new Vector2(0,0.04f),o+new Vector2(0.13f,-0.04f),0.04f,color);Line(o+new Vector2(0,-0.06f),o+new Vector2(-0.10f,-0.22f),0.05f,color);Line(o+new Vector2(0,-0.06f),o+new Vector2(0.10f,-0.22f),0.05f,color);}
                 }
+            }
+            if(arrowPresent && kind==SignalKind.Vehicle)
+            {
+                var centre=new Vector2(.83f,-.72f);Tri(centre+new Vector2(-.32f,-.32f),centre+new Vector2(-.32f,.32f),centre+new Vector2(.32f,-.32f),dark,0);Tri(centre+new Vector2(-.32f,.32f),centre+new Vector2(.32f,.32f),centre+new Vector2(.32f,-.32f),dark,0);
+                var color=arrowOn?green:off;Line(centre+new Vector2(-.2f,0),centre+new Vector2(.2f,0),.07f,color);Line(centre+new Vector2(.04f,.14f),centre+new Vector2(.2f,0),.07f,color);Line(centre+new Vector2(.04f,-.14f),centre+new Vector2(.2f,0),.07f,color);
             }
             var mesh=new Mesh{name=$"Signal {kind} {aspect}"};mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetTriangles(indices,0);mesh.SetNormals(Enumerable.Repeat(Vector3.back,vertices.Count).ToList());mesh.uv=Enumerable.Repeat(Vector2.one,vertices.Count).ToArray();mesh.RecalculateBounds();return mesh;
         }

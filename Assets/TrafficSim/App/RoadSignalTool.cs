@@ -40,20 +40,20 @@ namespace TrafficSim.App
         }
         public bool AssignSignalGroup(IEnumerable<EntityId> ids,EntityId? group)
         {
-            var heads=SignalHeads.Where(h=>ids.Contains(h.Id)).ToArray();return PublishSignals("Przypisz światła do grupy",heads.Select(h=>h.With(group,h.Group.HasValue?SignalGroups.Single(g=>g.Id==h.Group).Aspect:h.Aspect)));
+            var heads=SignalHeads.Where(h=>ids.Contains(h.Id)).ToArray();return PublishSignals("Przypisz światła do grupy",heads.Select(h=>h.With(group,h.Aspect)));
         }
         public bool SetSignalAspect(IEnumerable<EntityId> ids,EntityId? group,SignalAspect aspect)
         {
             try
             {
-                var values=new Dictionary<EntityId,MapEntity>();if(group.HasValue){var g=SignalGroups.Single(g=>g.Id==group);values[g.Id]=g.With(aspect);}
-                else foreach(var h in SignalHeads.Where(h=>ids.Contains(h.Id))){if(h.Group.HasValue){var g=SignalGroups.Single(g=>g.Id==h.Group);values[g.Id]=g.With(aspect);}else values[h.Id]=h.With(null,aspect);}
+                var values=new Dictionary<EntityId,MapEntity>();
+                foreach(var h in SignalHeads.Where(h=>group.HasValue?h.Group==group:ids.Contains(h.Id)))values[h.Id]=h.With(h.Group,aspect);
                 return PublishSignals("Ustaw ręcznie kolor świateł",values.Values);
             }
             catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}
         }
         public void RemoveSignalGroup(EntityId id)
-        {var g=SignalGroups.SingleOrDefault(g=>g.Id==id);if(g!=null)PublishSignals("Usuń grupę i zachowaj kolory",SignalHeads.Where(h=>h.Group==id).Select(h=>h.With(null,g.Aspect)),new[]{id});}
+        {var g=SignalGroups.SingleOrDefault(g=>g.Id==id);if(g!=null)PublishSignals("Usuń grupę i zachowaj kolory",SignalHeads.Where(h=>h.Group==id).Select(h=>h.With(null,h.Aspect)),new[]{id});}
         public void RemoveSignals(IEnumerable<EntityId> ids)
         {var found=SignalHeads.Where(h=>ids.Contains(h.Id)).Select(h=>h.Id).ToArray();if(PublishSignals("Usuń sygnalizatory",Array.Empty<MapEntity>(),found))signalSelection.ExceptWith(found);}
     }

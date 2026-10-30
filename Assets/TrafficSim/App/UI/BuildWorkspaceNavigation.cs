@@ -69,8 +69,8 @@ namespace TrafficSim.App
         {
             this.root = root ?? throw new ArgumentNullException(nameof(root)); this.tool = tool;
             foreach (var category in new[] { "roads", "elements", "terrain" })
-            { var key = category; Bind("category-" + key, () => SelectCategory(key)); }
-            foreach (var page in Catalogs.Keys) { var key = page; Bind("tab-" + key, () => SelectPage(key)); }
+            { var key = category; Bind("category-" + key, () => {tool.SetMode(RoadToolMode.Select);tool.ClearElementSelection();activeBuild=null;SelectCategory(key);}); }
+            foreach (var page in Catalogs.Keys) { var key = page; Bind("tab-" + key, () => {tool.SetMode(RoadToolMode.Select);tool.ClearElementSelection();activeBuild=null;SelectPage(key);}); }
             foreach (var template in Templates)
             { var item = template; Bind("template-" + item.Id, () => SelectTemplate(item.Id)); }
             // Simulation is not an available mode yet; do not pretend to switch to it.
@@ -86,6 +86,10 @@ namespace TrafficSim.App
                 thumbnail.Add(artwork);
             }
             properties = new BuildWorkspaceProperties(root, SelectTemplate, tool, app);
+            root.Q<Button>("template-speed").tooltip="Wskaż pas zwykłej drogi; kierunek znaku wynika z wybranej strony jezdni.";
+            root.Q<Button>("template-vehicle-signal").tooltip="Wskaż wlot skrzyżowania. Obecny model obsługuje jeden sygnał dla całego wlotu.";
+            root.Q<Button>("template-pedestrian-signal").tooltip="Wskaż istniejące przejście dla pieszych.";
+            root.Q<Button>("template-spawn").tooltip="Wskaż koniec zwykłej drogi. Start i cel wynikają z kierunków pasów.";
             Render();
         }
         private void Bind(string name, Action callback)
@@ -115,8 +119,8 @@ namespace TrafficSim.App
             SelectPage(entry.Page);
             if (entry.Page == "segments") properties.BeginRoadBuild();
             else if (entry.Page == "junctions") properties.BeginJunctionBuild();
-            else { tool.SetMode(RoadToolMode.Select); activeBuild = null; }
-            root.Q<ScrollView>(entry.Panel).scrollOffset = Vector2.zero;
+            else properties.BeginElementBuild();
+            Render();root.Q<ScrollView>(entry.Panel).scrollOffset = Vector2.zero;
         }
         private void Visible(string name, bool show) => root.Q(name).EnableInClassList("build-hidden", !show);
         private void Active(string name, bool active) => root.Q<Button>(name).EnableInClassList("build-active", active);
@@ -140,7 +144,15 @@ namespace TrafficSim.App
             Visible(entry.Panel, true);
             properties.Show(entry.Id, entry.Page, entry.Panel, entry.Sign, entry.Forward, entry.Backward, entry.Arms);
         }
-        public void Tick() { var selection = tool.Mode == RoadToolMode.Select ? (object)tool.SelectedJunction ?? tool.SelectedRoad : null; if (!ReferenceEquals(selection, observedSelection)) { observedSelection = selection; if(selection==null && tool.Mode==RoadToolMode.Select) Render(); if (selection != null && tool.SelectedJunction != null && Page != "junctions") SelectPage("junctions"); else if (selection != null && tool.SelectedJunction == null && tool.SelectedRoad != null && Page != "segments") SelectPage("segments"); } if (activeBuild != null && tool.Mode == RoadToolMode.Select) { activeBuild = null; foreach (var t in Templates) Active("template-" + t.Id, false); } properties.Tick(); }
+        public void Tick()
+        {
+            var element=properties.PickedElementTemplate();
+            if(tool.ElementPlacement==null && element!=null && element!=SelectedTemplate) { var entry=Templates.First(t=>t.Id==element);choices[entry.Page]=element;SelectPage(entry.Page); }
+            var selection=tool.Mode==RoadToolMode.Select && tool.ElementPlacement==null && element==null ? (object)tool.SelectedJunction??tool.SelectedRoad : null;
+            if(!ReferenceEquals(selection,observedSelection)) { observedSelection=selection; if(element==null && tool.ElementPlacement==null){if(selection==null && tool.Mode==RoadToolMode.Select)Render();if(selection!=null && tool.SelectedJunction!=null && Page!="junctions")SelectPage("junctions");else if(selection!=null && tool.SelectedJunction==null && tool.SelectedRoad!=null && Page!="segments")SelectPage("segments");} }
+            if(activeBuild!=null && tool.Mode==RoadToolMode.Select && tool.ElementPlacement==null){activeBuild=null;foreach(var t in Templates)Active("template-"+t.Id,false);}
+            properties.Tick();
+        }
         public bool HasTextFocus(VisualElement focus) => properties.HasTextFocus(focus);
         public void Dispose()
         {

@@ -11,7 +11,7 @@ using UnityEngine.UIElements;
 namespace TrafficSim.App
 {
     /// <summary>Build drafts and road editing through the existing transactional world commands.</summary>
-    internal sealed class BuildWorkspaceProperties : IDisposable
+    internal sealed partial class BuildWorkspaceProperties : IDisposable
     {
         private readonly VisualElement root;
         private readonly RoadEditingTool tool;
@@ -70,6 +70,7 @@ namespace TrafficSim.App
         public void Tick()
         {
             if (tool == null || app?.History == null || tool.Placement == null) return;
+            if(IsElementPage) { TickElements(); UpdateHistory(); return; }
             if (draft?.Page == "junctions") { var j = tool.Mode == RoadToolMode.Select ? tool.SelectedJunction : null; if (!ReferenceEquals(j,observedJunction) || contextVersion != tool.JunctionContextVersion) { observedJunction=j; contextVersion=tool.JunctionContextVersion; if(j!=null) LoadJunction(j); } UpdateHistory(); return; }
             if (draft?.Page != "segments") return;
             if (!initialized) { initialized = true; Publish(false); }
@@ -160,16 +161,16 @@ namespace TrafficSim.App
         }
         private void Change(Action action)
         {
-            var before = draft.Copy(); var groupNames = groups.ToArray(); action();  if (draft.Page == "segments") draft.ReconcileBoundaries(); if (draft.Page == "junctions" && !PublishJunction()) { draft=before; Render(); return; } if (draft.Page == "segments" && !Publish(before.Height != draft.Height)) { draft = before; Render(); return; } past.Push((draft.Id, before, draft.Copy(), groupNames, groups.ToArray())); future.Clear(); UpdateHistory(); Render(); root.Focus();
+            var before = draft.Copy(); var groupNames = groups.ToArray(); action(); if(IsElementPage && !PublishElement()) { draft=before; Render(); return; } if (draft.Page == "segments") draft.ReconcileBoundaries(); if (draft.Page == "junctions" && !PublishJunction()) { draft=before; Render(); return; } if (draft.Page == "segments" && !Publish(before.Height != draft.Height)) { draft = before; Render(); return; } past.Push((draft.Id, before, draft.Copy(), groupNames, groups.ToArray())); future.Clear(); UpdateHistory(); Render(); root.Focus();
         }
         private void History(bool again)
         {
-            if ((draft?.Page == "segments" || draft?.Page == "junctions") && app != null) { if (again && app.History.CanRedo) app.History.Redo(); else if (!again && app.History.CanUndo) app.History.Undo(); observedRoad = null; observedJunction = null; Tick(); return; }
+            if ((draft?.Page == "segments" || draft?.Page == "junctions" || IsElementPage) && app != null) { if (again && app.History.CanRedo) app.History.Redo(); else if (!again && app.History.CanUndo) app.History.Undo(); observedRoad = null; observedJunction = null; observedElement=null; Tick(); return; }
             var source = again ? future : past; if (source.Count == 0) return;
             var edit = source.Pop(); (again ? past : future).Push(edit);
             drafts[edit.id] = (again ? edit.after : edit.before).Copy(); groups.Clear(); groups.AddRange(again ? edit.groupsAfter : edit.groupsBefore); UpdateHistory(); selectTemplate(edit.id); root.Focus();
         }
-        private void UpdateHistory() { if (app != null && app.History == null) return; undo.SetEnabled((draft?.Page == "segments" || draft?.Page == "junctions") && app != null ? app.History.CanUndo : past.Count > 0); redo.SetEnabled((draft?.Page == "segments" || draft?.Page == "junctions") && app != null ? app.History.CanRedo : future.Count > 0); redo.RemoveFromClassList("build-muted"); }
+        private void UpdateHistory() { if (app != null && app.History == null) return; undo.SetEnabled((draft?.Page == "segments" || draft?.Page == "junctions" || IsElementPage) && app != null ? app.History.CanUndo : past.Count > 0); redo.SetEnabled((draft?.Page == "segments" || draft?.Page == "junctions" || IsElementPage) && app != null ? app.History.CanRedo : future.Count > 0); redo.RemoveFromClassList("build-muted"); }
         private static VisualElement Section(VisualElement parent, string title)
         {
             var section = new VisualElement(); section.AddToClassList("build-section");
@@ -222,7 +223,7 @@ namespace TrafficSim.App
         {
             if (draft == null || panelName == null) return;
             var scroll = root.Q<ScrollView>(panelName); Vector2 offset = scroll.scrollOffset; scroll.Clear();
-            if(tool.Mode==RoadToolMode.Select)
+            if(tool.Mode==RoadToolMode.Select && !IsElementPage)
             {
                 var j=tool.SelectedJunction;var road=tool.SelectedRoad;
                 if(j!=null)root.Q<Label>(className:"build-object-title").text=j.Roundabout==null?$"Skrzyżowanie · wloty: {j.Arms.Count}":$"Rondo · wloty: {j.Arms.Count} · pasy: {j.Settings.Roundabout.LaneCount}";
@@ -236,6 +237,7 @@ namespace TrafficSim.App
             else if (draft.Page == "crossings") Crossing(scroll);
             else if (draft.Page == "signs") Sign(scroll);
             else Spawn(scroll);
+            if(IsElementPage && (observedElement!=null || observedControl!=null)) { var remove=ActionButton("removeMapElement","Usuń element","trash-2",RemoveWorldElement);remove.AddToClassList("build-danger");scroll.Add(remove); }
             if (!string.IsNullOrEmpty(bindingError)) { var error = new Label(bindingError); error.style.whiteSpace = WhiteSpace.Normal; error.style.color = new Color(1,.5f,.45f); scroll.Insert(0,error); }
             scroll.schedule.Execute(() => scroll.scrollOffset = offset);
         }
@@ -323,7 +325,7 @@ namespace TrafficSim.App
         }
         private void Signal(VisualElement parent)
         {
-            Section(parent, "Podgląd").Add(SignalArtwork(draft.Pedestrian, draft.Signal, draft.ArrowPresent, draft.ArrowOn));
+            if(observedElement==null) Section(parent, "Podgląd").Add(SignalArtwork(draft.Pedestrian, draft.Signal, draft.ArrowPresent, draft.ArrowOn));
             var section = Section(parent, "Sygnalizator");
             var colors = new Dictionary<string, string> { { "red", "Czerwone" } }; if (!draft.Pedestrian) colors.Add("redYellow", "Czerwone i żółte"); colors.Add("green", "Zielone"); if (!draft.Pedestrian) colors.Add("yellow", "Żółte"); colors.Add("off", "Wyłączone");
             Choice(section, "Stan", "draftSignal", draft.Signal, colors, v => draft.Signal = v);
@@ -332,17 +334,17 @@ namespace TrafficSim.App
                 Check(section, "Zielona strzałka w prawo", "draftArrowPresent", draft.ArrowPresent, v => draft.ArrowPresent = v);
                 if (draft.ArrowPresent) Check(section, "Strzałka włączona", "draftArrowOn", draft.ArrowOn, v => draft.ArrowOn = v);
             }
-            var options = new Dictionary<string, string> { { "", "Bez grupy" } }; foreach (var group in groups) options.Add(group, group);
+            var options = new Dictionary<string, string> { { "", "Bez grupy" } }; foreach (var group in tool.SignalGroups.Where(g=>g.Kind==(draft.Pedestrian?SignalKind.Pedestrian:SignalKind.Vehicle))) options.Add(group.Id.ToString(), group.Name);
             Choice(section, "Grupa skrzyżowania", "draftGroup", draft.Group, options, v => draft.Group = v);
             var row = new VisualElement(); row.AddToClassList("build-row"); var name = new TextField { name = "draftNewGroup", maxLength = 50 }; name.AddToClassList("build-edit-number"); name.style.flexGrow = 1; name.style.maxWidth = StyleKeyword.None; name.style.minWidth = 0; name.style.width = StyleKeyword.Auto; name.style.marginLeft = 0; name.tooltip = "Nazwa nowej grupy"; row.Add(name);
-            var add = ActionButton("draftAddGroup", "Utwórz grupę", "plus", () => { var text = name.value.Trim(); if (text.Length == 0) return; Change(() => { if (!groups.Contains(text)) groups.Add(text); draft.Group = text; }); }); row.Add(add); section.Add(row);
+            var add = ActionButton("draftAddGroup", "Utwórz grupę", "plus", () => { var text = name.value.Trim(); if (text.Length == 0) return; CreateWorldSignalGroup(text); }); row.Add(add); section.Add(row);
         }
         private static BuildSignalPreview SignalArtwork(bool pedestrian, string state, bool arrow, bool on)
         { var view = new BuildSignalPreview(pedestrian) { SignalState = state, ArrowPresent = arrow, ArrowOn = on }; view.AddToClassList("build-plan-preview"); return view; }
         private void Crossing(VisualElement parent)
         {
-            var view = new BuildCrossingPreview { Width = draft.CrossingWidth, StripeWidth = draft.StripeWidth, WithSignal = draft.WithSignal }; view.AddToClassList("build-plan-preview"); Section(parent, "Podgląd").Add(view);
-            var section = Section(parent, "Przejście"); Number(section, "Szerokość przejścia", "draftCrossingWidth", draft.CrossingWidth, 2, 10, v => draft.CrossingWidth = v, "m"); Number(section, "Szerokość białego pasa", "draftStripeWidth", draft.StripeWidth, .3f, .8f, v => draft.StripeWidth = v, "m"); Check(section, "Światło dla pieszych", "draftCrossingSignal", draft.WithSignal, v => draft.WithSignal = v);
+            var view = new BuildCrossingPreview { Width = draft.CrossingWidth, StripeWidth = draft.StripeWidth, WithSignal = draft.WithSignal }; view.AddToClassList("build-plan-preview"); if(observedElement==null) Section(parent, "Podgląd").Add(view);
+            var section = Section(parent, "Przejście"); Number(section, "Szerokość przejścia", "draftCrossingWidth", draft.CrossingWidth, 2, 10, v => draft.CrossingWidth = v, "m"); Number(section, "Szerokość białego pasa", "draftStripeWidth", draft.StripeWidth, .3f, .8f, v => draft.StripeWidth = v, "m"); root.Q<TextField>("draftStripeWidth").SetEnabled(false); root.Q<TextField>("draftStripeWidth").tooltip="Mapa używa obecnie stałej szerokości kreski zebry."; Check(section, "Światło dla pieszych", "draftCrossingSignal", draft.WithSignal, v => draft.WithSignal = v);
         }
         private void Sign(VisualElement parent)
         {
@@ -366,7 +368,7 @@ namespace TrafficSim.App
             if (draft.Id == "speed") Number(Section(parent, "Prędkość"), "Ograniczenie", "draftSpeed", draft.Speed, draft.End ? 0 : 5, 140, v => draft.Speed = v, "km/h", empty: draft.End, integer: true);
         }
         private void Spawn(VisualElement parent) => Number(Section(parent, "Punkt ruchu"), "Waga start/end", "draftWeight", draft.Weight, 0, 1000000, v => draft.Weight = v);
-        public void Dispose() { undo.clicked -= undoAction; redo.clicked -= redoAction; pathsButton.clicked -= pathsAction; root.UnregisterCallback<KeyDownEvent>(Keys, TrickleDown.TrickleDown); }
+        public void Dispose() { if(tool.ElementPlacement?.Target==this)tool.ElementPlacement=null; undo.clicked -= undoAction; redo.clicked -= redoAction; pathsButton.clicked -= pathsAction; root.UnregisterCallback<KeyDownEvent>(Keys, TrickleDown.TrickleDown); }
     }
     internal sealed class BuildSpeedPreview : BuildTrafficPreview
     {

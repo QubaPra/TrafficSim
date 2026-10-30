@@ -73,13 +73,14 @@ namespace TrafficSim.Network
                     }
                 }
                 if(entity is Junction junction){foreach(var movement in junction.Movements)if(!ids.Add(movement.Id))throw new ArgumentException("Duplicate junction movement identity.");foreach(var control in junction.Controls)if(!ids.Add(control.Id))throw new ArgumentException("Duplicate junction control identity.");}
-                if (!(entity is Road) && !(entity is LaneConnection) && !(entity is SpeedLimit) && !(entity is Junction) && !(entity is PedestrianCrossing) && !(entity is SignalHead) && !(entity is SignalGroup) && !(entity is TrafficBoundary))
+                if (!(entity is Road) && !(entity is LaneConnection) && !(entity is SpeedLimit) && !(entity is Junction) && !(entity is PedestrianCrossing) && !(entity is SignalHead) && !(entity is SignalGroup) && !(entity is TrafficBoundary) && !(entity is RoadSign))
                     throw new ArgumentException("Unsupported map entity: " + entity.GetType().Name);
             }
             var owned=new HashSet<EntityId>();var roads=entities.Values.OfType<Road>().ToDictionary(r=>r.Id);
             foreach(var junction in entities.Values.OfType<Junction>())
             {foreach(var arm in junction.OwnedRoads)if(!owned.Add(arm))throw new ArgumentException("Road belongs to two junctions.");JunctionRules.ValidateReferences(junction,roads);}
             var ends=new HashSet<(EntityId,RoadEnd)>();foreach(var boundary in entities.Values.OfType<TrafficBoundary>()){ResolveRoad(entities,boundary.RoadId);if(!ends.Add((boundary.RoadId,boundary.End)))throw new ArgumentException("Ten koniec ma już punkt ruchu.");}
+            foreach(var sign in entities.Values.OfType<RoadSign>())ResolveRoad(entities,sign.RoadId);
             TrafficSignals.Validate(entities);
             var junctionArms=entities.Values.OfType<Junction>().SelectMany(j=>j.Arms).ToHashSet();
             foreach(var junction in entities.Values.OfType<Junction>().Where(j=>j.Roundabout!=null))RoundaboutGenerator.ValidateConnections(junction,entities.Values.OfType<LaneConnection>(),roads);

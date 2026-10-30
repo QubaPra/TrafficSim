@@ -150,6 +150,7 @@ namespace TrafficSim.Rendering
             }
             return selected;
         }
+        public RoadSign AreaSignFor(EntityId id)=>speedSigns.AreaFor(id);
         public JunctionEditHandle FindJunctionHandle(EntityId id)=>junctionControls.Find(id);
         public JunctionEditHandle PickJunctionExit(EntityId owner,Vector2 screen)=>junctionControls.PickExit(owner,screen);
         public RoadPort PickPort(Vector2 screen,bool filterHeight,double height,double tolerance)

@@ -13,7 +13,7 @@ namespace TrafficSim.Persistence
 {
     public static class MapJson
     {
-        public const int CurrentSchemaVersion = 18;
+        public const int CurrentSchemaVersion = 20;
         public const string Format = "TrafficSim.Map";
 
         private static DataContractJsonSerializer Serializer() => new DataContractJsonSerializer(typeof(MapFileDto),
@@ -110,7 +110,8 @@ namespace TrafficSim.Persistence
             }).ToArray(),
             TrafficBoundaries=map.Entities.Values.OfType<TrafficBoundary>().OrderBy(b=>b.Id).Select(b=>new TrafficBoundaryDto{Id=b.Id.ToString(),Road=b.RoadId.ToString(),End=b.End.ToString(),Name=b.Name,SourceWeight=b.SourceWeight,DestinationWeight=b.DestinationWeight}).ToArray(),
             SignalGroups=map.Entities.Values.OfType<SignalGroup>().OrderBy(g=>g.Id).Select(g=>new SignalGroupDto{Id=g.Id.ToString(),Name=g.Name,Kind=g.Kind.ToString(),Aspect=g.Aspect.ToString()}).ToArray(),
-            SignalHeads=map.Entities.Values.OfType<SignalHead>().OrderBy(h=>h.Id).Select(h=>new SignalHeadDto{Id=h.Id.ToString(),Kind=h.Kind.ToString(),Target=h.Target.ToString(),Stage=h.Stage,Group=h.Group?.ToString(),Aspect=h.Aspect.ToString()}).ToArray(),
+            RoadSigns=map.Entities.Values.OfType<RoadSign>().OrderBy(s=>s.Id).Select(s=>new RoadSignDto{Id=s.Id.ToString(),Road=s.RoadId.ToString(),Station=s.Station,Direction=s.Direction.ToString(),Kind=s.Kind.ToString(),End=s.End}).ToArray(),
+            SignalHeads=map.Entities.Values.OfType<SignalHead>().OrderBy(h=>h.Id).Select(h=>new SignalHeadDto{Id=h.Id.ToString(),Kind=h.Kind.ToString(),Target=h.Target.ToString(),Stage=h.Stage,Group=h.Group?.ToString(),Aspect=h.Aspect.ToString(),RightArrowPresent=h.RightArrowPresent,RightArrowOn=h.RightArrowOn}).ToArray(),
             Crossings=map.Entities.Values.OfType<PedestrianCrossing>().OrderBy(c=>c.Id).Select(c=>new CrossingDto{Id=c.Id.ToString(),Road=c.RoadId.ToString(),Station=c.Station,Width=c.Width,Refuge=c.Refuge}).ToArray(),
             SpeedLimits = map.Entities.Values.OfType<SpeedLimit>().OrderBy(r => r.Id).Select(r => new SpeedLimitDto
             {
@@ -174,7 +175,8 @@ namespace TrafficSim.Persistence
             { Required(c); entities.Add(new LaneConnection(EntityId.Parse(c.Id), FromDto(c.From), FromDto(c.To))); }
             foreach(var b in Required(dto.TrafficBoundaries)){Required(b);entities.Add(new TrafficBoundary(EntityId.Parse(b.Id),EntityId.Parse(b.Road),ParseEnum<RoadEnd>(b.End),b.Name,b.SourceWeight,b.DestinationWeight));}
             foreach(var g in Required(dto.SignalGroups)){Required(g);entities.Add(new SignalGroup(EntityId.Parse(g.Id),g.Name,ParseEnum<SignalKind>(g.Kind),ParseEnum<SignalAspect>(g.Aspect)));}
-            foreach(var h in Required(dto.SignalHeads)){Required(h);entities.Add(new SignalHead(EntityId.Parse(h.Id),ParseEnum<SignalKind>(h.Kind),EntityId.Parse(h.Target),h.Stage,h.Group==null?(EntityId?)null:EntityId.Parse(h.Group),ParseEnum<SignalAspect>(h.Aspect)));}
+            foreach(var h in Required(dto.SignalHeads)){Required(h);entities.Add(new SignalHead(EntityId.Parse(h.Id),ParseEnum<SignalKind>(h.Kind),EntityId.Parse(h.Target),h.Stage,h.Group==null?(EntityId?)null:EntityId.Parse(h.Group),ParseEnum<SignalAspect>(h.Aspect),h.RightArrowPresent,h.RightArrowOn));}
+            foreach(var s in Required(dto.RoadSigns)){Required(s);entities.Add(new RoadSign(EntityId.Parse(s.Id),EntityId.Parse(s.Road),s.Station,ParseEnum<LaneDirection>(s.Direction),ParseEnum<RoadSignKind>(s.Kind),s.End));}
             foreach(var c in Required(dto.Crossings)){Required(c);entities.Add(new PedestrianCrossing(EntityId.Parse(c.Id),EntityId.Parse(c.Road),c.Station,c.Width,c.Refuge));}
             foreach (var r in Required(dto.SpeedLimits))
             {
@@ -321,6 +323,13 @@ namespace TrafficSim.Persistence
             if(dto.SchemaVersion==16)
             {if(dto.SignalGroups!=null||dto.SignalHeads!=null)throw new InvalidDataException("V16 cannot declare V17 signals.");dto.SignalGroups=Array.Empty<SignalGroupDto>();dto.SignalHeads=Array.Empty<SignalHeadDto>();dto.SchemaVersion=17;}
             if(dto.SchemaVersion==17){if(dto.TrafficBoundaries!=null)throw new InvalidDataException("V17 cannot declare V18 traffic boundaries.");dto.TrafficBoundaries=Array.Empty<TrafficBoundaryDto>();dto.SchemaVersion=18;}
+            if(dto.SchemaVersion==18)
+            {
+                var colors=(dto.SignalGroups??Array.Empty<SignalGroupDto>()).ToDictionary(g=>g.Id,g=>g.Aspect);
+                foreach(var h in dto.SignalHeads??Array.Empty<SignalHeadDto>())if(h.Group!=null && colors.TryGetValue(h.Group,out var aspect))h.Aspect=aspect;
+                dto.SchemaVersion=19;
+            }
+            if(dto.SchemaVersion==19){if(dto.RoadSigns!=null)throw new InvalidDataException("V19 cannot declare V20 road signs.");dto.RoadSigns=Array.Empty<RoadSignDto>();dto.SchemaVersion=20;}
             switch (dto.SchemaVersion)
             {
                 case MapJson.CurrentSchemaVersion: return dto;

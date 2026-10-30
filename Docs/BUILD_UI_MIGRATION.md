@@ -174,3 +174,41 @@ UI wcześniej używało SVG, podczas gdy świat miał proceduralne uproszczenia.
 Zwykłe skrzyżowania mają dolną granicę promienia toru 1 m i odległości wlotu 1 m, przy zachowaniu walidacji obrysu, styczności, wysp oraz połączeń. Pole Rozmiar placu oparto na rzeczywistych odległościach wlotów. Limitów kinematycznych przyszłych pojazdów nie implementowano; ronda zachowują własne wymagania promieni.
 
 Weryfikacja: 6 prób modelu (X 4,5/5/6/8 m oraz duże ronda jedno-/dwupasowe 4→3→4), 5 nowych przypadków regresji uruchomionych bezpośrednio przez metody NUnit — zaliczone. Play Mode: rzeczywisty panel zmniejszył X do 5 m, ustawił wyspę 40 m i wykonał 4→3→4; 4 rzędy P-13 były prostopadłe do wlotów, 4 zaczepy poza nawierzchnią, materiały pochodziły z SVG. Następnie sprawdzono 16 pełnych tablic przy dwóch skalach kamery — bez nachodzenia na obrys. Obejrzano końcowy widok. Play Mode zatrzymany i potwierdzono oba znaczniki lifecycle false. Bieżąca kompilacja i konsola: 0 błędów, 0 ostrzeżeń. Bez pełnej suity, builda exe i commita.
+
+
+## Krok 3c — Elementy połączone z mapą
+
+Zaakceptowane skrzyżowania i korekty zapisano w `04fb32d`. Zmienione lokalnie PanelSettings i dodatkowy plik ProjectSettings/Packages pozostawiono poza commitem, bez nadpisywania ich wartości.
+
+Szablony elementów uzbrajają jednokrotne stawianie na mapie; ponowny klik szablonu lub Esc wraca do wyboru. Po sukcesie zaznaczony jest rzeczywisty element, a zmiana parametrów trafia do historii dokumentu. Nie ma osobnej kopii mapy w UI. Przy błędzie pozostaje tryb stawiania i komunikat walidacji na górze inspektora. Kliknięcie istniejącego znaku/światła/przejścia/punktu otwiera jego kategorię; usuwanie przyciskiem lub Delete dotyczy elementu, nie jego drogi/węzła. Dispose panelu zwalnia przechwytywanie kliknięcia.
+
+- Prędkość: kotwica na zwykłej drodze, zakres kierunkowy określony przez klikniętą stronę jezdni; początek/koniec i opcjonalna liczba, niezależne istniejące przesunięcia grafiki zachowane przy edycji.
+- D-1/A-7/STOP: wybór wlotu z trafionej drogi wlotowej lub najbliższego zaczepu wskazanego węzła. Istniejące polecenie ustala regułę i jej oznakowanie. Wariant końca D-1 obecnie usuwa pierwszeństwo w modelu; osobna trwała tablica D-2 nie została dodana.
+- Przejścia: zwykła droga, stacja spod kursora i szerokość 2–10 m. Zestaw z pieszą sygnalizacją i jego edycja/usunięcie głowic są jedną transakcją, z istniejącą walidacją przejścia i sygnałów. Nie dodano automatycznego azylu, a kreska zebry ma stały parametr — pole jest niedostępne.
+- Światła: sygnał samochodowy na wlocie lub pieszy na istniejącym przejściu; kolory ręczne, istniejące grupy, utworzenie i przypisanie. Grupy są przynależnością, nie automatyczną synchronizacją. Zmiana stanu z nowego panelu dotyczy jednej głowicy. Stary panel zachowuje tylko jawne zbiorcze polecenie dla wszystkich członków grupy.
+- Punkty ruchu: najbliższy koniec klikniętej zwykłej drogi, sprawdzenie wolnych aktywnych zakończeń i jedna waga start/end; role wynikają z kierunków. Zmiana istniejącego punktu zachowuje jego ID i nazwę.
+
+D-42/D-7/D-9 są niedostępne, bo brakuje ich reguł w modelu. Niezależna strzałka S-2 i samochodowe głowice per pas są kolejnym rozszerzeniem modelu, nie udawaną operacją UI. Nowy panel nie dodaje automatyki świateł, pojazdów ani pomiarów. Pozostają do podłączenia ustawienia górnego paska, kamera, pliki mapy i końcowe porządki starego UI.
+
+Format v19 zachowuje dotychczas widoczne kolory przy migracji v18: kolor dawnej grupy przepisuje się do głowic. Nowe grupy nie nadpisują kolorów. Kompilator v16 eksportuje kolory głowic i członkostwo, ignoruje historyczne pole koloru grupy w fingerprintcie. Regresja obejmuje niezależność członków, serializację bieżącego formatu oraz migrację.
+
+Weryfikacja: 19 przypadków modułu sygnalizacji i 28 dokumentu/persistencji uruchomionych bezpośrednio przez metody NUnit — wszystkie przeszły, bez pełnej suity i duplikowania przebiegów. Jedna celowana kontrola Play Mode przez callbacki nowego panelu/trybu stawiania potwierdziła: prędkość i jej edycję 50→70 z Undo/Redo, przejście ze światłem, punkt ruchu i wagę oraz usunięcie/cofnięcie, STOP, sygnały, realną grupę i niezależne kolory. Nie symulowano fizycznego kliknięcia myszy; działanie hit-testu należy krótko odebrać ręcznie. Mapa kontrolna pozostała wyłącznie w sesji Play Mode, nie zapisano pliku. Potwierdzono klatki 6299→7576 i konsolę 0 błędów/ostrzeżeń przed wyjściem. Stop potwierdzono dwoma znacznikami lifecycle false przed dalszymi zmianami C#. Po kontroli widoku poprawiono nagłówek sygnału i dodano podpowiedzi ograniczeń. Nowe zmiany czekają na odbiór, bez commita i bez builda EXE.
+
+
+### Korekty Elementów — źródłowe grafiki, prostokątne przejścia, obszary i S-2
+
+W świecie D-6 oraz standardowe B-33/B-34/B-42 używają tych samych źródłowych SVG co UI, wypalonych jednorazowo do współdzielonych tekstur. Dla zmiennych wartości pozostaje tarcza B-33 bez cyfr, font z oryginalnych konturów oraz źródłowa nakładka końca — bez starego proceduralnego kroju i skosu. A-7/C-12/D-1/STOP już korzystały z tych zasobów. Źródła/licencje i opis pochodnych są w Resources/TrafficSigns/SOURCES.md. Zachowujemy targety pickingu przy przebudowie speed/area boards po edycji, aby nie gubić kontekstu i Delete nie usuwał drogi.
+
+Przejście wykorzystuje prostą oś i stałe szerokości z przekroju w swojej środkowej stacji. Obrys i paski są prostokątne w X/Z, nie rozciągają się na łukach; wysokość bierze się z profilu. Pole stałej szerokości kreski pozostaje niedostępne. D-6 na mapie jest źródłowy.
+
+Ręczna zmiana kategorii lub zakładki wyłącza stawianie, czyści zaznaczenie i aktywny kafelek. Wewnętrzne przełączenie kontekstu po wyborze elementu na mapie pozostaje odrębne. Po uzbrojeniu szablonu panel odświeża się już dla nowego trybu, bez pozostawiania inspektora poprzedniego obiektu.
+
+RoadSign jest oddzielną niezmienną encją wizualną z drogą, stacją, kierunkiem, typem BuiltUp/Expressway/Motorway i wariantem końca. D-42/D-43, D-7/D-8, D-9/D-10 można kłaść, wybierać, zmieniać wariant i usuwać. Nie są SpeedLimit, nie eksportują reguł prędkości i nie zmieniają fingerprintu grafu. Zachowują ID i stację przez RoadStationRemap przy podziale/scaleniu/przebudowie; odwrócenie remappingu odwraca kierunek. Przesuwanie końców zwykłej drogi remapuje stację, usunięcie drogi usuwa jej tablice. Cięcie całkowicie usuwające kotwicę odrzucamy zamiast gubić znak. Nie implementowano jeszcze logiki znaków obszarowych.
+
+SignalHead przechowuje RightArrowPresent i RightArrowOn. Strzałka jest niezależna od głównego koloru, może być zapalona przy czerwonym; jest renderowana jako boczny moduł prawej strzałki. Grupowanie zachowuje te flagi, nie synchronizuje ich. Brak strzałki wymusza off, a piesi nie obsługują S-2. Nie dodano harmonogramu ani automatyki. Format v20 migruje v19 do pustych RoadSigns i wyłączonych strzałek. Compiler v17 fingerprintuje flagi strzałki i zachowuje je w eksportowanym SignalHead.
+
+Weryfikacja: 5 nowych regresji (obszarowe bez wpływu na szybkość/graf, zapis, remapping, flaga strzałki i niezależność od czerwonego, prostokątny łuk, stabilność pickingu), 19 sygnalizacji, 28 dokumentu/persistencji oraz 18 przejść. Jeden historyczny test syntetycznej migracji używał na sztywno wersji 18; dostosowano budowę jego starego payloadu do CurrentSchemaVersion i usunięcia nowej kolekcji, potem zaliczono sam poprawiony przypadek. Razem 70 celowanych przypadków zaliczonych, bez pełnej suity.
+
+Scenariusz Play Mode przez callbacki panelu: 3 typy tablic obszarowych, koniec obszaru, ograniczenie obok tablic, strzałka zapalona przy czerwonym, Undo/Redo strzałki, serializacja tablic i flag, rzeczywiste materiały SVG oraz anulowanie stawiania zmianą zakładki/kategorii. Wynik pozytywny; klatki 5127→7147, potem widok prostokątnego przejścia na krzywej sprawdzony wizualnie. Play Mode zatrzymany i oba znaczniki lifecycle false przed końcowymi poprawkami C#. Brak builda exe i nowego commita; zmiany są korektą oczekującą odbioru.
+
+Odbiór Elementów zaakceptowano. D-42/D-43 na mapie powiększono o 25% bez zmiany proporcji i kotwicy; picking używa tej samej skali. Kolejny krok: górny pasek i pliki mapy.
