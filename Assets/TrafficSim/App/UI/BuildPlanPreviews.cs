@@ -132,7 +132,7 @@ namespace TrafficSim.App
         }
         private bool Round => draft.Id.StartsWith("r-", StringComparison.Ordinal);
         private float IslandRadius => Mathf.Clamp(draft.Diameter * .6f, 2, 36);
-        private float RingInner => IslandRadius + 7;
+        private float RingInner => IslandRadius;
         private float RingOuter => Mathf.Min(73, RingInner + 10 + draft.RingLanes * 9);
         private float Angle(int arm) => draft.Arms == 3 ? new[] { Mathf.PI, 0, Mathf.PI / 2 }[arm] : -Mathf.PI / 2 + arm * 2 * Mathf.PI / draft.Arms;
         private Vector2 Radial(float angle, float radius) => new Vector2(145 + Mathf.Cos(angle) * radius, 99 + Mathf.Sin(angle) * radius);

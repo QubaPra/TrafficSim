@@ -12,6 +12,21 @@ namespace TrafficSim.Tests
 {
     public sealed class JunctionTests
     {
+        [TestCase(0)][TestCase(1)][TestCase(2)][TestCase(3)][TestCase(4)]
+        public void CompactCatalogPresetsRetainValidConnectedGeometry(int index)
+        {
+            var proposal=JunctionGenerator.Create(MapDocument.Create("Compact preset"),default,JunctionTemplates.Create(index));
+            Assert.That(proposal.Valid,Is.True,proposal.Error);
+            Assert.That(proposal.Geometry.Paths.Count,Is.EqualTo(proposal.Junction.Movements.Count));
+            Assert.That(proposal.Roads.Where(r=>proposal.Junction.Arms.Contains(r.Id)).All(r=>r.Alignment.Segments.Count>0),Is.True);
+        }
+        [TestCase(4.5)][TestCase(5.0)][TestCase(6.0)]
+        public void CompactXSupportsTightLowSpeedTurnsWithoutASprawlingPlate(double distance)
+        {
+            var s=JunctionTemplates.Create(1);s=s.WithApproaches(s.Approaches.Select(a=>a.With(distance:distance)));
+            var p=JunctionGenerator.Create(MapDocument.Create("Compact X"),default,s);Assert.That(p.Valid,Is.True,p.Error);
+            Assert.That(p.Junction.Movements.Count(m=>m.Enabled),Is.GreaterThan(0));Assert.That(p.Geometry.Bounds.Max.X-p.Geometry.Bounds.Min.X,Is.LessThan(15));
+        }
         private static JunctionProposal Create(int lanes=1,double angle=0,double height=0)
         {return JunctionGenerator.Create(MapDocument.Create("T"),new WorldPoint(0,0,0),new JunctionSettings(lanesPerDirection:lanes,yawDegrees:angle,height:height));}
         private static MapDocument Publish(JunctionProposal p)=>p.Source.WithEntities(p.Roads.Cast<MapEntity>().Append(p.Junction),1);

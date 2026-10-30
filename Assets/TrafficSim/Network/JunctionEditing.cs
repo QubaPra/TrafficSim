@@ -39,7 +39,16 @@ namespace TrafficSim.Network
         {
             if(source.Roundabout==null||index<0||index>=8)throw new ArgumentException("Wybierz uchwyt obwiedni ronda.");var r=source.Settings.Roundabout;var shape=r.Shape;double a=(source.Settings.YawDegrees+shape.Rotation)*Math.PI/180,theta=index*Math.PI/4;var d=Vector3d.Between(source.Centre,point);
             double x=(Math.Cos(a)*d.X+Math.Sin(a)*d.Z)/shape.AxisX,z=(-Math.Sin(a)*d.X+Math.Cos(a)*d.Z)/shape.AxisZ,target=(x*Math.Cos(theta)+z*Math.Sin(theta))/r.IslandRadius;
-            return SetRoundaboutShape(map,source,shape.WithPoint(index,(6*target-shape.Radii[(index+7)%8]-shape.Radii[(index+1)%8])/4));
+            try { return SetRoundaboutShape(map,source,shape.WithPoint(index,(6*target-shape.Radii[(index+7)%8]-shape.Radii[(index+1)%8])/4)); }
+            catch(ArgumentException)
+            {
+                // Broad deformation rather than a sharp, concave local spike.
+                double oldRadius=shape.Radial(theta).r, factor=target/oldRadius;
+                double xScale=shape.AxisX*Math.Max(1,1+(factor-1)*Math.Abs(Math.Cos(theta)));
+                double zScale=shape.AxisZ*Math.Max(1,1+(factor-1)*Math.Abs(Math.Sin(theta)));
+                xScale=Math.Max(xScale,zScale/1.8);zScale=Math.Max(zScale,xScale/1.8);
+                return SetRoundaboutShape(map,source,shape.With(x:xScale,z:zScale));
+            }
         }
         public static JunctionEditPlan SetRoundaboutRingLane(MapDocument map,Junction source,EntityId id,int? lane)
         {
@@ -135,6 +144,7 @@ namespace TrafficSim.Network
             if(direction&&source.Roundabout!=null)
                 return Rebuild(map,source,source.Settings.WithApproach(index,approach.With(angle:angle*180/Math.PI,distance:Vector3d.Between(source.Centre,start).HorizontalLength,offsetX:0,offsetZ:0)));
             var d=Vector3d.Between(source.Centre,start);double x=Math.Cos(yaw)*d.X+Math.Sin(yaw)*d.Z,z=-Math.Sin(yaw)*d.X+Math.Cos(yaw)*d.Z;
+            if(!direction && source.Roundabout!=null)angle=Math.Atan2(z,x);
             return Rebuild(map,source,source.Settings.WithApproach(index,approach.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*approach.Distance,offsetZ:z-Math.Sin(angle)*approach.Distance)));
         }
         public static JunctionEditPlan MoveCornerControl(MapDocument map,Junction source,EntityId from,EntityId to,bool first,WorldPoint point)

@@ -25,6 +25,7 @@ namespace TrafficSim.Network
     }
     public sealed class JunctionGeometry
     {
+        private const double MinimumMovementRadius=1.0;
         private sealed class Cached
         {
             public Road[] Roads;
@@ -164,7 +165,7 @@ namespace TrafficSim.Network
                     if(!PlanarPolygons.ContainsOrNear(coreBoundary.outline,new Point2d(sample.Point.X-origin.X,sample.Point.Z-origin.Z),0.005))throw new ArgumentException("Tor pasa wychodzi poza jezdnię. Zmień wloty lub zwiększ obszar skrzyżowania.");
                     int index=Math.Min((int)sample.Parameter,movement.Path.Segments.Count-1);double t=sample.Parameter-index;
                     var d=CurveMath.Derivative(movement.Path.Segments[index],t);var dd=CurveMath.SecondDerivative(movement.Path.Segments[index],t);double speed=d.HorizontalLength;
-                    if(speed<0.01||Math.Abs(d.X*dd.Z-d.Z*dd.X)/(speed*speed*speed)>1.0/6)throw new ArgumentException("Skręt ma zbyt mały promień. Rozsuń wloty.");
+                    if(speed<0.01||Math.Abs(d.X*dd.Z-d.Z*dd.X)/(speed*speed*speed)>1.0/MinimumMovementRadius)throw new ArgumentException("Tor zawiera zakręt ciaśniejszy niż 1 m lub punkt zatrzymania stycznej. Popraw uchwyty.");
                 }
                 paths.Add(movement.Id,axis);
             }
@@ -186,7 +187,7 @@ namespace TrafficSim.Network
                 {
                     var point=new Point2d(sample.Point.X-junction.Centre.X,sample.Point.Z-junction.Centre.Z);if(!PlanarPolygons.ContainsOrNear(carriagewayOutline,point,0.005))return false;
                     int index=Math.Min((int)sample.Parameter,movement.Path.Segments.Count-1);double t=sample.Parameter-index;var s=movement.Path.Segments[index];var d=CurveMath.Derivative(s,t);var dd=CurveMath.SecondDerivative(s,t);double speed=d.HorizontalLength;
-                    if(speed<0.01||Math.Abs(d.X*dd.Z-d.Z*dd.X)/(speed*speed*speed)>1.0/6)return false;
+                    if(speed<0.01||Math.Abs(d.X*dd.Z-d.Z*dd.X)/(speed*speed*speed)>1.0/MinimumMovementRadius)return false;
                 }
                 return true;
             }

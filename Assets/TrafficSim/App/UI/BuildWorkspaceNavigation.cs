@@ -50,6 +50,9 @@ namespace TrafficSim.App
             { "crossings", "buildCrossingCatalog" }, { "spawns", "buildSpawnCatalog" }
         };
         private readonly VisualElement root;
+        private readonly RoadEditingTool tool;
+        private string activeBuild;
+        private object observedSelection;
         private readonly BuildWorkspaceProperties properties;
         private readonly List<(Button button, Action callback)> subscriptions = new List<(Button, Action)>();
         private readonly Dictionary<string, string> choices = new Dictionary<string, string>
@@ -64,7 +67,7 @@ namespace TrafficSim.App
 
         public BuildWorkspaceNavigation(VisualElement root, RoadEditingTool tool, RoadEditorApplication app)
         {
-            this.root = root ?? throw new ArgumentNullException(nameof(root));
+            this.root = root ?? throw new ArgumentNullException(nameof(root)); this.tool = tool;
             foreach (var category in new[] { "roads", "elements", "terrain" })
             { var key = category; Bind("category-" + key, () => SelectCategory(key)); }
             foreach (var page in Catalogs.Keys) { var key = page; Bind("tab-" + key, () => SelectPage(key)); }
@@ -105,10 +108,14 @@ namespace TrafficSim.App
         }
         private void SelectTemplate(string id)
         {
+            if (activeBuild == id) { tool.SetMode(RoadToolMode.Select); activeBuild = null; Render(); return; }
             var entry = Templates.First(t => t.Id == id);
+            activeBuild = id;
             choices[entry.Page] = id;
             SelectPage(entry.Page);
             if (entry.Page == "segments") properties.BeginRoadBuild();
+            else if (entry.Page == "junctions") properties.BeginJunctionBuild();
+            else { tool.SetMode(RoadToolMode.Select); activeBuild = null; }
             root.Q<ScrollView>(entry.Panel).scrollOffset = Vector2.zero;
         }
         private void Visible(string name, bool show) => root.Q(name).EnableInClassList("build-hidden", !show);
@@ -128,12 +135,12 @@ namespace TrafficSim.App
             Visible("buildInspector", Category != "terrain");
             if (Category == "terrain") return;
             var entry = Templates.First(t => t.Id == SelectedTemplate);
-            foreach (var template in Templates) Active("template-" + template.Id, choices[template.Page] == template.Id);
+            foreach (var template in Templates) Active("template-" + template.Id, activeBuild == template.Id);
             root.Q<Label>(className: "build-object-title").text = entry.Title;
             Visible(entry.Panel, true);
             properties.Show(entry.Id, entry.Page, entry.Panel, entry.Sign, entry.Forward, entry.Backward, entry.Arms);
         }
-        public void Tick() => properties.Tick();
+        public void Tick() { var selection = tool.Mode == RoadToolMode.Select ? (object)tool.SelectedJunction ?? tool.SelectedRoad : null; if (!ReferenceEquals(selection, observedSelection)) { observedSelection = selection; if(selection==null && tool.Mode==RoadToolMode.Select) Render(); if (selection != null && tool.SelectedJunction != null && Page != "junctions") SelectPage("junctions"); else if (selection != null && tool.SelectedJunction == null && tool.SelectedRoad != null && Page != "segments") SelectPage("segments"); } if (activeBuild != null && tool.Mode == RoadToolMode.Select) { activeBuild = null; foreach (var t in Templates) Active("template-" + t.Id, false); } properties.Tick(); }
         public bool HasTextFocus(VisualElement focus) => properties.HasTextFocus(focus);
         public void Dispose()
         {

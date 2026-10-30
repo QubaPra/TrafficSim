@@ -23,8 +23,8 @@ namespace TrafficSim.Network
         public JunctionApproach(double angleDegrees,double distance=18,double length=SocketLength,int incoming=1,int outgoing=1,double laneWidth=3.5,double leftShoulder=0.75,double rightShoulder=0.75,double offsetX=0,double offsetZ=0)
         {
             foreach(double v in new[]{angleDegrees,distance,length,laneWidth,leftShoulder,rightShoulder,offsetX,offsetZ})Measurements.Finite(v,"approach");
-            if(incoming<0||outgoing<0||incoming+outgoing<1||incoming>8||outgoing>8||laneWidth<2||laneWidth>5||leftShoulder<0||leftShoulder>5||rightShoulder<0||rightShoulder>5||distance<8||distance>200||length<SocketLength||length>500||Math.Abs(offsetX)>100||Math.Abs(offsetZ)>100)
-                throw new ArgumentException("Wlot: 0–8 pasów w kierunku, co najmniej jeden pas, szerokość 2–5 m, pobocze 0–5 m, odległość 8–200 m, przekrój przyłączeniowy 0,25–500 m.");
+            if(incoming<0||outgoing<0||incoming+outgoing<1||incoming>8||outgoing>8||laneWidth<2||laneWidth>5||leftShoulder<0||leftShoulder>5||rightShoulder<0||rightShoulder>5||distance<1||distance>200||length<SocketLength||length>500||Math.Abs(offsetX)>100||Math.Abs(offsetZ)>100)
+                throw new ArgumentException("Wlot: 0–8 pasów w kierunku, co najmniej jeden pas, szerokość 2–5 m, pobocze 0–5 m, odległość 1–200 m, przekrój przyłączeniowy 0,25–500 m.");
             AngleDegrees=(angleDegrees%360+360)%360;Distance=distance;Length=length;Incoming=incoming;Outgoing=outgoing;LaneWidth=laneWidth;LeftShoulder=leftShoulder;RightShoulder=rightShoulder;OffsetX=offsetX;OffsetZ=offsetZ;
             if(AngleDegrees>360-1e-9||AngleDegrees<1e-9)AngleDegrees=0;
         }
@@ -55,7 +55,7 @@ namespace TrafficSim.Network
         public JunctionSettings(double radius=18,double approachLength=JunctionApproach.SocketLength,double laneWidth=3.5,int lanesPerDirection=1,double yawDegrees=0,double height=0,IEnumerable<JunctionApproach> approaches=null,RoundaboutSettings roundabout=null)
         {
             foreach(double v in new[]{radius,approachLength,laneWidth,yawDegrees,height})Measurements.Finite(v,"junction");
-            if(lanesPerDirection<1||lanesPerDirection>2||laneWidth<2||laneWidth>5||radius<lanesPerDirection*laneWidth+7||radius>100||approachLength<JunctionApproach.SocketLength||approachLength>200||Math.Abs(height)>10000)throw new ArgumentException("Niepoprawne parametry bazowe skrzyżowania.");
+            if(lanesPerDirection<1||lanesPerDirection>2||laneWidth<2||laneWidth>5||radius<1||radius>100||approachLength<JunctionApproach.SocketLength||approachLength>200||Math.Abs(height)>10000)throw new ArgumentException("Niepoprawne parametry bazowe skrzyżowania.");
             Radius=radius;ApproachLength=approachLength;LaneWidth=laneWidth;LanesPerDirection=lanesPerDirection;YawDegrees=(yawDegrees%360+360)%360;Height=height;
             if(YawDegrees>360-1e-9||YawDegrees<1e-9)YawDegrees=0;
             var list=(approaches??new[]{180.0,0,270}.Select(a=>new JunctionApproach(a,radius,approachLength,lanesPerDirection,lanesPerDirection,laneWidth))).ToArray();

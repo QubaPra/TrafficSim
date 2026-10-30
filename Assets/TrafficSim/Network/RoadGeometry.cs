@@ -134,7 +134,7 @@ namespace TrafficSim.Network
                 int start=vertices.Count; bool marking=ReferenceEquals(triangles,markings);
                 for(int i=0;i<axis.Samples.Count;i++)
                 {
-                    cancellation.ThrowIfCancellationRequested();var p=axis.Samples[i].Point;if(marking)p=(normals[i]*0.015).AddTo(p);
+                    cancellation.ThrowIfCancellationRequested();var p=axis.Samples[i].Point;if(marking)p=(normals[i]*(roadside.HasValue||separator?0.001:0.003)).AddTo(p);
                     vertices.Add(new RoadVertex((rights[i]*low(i)).AddTo(p),normals[i],marking?(dashed?0:1):0,axis.Samples[i].Station,yellow,separator,roadside));
                     vertices.Add(new RoadVertex((rights[i]*high(i)).AddTo(p),normals[i],marking?(dashed?0:1):1,axis.Samples[i].Station,yellow,separator,roadside));
                     if(i==0 || (active!=null && !active(i) && !active(i-1)))continue;

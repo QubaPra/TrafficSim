@@ -127,6 +127,21 @@ namespace TrafficSim.Network
         }
         public static JunctionProposal Create(MapDocument source,WorldPoint centre,JunctionSettings settings,Junction previous,EntityId? id,IReadOnlyList<EntityId> armIds,bool deferPlacement,bool resolveIslandConflicts)
         {
+            ArgumentException failure=null;JunctionProposal last=null;
+            id ??= previous?.Id ?? EntityId.New(); armIds ??= previous?.Arms ?? settings.Approaches.Select(_=>EntityId.New()).ToArray();
+            double ringRadius=settings.Roundabout.RadiusAt(settings.Roundabout.LaneCount-1);
+            double lateral=settings.Approaches.Max(a=>Math.Max(a.Incoming,a.Outgoing)*a.LaneWidth/2);
+            double compactAngle=Math.Asin(Math.Min(.95,(lateral+ConnectorMinimumRadius+.1)/(ringRadius+ConnectorMinimumRadius+.1)))*180/Math.PI;
+            var candidates=new[]{compactAngle+.25,compactAngle+1}.Concat(settings.Roundabout.LaneCount==1?new[]{20.0,22.0,28.0,36.0,18.0,32.0}:new[]{32.0,36.0,28.0,22.0,20.0,18.0});
+            foreach(double angle in candidates)
+            {
+                try { var proposal=CreateCore(source,centre,settings,previous,id,armIds,deferPlacement,resolveIslandConflicts,angle); if(proposal.Valid)return proposal;last=proposal; }
+                catch(ArgumentException error){failure=error;}
+            }
+            if(last!=null)return last;throw failure??new ArgumentException("Brak miejsca na wjazdy ronda.");
+        }
+        private static JunctionProposal CreateCore(MapDocument source,WorldPoint centre,JunctionSettings settings,Junction previous,EntityId? id,IReadOnlyList<EntityId> armIds,bool deferPlacement,bool resolveIslandConflicts,double connectorAngle)
+        {
             if(previous!=null&&previous.Roundabout==null)throw new ArgumentException("Konwersja istniejącego skrzyżowania w rondo należy do osobnej operacji.");
             var at=new WorldPoint(centre.X,settings.Height,centre.Z);var ids=armIds?.ToArray()??previous?.Arms.ToArray()??settings.Approaches.Select(_=>EntityId.New()).ToArray();
             if(ids.Length!=settings.Approaches.Count||ids.Distinct().Count()!=ids.Length)throw new ArgumentException("Niepoprawne wloty ronda.");
@@ -143,9 +158,9 @@ namespace TrafficSim.Network
                 if(a.Incoming>parameters.LaneCount+reservedIn||a.Outgoing>parameters.LaneCount+reservedOut)throw new ArgumentException("Liczba pasów wjazdu/wyjazdu nie może przekraczać liczby pasów obwiedni i wydzielonego prawoskrętu.");
                 if(reservedIn>0&&a.Incoming<2||reservedOut>0&&a.Outgoing<2)throw new ArgumentException("Wydzielony prawoskręt wymaga co najmniej dwóch pasów wjazdowych źródła i dwóch wyjazdowych celu.");
                 double before=(angles[n].angle-angles[(n+angles.Length-1)%angles.Length].angle+360)%360,after=(angles[(n+1)%angles.Length].angle-angles[n].angle+360)%360;
-                if(Math.Min(before,after)<10)throw new ArgumentException("Wloty ronda są zbyt blisko kątowo.");double delta=Math.Min(36,Math.Min(before,after)*0.47);
+                if(Math.Min(before,after)<10)throw new ArgumentException("Wloty ronda są zbyt blisko kątowo.");double delta=Math.Min(connectorAngle,Math.Min(before,after)*0.47);
                 events.Add((((angles[n].angle-delta+360)%360)*Math.PI/180,ids[i],false));events.Add((((angles[n].angle+delta)%360)*Math.PI/180,ids[i],true));
-                var start=settings.Start(at,i);if(curve.Contains(new Point2d(start.X-at.X,start.Z-at.Z),parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount+6))throw new ArgumentException("Odsuń przekrój wlotu co najmniej 6 m od zewnętrznej krawędzi ronda.");
+                var start=settings.Start(at,i);if(curve.Contains(new Point2d(start.X-at.X,start.Z-at.Z),parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount+1.5))throw new ArgumentException("Odsuń przekrój wlotu co najmniej 1,5 m od zewnętrznej krawędzi ronda.");
                 var profile=a.Profile();profile=source.Entities.TryGetValue(ids[i],out var old)&&old is Road oldRoad?RoadProfiles.MatchToRoad(profile,oldRoad):profile.Instantiate();var p=new WorldPoint(start.X,0,start.Z);var q=(settings.Outward(i)*a.Length).AddTo(p);
                 roads.Add(JunctionGenerator.PreserveOwnedMetadata(source,profile.Apply(RoadAuthoring.Segment(ids[i],"Wlot ronda "+(i+1),AlignmentSegment.Line(p,q),profile.Lanes,settings.Height,settings.Height)).With(physical:physical)));
             }

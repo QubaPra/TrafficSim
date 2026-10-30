@@ -17,6 +17,49 @@ namespace TrafficSim.App
         private readonly RoadEditingTool tool;
         private readonly RoadEditorApplication app;
         private Road observedRoad;
+        private Junction observedJunction;
+        private int selectedMovement;
+        private int contextVersion = -1;
+        public void BeginJunctionBuild()
+        {
+            tool.SetMode(RoadToolMode.JunctionT);
+            tool.SetJunctionTemplate(draft.Id == "t-11" ? 0 : draft.Id.StartsWith("r-") ? (draft.RingLanes > 1 ? 4 : 3) : 1);
+            if (tool.JunctionSettings.Roundabout == null) draft.Radius = (float)tool.JunctionSettings.Approaches.Average(a=>a.Distance);
+            observedJunction = null; PublishJunction();
+        }
+        private bool PublishJunction()
+        {
+            try
+            {
+                var basis = tool.Mode == RoadToolMode.Select ? tool.SelectedJunction?.Settings : tool.JunctionSettings;
+                if (basis == null) return true;
+                var approaches = Enumerable.Range(0,draft.Arms).Select(i => { var a = i < basis.Approaches.Count ? basis.Approaches[i] : new JunctionApproach(i * 360.0 / draft.Arms, distance:Math.Max(basis.Approaches.Average(a=>a.Distance),basis.Roundabout==null?1:basis.Roundabout.OuterRadius+2)); if (draft.Arms != basis.Approaches.Count) a = a.With(angle:i * 360.0 / draft.Arms); return a.Incoming+a.Outgoing == draft.Ports[i] ? a : a.With(incoming:draft.Ports[i]/2,outgoing:(draft.Ports[i]+1)/2); }).ToArray();
+                if (basis.Roundabout == null && Math.Abs(draft.Radius-basis.Approaches.Average(a=>a.Distance)) > .001)
+                    approaches = approaches.Select(a=>a.With(distance:Math.Max(1,a.Distance + draft.Radius-basis.Approaches.Average(a=>a.Distance)))).ToArray();
+                var round = basis.Roundabout?.With(radius:draft.Diameter/2,lanes:draft.RingLanes);
+                if(round!=null && tool.Mode==RoadToolMode.Select && round.OuterRadius>basis.Roundabout.OuterRadius)
+                    approaches=approaches.Select(a=>a.With(distance:a.Distance+round.OuterRadius-basis.Roundabout.OuterRadius)).ToArray();
+                if (round != null && tool.Mode != RoadToolMode.Select)
+                    approaches=approaches.Select(a=>a.With(distance:round.OuterRadius+2)).ToArray();
+                var settings = new JunctionSettings(round == null ? Math.Max(1,draft.Radius) : basis.Radius,basis.ApproachLength,basis.LaneWidth,basis.LanesPerDirection,basis.YawDegrees,basis.Height,approaches,round);
+                if (!tool.SetJunctionSettings(settings)) throw new ArgumentException(tool.Status);
+                observedJunction = tool.Mode == RoadToolMode.Select ? tool.SelectedJunction : null; bindingError = ""; return true;
+            } catch (ArgumentException e) { bindingError = e.Message; return false; }
+        }
+        private void LoadJunction(Junction j)
+        {
+            tool.JunctionControlsMode=TrafficSim.Rendering.JunctionControlMode.Context;
+            draft = draft.Copy(); draft.Arms = j.Arms.Count; draft.Ports = j.Settings.Approaches.Select(a=>a.Incoming+a.Outgoing).ToList(); draft.Radius=(float)j.Settings.Approaches.Average(a=>a.Distance);
+            if (j.Settings.Roundabout != null) { draft.Diameter=(float)(j.Settings.Roundabout.IslandRadius*2); draft.RingLanes=j.Settings.Roundabout.LaneCount; }
+            draft.Id = j.Roundabout == null ? "selected-junction" : "r-selected";
+            var nextPanel = j.Roundabout == null ? "buildJunctionProperties" : "buildRoundaboutProperties";
+            if(panelName != nextPanel)root.Q<ScrollView>(panelName)?.Clear();
+            panelName = nextPanel;
+            foreach(var n in new[]{"buildJunctionProperties","buildRoundaboutProperties"}) root.Q(n).EnableInClassList("build-hidden",n!=panelName);
+            draft.SelectedPort = Math.Min(tool.SelectedJunctionApproach, draft.Arms-1); draft.RingSelected=tool.SelectedJunctionPart == "ring";
+            if (tool.EditedJunctionMovement.HasValue) selectedMovement = j.Movements.ToList().FindIndex(m=>m.Id==tool.EditedJunctionMovement.Value);
+            selectedMovement = Math.Max(0,Math.Min(selectedMovement,Math.Max(0,j.Movements.Count-1))); bindingError=""; Render();
+        }
         private bool initialized;
         private string bindingError = "";
         public void BeginRoadBuild()
@@ -26,7 +69,9 @@ namespace TrafficSim.App
         }
         public void Tick()
         {
-            if (tool == null || app?.History == null || tool.Placement == null || draft?.Page != "segments") return;
+            if (tool == null || app?.History == null || tool.Placement == null) return;
+            if (draft?.Page == "junctions") { var j = tool.Mode == RoadToolMode.Select ? tool.SelectedJunction : null; if (!ReferenceEquals(j,observedJunction) || contextVersion != tool.JunctionContextVersion) { observedJunction=j; contextVersion=tool.JunctionContextVersion; if(j!=null) LoadJunction(j); } UpdateHistory(); return; }
+            if (draft?.Page != "segments") return;
             if (!initialized) { initialized = true; Publish(false); }
             var selected = tool.Mode == RoadToolMode.Select ? tool.SelectedRoad : null;
             if (!ReferenceEquals(selected, observedRoad))
@@ -38,11 +83,11 @@ namespace TrafficSim.App
         }
         private void LoadRoad(Road road)
         {
-            draft = draft.Copy(); draft.Parts.Clear();
+            draft = draft.Copy(); draft.Parts.Clear(); draft.SelectedBoundary = -1;
             foreach (var lane in road.Lanes)
             {
                 string kind = lane.Kind == LaneKind.Shoulder ? "shoulder" : lane.Kind == LaneKind.Sidewalk ? "sidewalk" : lane.Kind == LaneKind.Cycleway ? "cycle" : lane.Kind == LaneKind.SharedPath ? "shared" : lane.Kind == LaneKind.EmergencyLane ? "emergency" : lane.Kind == LaneKind.Median ? "island" : "driving";
-                draft.Parts.Add(new BuildUiDraft.Part { Source = lane, Kind = kind, Width = (float)(lane.WidthMetres.Value ?? 3.5), Direction = lane.Direction == LaneDirection.AlongAlignment ? "forward" : "backward", Access = (int)lane.Access, Marking = MarkName(lane.RightMarking), MarkingAuthored = true, Shape = lane.WidthProfile == null ? "normal" : lane.WidthAt(0,100) < lane.WidthAt(100,100) ? (lane.Direction == LaneDirection.AlongAlignment ? "split" : "merge") : (lane.Direction == LaneDirection.AlongAlignment ? "merge" : "split") });
+                draft.Parts.Add(new BuildUiDraft.Part { Source = lane, Kind = kind, Width = (float)(lane.WidthMetres.Value ?? 3.5), Direction = lane.Direction == LaneDirection.AlongAlignment ? "forward" : "backward", Access = (int)lane.Access, Marking = MarkName(lane.RightMarking), MarkingAuthored = true, Shape = lane.WidthProfile == null || Math.Abs(lane.WidthAt(0,100)-lane.WidthAt(100,100)) < .001 ? "normal" : lane.WidthAt(0,100) < lane.WidthAt(100,100) ? (lane.Direction == LaneDirection.AlongAlignment ? "split" : "merge") : (lane.Direction == LaneDirection.AlongAlignment ? "merge" : "split") });
             }
             foreach (var part in draft.Parts) part.SourceShape = part.Shape;
             draft.LeftMarking = MarkName(road.LeftMarking); draft.Height = (float)road.Elevation.HeightAt(0); bindingError = ""; Render();
@@ -55,7 +100,7 @@ namespace TrafficSim.App
             var lanes = draft.Parts.Select(p =>
             {
                 if (Math.Abs(p.LineWidth - .12f) > .001f) throw new ArgumentException("Mapa używa obecnie stałej grubości oznakowania 0.12 m.");
-                var kind = p.Kind == "shoulder" ? LaneKind.Shoulder : p.Kind == "sidewalk" ? LaneKind.Sidewalk : p.Kind == "cycle" ? LaneKind.Cycleway : p.Kind == "shared" ? LaneKind.SharedPath : p.Kind == "emergency" ? LaneKind.EmergencyLane : p.Kind == "island" ? LaneKind.Median : p.Source?.Kind ?? LaneKind.Driving;
+                var kind = p.Kind == "shoulder" ? LaneKind.Shoulder : p.Kind == "sidewalk" ? LaneKind.Sidewalk : p.Kind == "cycle" ? LaneKind.Cycleway : p.Kind == "shared" ? LaneKind.SharedPath : p.Kind == "emergency" ? LaneKind.EmergencyLane : p.Kind == "island" ? LaneKind.Median : p.Source?.IsMotorLane == true ? p.Source.Kind : LaneKind.Driving;
                 var direction = p.Direction == "forward" ? LaneDirection.AlongAlignment : LaneDirection.AgainstAlignment;
                 LaneWidthProfile width = null;
                 if (p.Shape != "normal") { bool grows = (p.Shape == "split") == (direction == LaneDirection.AlongAlignment); width = new LaneWidthProfile(new[]{new LaneWidthKey(0,grows?0:p.Width),new LaneWidthKey(1,grows?p.Width:0)}); }
@@ -95,7 +140,7 @@ namespace TrafficSim.App
             this.root = root; this.selectTemplate = selectTemplate; this.tool = tool; this.app = app;
             foreach (var panel in root.Query<ScrollView>(className: "build-properties").ToList()) panel.Clear();
             undo = root.Q<Button>("buildUndo"); redo = root.Q<Button>("buildRedo"); pathsButton = root.Q<Button>("buildSetting-paths");
-            undoAction = () => History(false); redoAction = () => History(true); pathsAction = () => { paths = !paths; pathsButton.EnableInClassList("build-active", paths); if (draft?.Page == "junctions") Render(); };
+            undoAction = () => History(false); redoAction = () => History(true); pathsAction = () => { paths = !paths; if(tool!=null)tool.ShowJunctionPaths=paths; pathsButton.EnableInClassList("build-active", paths); if (draft?.Page == "junctions") Render(); };
             undo.clicked += undoAction; redo.clicked += redoAction; pathsButton.clicked += pathsAction;
             root.focusable = true; root.RegisterCallback<KeyDownEvent>(Keys, TrickleDown.TrickleDown);
             UpdateHistory();
@@ -111,20 +156,20 @@ namespace TrafficSim.App
         {
             if (!drafts.TryGetValue(id, out draft)) { draft = BuildUiDraft.Create(id, page, sign, forward, backward, arms); drafts.Add(id, draft); }
             if (panelName != null && panelName != panel) root.Q<ScrollView>(panelName).Clear();
-            panelName = panel; observedRoad = null; Render();
+            panelName = panel; observedRoad = null; observedJunction = null; Render();
         }
         private void Change(Action action)
         {
-            var before = draft.Copy(); var groupNames = groups.ToArray(); action(); if (draft.Page == "segments") draft.ReconcileBoundaries(); if (draft.Page == "segments" && !Publish(before.Height != draft.Height)) { draft = before; Render(); return; } past.Push((draft.Id, before, draft.Copy(), groupNames, groups.ToArray())); future.Clear(); UpdateHistory(); Render(); root.Focus();
+            var before = draft.Copy(); var groupNames = groups.ToArray(); action();  if (draft.Page == "segments") draft.ReconcileBoundaries(); if (draft.Page == "junctions" && !PublishJunction()) { draft=before; Render(); return; } if (draft.Page == "segments" && !Publish(before.Height != draft.Height)) { draft = before; Render(); return; } past.Push((draft.Id, before, draft.Copy(), groupNames, groups.ToArray())); future.Clear(); UpdateHistory(); Render(); root.Focus();
         }
         private void History(bool again)
         {
-            if (draft?.Page == "segments" && app != null) { if (again && app.History.CanRedo) app.History.Redo(); else if (!again && app.History.CanUndo) app.History.Undo(); observedRoad = null; Tick(); return; }
+            if ((draft?.Page == "segments" || draft?.Page == "junctions") && app != null) { if (again && app.History.CanRedo) app.History.Redo(); else if (!again && app.History.CanUndo) app.History.Undo(); observedRoad = null; observedJunction = null; Tick(); return; }
             var source = again ? future : past; if (source.Count == 0) return;
             var edit = source.Pop(); (again ? past : future).Push(edit);
             drafts[edit.id] = (again ? edit.after : edit.before).Copy(); groups.Clear(); groups.AddRange(again ? edit.groupsAfter : edit.groupsBefore); UpdateHistory(); selectTemplate(edit.id); root.Focus();
         }
-        private void UpdateHistory() { if (app != null && app.History == null) return; undo.SetEnabled(draft?.Page == "segments" && app != null ? app.History.CanUndo : past.Count > 0); redo.SetEnabled(draft?.Page == "segments" && app != null ? app.History.CanRedo : future.Count > 0); redo.RemoveFromClassList("build-muted"); }
+        private void UpdateHistory() { if (app != null && app.History == null) return; undo.SetEnabled((draft?.Page == "segments" || draft?.Page == "junctions") && app != null ? app.History.CanUndo : past.Count > 0); redo.SetEnabled((draft?.Page == "segments" || draft?.Page == "junctions") && app != null ? app.History.CanRedo : future.Count > 0); redo.RemoveFromClassList("build-muted"); }
         private static VisualElement Section(VisualElement parent, string title)
         {
             var section = new VisualElement(); section.AddToClassList("build-section");
@@ -159,7 +204,7 @@ namespace TrafficSim.App
             if (name == "draftRoute") { field.style.width = 156; field.style.minWidth = 156; field.style.maxWidth = 156; }
             var arrow = new VisualElement { pickingMode = PickingMode.Ignore }; arrow.AddToClassList("build-chevron"); field.Add(arrow);
             Row(parent, title, field);
-            field.RegisterValueChangedCallback(e => { int index = values.IndexOf(e.newValue); if (index >= 0 && keys[index] != current) Change(() => assign(keys[index])); });
+            field.RegisterValueChangedCallback(e => { int index = values.IndexOf(e.newValue); if (index >= 0 && keys[index] != current) { if(name == "mapRoadPart" || name == "mapMovement" || name == "draftRoute") { assign(keys[index]); Render(); } else Change(() => assign(keys[index])); } });
         }
         private void Check(VisualElement parent, string title, string name, bool value, Action<bool> assign)
         {
@@ -177,6 +222,12 @@ namespace TrafficSim.App
         {
             if (draft == null || panelName == null) return;
             var scroll = root.Q<ScrollView>(panelName); Vector2 offset = scroll.scrollOffset; scroll.Clear();
+            if(tool.Mode==RoadToolMode.Select)
+            {
+                var j=tool.SelectedJunction;var road=tool.SelectedRoad;
+                if(j!=null)root.Q<Label>(className:"build-object-title").text=j.Roundabout==null?$"Skrzyżowanie · wloty: {j.Arms.Count}":$"Rondo · wloty: {j.Arms.Count} · pasy: {j.Settings.Roundabout.LaneCount}";
+                else if(road!=null)root.Q<Label>(className:"build-object-title").text=$"Droga · pasy ruchu: {road.Lanes.Count(l=>l.IsMotorLane)}";
+            }
             var header = root.Q(className: "build-header"); header.Q(className: "build-field")?.RemoveFromHierarchy();
             if (draft.Page == "segments") Number(header, "Poziom", "draftHeight", draft.Height, -20, 100, v => draft.Height = v, "m");
             if (draft.Page == "segments") Road(scroll);
@@ -185,14 +236,16 @@ namespace TrafficSim.App
             else if (draft.Page == "crossings") Crossing(scroll);
             else if (draft.Page == "signs") Sign(scroll);
             else Spawn(scroll);
-            if (!string.IsNullOrEmpty(bindingError)) { var error = new Label(bindingError); error.style.whiteSpace = WhiteSpace.Normal; error.style.color = new Color(1,.5f,.45f); scroll.Add(error); }
+            if (!string.IsNullOrEmpty(bindingError)) { var error = new Label(bindingError); error.style.whiteSpace = WhiteSpace.Normal; error.style.color = new Color(1,.5f,.45f); scroll.Insert(0,error); }
             scroll.schedule.Execute(() => scroll.scrollOffset = offset);
         }
         private void Road(VisualElement parent)
         {
             draft.SelectedPart = Mathf.Clamp(draft.SelectedPart, 0, draft.Parts.Count - 1);
             var section = Section(parent, "Przekrój drogi");
-            section.Add(new BuildRoadPlanPreview(draft, i => { if (i < 0) { draft.SelectedBoundary = -i - 1; } else { draft.SelectedPart = i; draft.SelectedBoundary = -1; } Render(); }));
+            if (tool.Mode != RoadToolMode.Select || tool.SelectedRoad == null) section.Add(new BuildRoadPlanPreview(draft, i => { if (i < 0) { draft.SelectedBoundary = -i - 1; } else { draft.SelectedPart = i; draft.SelectedBoundary = -1; } Render(); }));
+            if (tool.Mode == RoadToolMode.Select && tool.SelectedRoad != null)
+                Choice(section,"Pas na mapie","mapRoadPart",draft.SelectedPart.ToString(),draft.Parts.Select((p,i)=>(p,i)).ToDictionary(x=>x.i.ToString(),x=>$"{x.i+1}. {Kinds[x.p.Kind]}"),v=> { draft.SelectedPart=int.Parse(v); draft.SelectedBoundary=-1; });
             var dimension = new Label(draft.Parts.Sum(p => p.Width).ToString("0.##", CultureInfo.InvariantCulture) + " m"); dimension.AddToClassList("build-dimension"); section.Add(dimension);
             var actions = new VisualElement(); actions.AddToClassList("build-row"); actions.AddToClassList("build-part-actions"); section.Add(actions);
             bool boundary = draft.SelectedBoundary >= 0;
@@ -220,31 +273,52 @@ namespace TrafficSim.App
             if (p.Kind == "driving")
             {
                 var chips = new VisualElement(); chips.AddToClassList("build-chips"); detail.Add(chips);
-                var names = new[] { "Osobowe", "Ciężarowe", "Autobusy", "Rowery", "Ratunkowe" }; var icons = new[] { "car-front", "truck", "bus-front", "bike", "siren" };
-                for (int i = 0; i < names.Length; i++) { int flag = 1 << i; var button = ActionButton("access-" + icons[i], names[i], icons[i], () => Change(() => p.Access ^= flag)); button.Add(new Label(names[i])); button.AddToClassList("build-chip"); button.EnableInClassList("build-active", (p.Access & flag) != 0); chips.Add(button); }
+                var names = new[] { "Osobowe", "Ciężarowe", "Autobusy", "Rowery", "Ratunkowe" }; var flags = new[]{1,2,4,16,8}; var icons = new[] { "car-front", "truck", "bus-front", "bike", "siren" };
+                for (int i = 0; i < names.Length; i++) { int flag = flags[i]; var button = ActionButton("access-" + icons[i], names[i], icons[i], () => Change(() => p.Access ^= flag)); button.Add(new Label(names[i])); button.AddToClassList("build-chip"); button.EnableInClassList("build-active", (p.Access & flag) != 0); chips.Add(button); }
             }
         }
         private void MovePart(int by)
         { int next = draft.SelectedPart + by; if (next < 0 || next >= draft.Parts.Count) return; Change(() => { var p = draft.Parts[draft.SelectedPart]; draft.Parts.RemoveAt(draft.SelectedPart); draft.Parts.Insert(next, p); draft.SelectedPart = next; }); }
         private void Junction(VisualElement parent)
         {
+            bool onMap = tool.Mode == RoadToolMode.Select && tool.SelectedJunction != null;
+            string context = onMap ? tool.SelectedJunctionPart : "template";
             bool round = draft.Id.StartsWith("r-", StringComparison.Ordinal);
-            var preview = Section(parent, "Podgląd");
+            if (tool.Mode != RoadToolMode.Select || tool.SelectedJunction == null)
+            { var preview = Section(parent, "Podgląd");
             preview.Add(new BuildJunctionPlanPreview(draft, paths, (i, ring) => { draft.SelectedPort = i; draft.RingSelected = ring; if (!ring) { var routes = draft.Routes(); if (routes[draft.SelectedRoute].From != i) draft.SelectedRoute = routes.FindIndex(r => r.From == i); } Render(); }, i => { draft.SelectedRoute = i; draft.SelectedPort = draft.Routes()[i].From; draft.RingSelected = false; Render(); }));
+            }
             draft.SelectedPort = Mathf.Clamp(draft.SelectedPort, 0, draft.Arms - 1);
-            var selected = Section(parent, round && draft.RingSelected ? "Obwiednia ronda" : "Wlot " + (draft.SelectedPort + 1));
-            if (round && draft.RingSelected) Number(selected, "Pasy obwiedni", "draftRingLanes", draft.RingLanes, 1, 3, v => draft.RingLanes = (int)v, integer: true);
+            if (!onMap || context == "approach" || context == "ring")
+            { var selected = Section(parent, round && draft.RingSelected ? "Obwiednia ronda" : "Wlot " + (draft.SelectedPort + 1));
+            if (round && draft.RingSelected) Number(selected, "Pasy obwiedni", "draftRingLanes", draft.RingLanes, 1, 3, v => { draft.RingLanes = (int)v; for(int i=0;i<draft.Ports.Count;i++)draft.Ports[i]=Math.Min(draft.Ports[i],draft.RingLanes*2); }, integer: true);
             else Number(selected, "Liczba pasów", "draftPortCount", draft.Ports[draft.SelectedPort], 1, 8, v => draft.Ports[draft.SelectedPort] = (int)v, integer: true);
-            var geometry = Section(parent, "Geometria");
+            }
+            var geometry = Section(parent, context == "island" ? "Wyspa ronda" : context == "corner" ? "Narożnik — uchwyty na mapie" : "Geometria");
             Number(geometry, "Liczba wlotów", "draftArms", draft.Arms, 3, 6, v => { draft.Arms = (int)v; while (draft.Ports.Count < draft.Arms) draft.Ports.Add(2); while (draft.Ports.Count > draft.Arms) draft.Ports.RemoveAt(draft.Ports.Count - 1); }, integer: true);
-            if (round) Number(geometry, "Średnica wyspy", "draftDiameter", draft.Diameter, 1, 100, v => draft.Diameter = v, "m");
-            else Number(geometry, "Promień łuków", "draftRadius", draft.Radius, 2, 30, v => draft.Radius = v, "m");
-            if (paths)
+            if (round && (!onMap || context == "island")) Number(geometry, "Średnica wyspy", "draftDiameter", draft.Diameter, 1, 100, v => draft.Diameter = v, "m");
+            else if (!round && context != "movement") Number(geometry, "Rozmiar placu", "draftRadius", draft.Radius, 1, 100, v => draft.Radius = v, "m");
+            if (paths && tool?.Mode == RoadToolMode.Select && tool.SelectedJunction != null)
+            {
+                var j = tool.SelectedJunction;
+                if (j.Movements.Count > 0)
+                {
+                    selectedMovement = Mathf.Clamp(selectedMovement,0,j.Movements.Count-1);
+                    var section = Section(parent,"Przejazdy na mapie");
+                    string Label(JunctionMovement m) { int from=j.Arms.ToList().IndexOf(m.From.RoadId)+1, to=j.Arms.ToList().IndexOf(m.To.RoadId)+1; return from>0 && to>0 ? $"Wlot {from} → {to}" : from>0 ? $"Wjazd {from} na obwiednię" : $"Zjazd z obwiedni → {to}"; }
+                    Choice(section,"Połączenie","mapMovement",selectedMovement.ToString(),j.Movements.Select((m,i)=>(m,i)).ToDictionary(x=>x.i.ToString(),x=>$"{x.i+1}. {Label(x.m)}"),v=>{ selectedMovement=int.Parse(v); tool.EditedJunctionMovement=j.Movements[selectedMovement].Id; });
+                    var movement=j.Movements[selectedMovement];
+                    var toggle=new Toggle {name="mapMovementEnabled",value=movement.Enabled};toggle.AddToClassList("build-edit-toggle");var checkmark=new VisualElement{pickingMode=PickingMode.Ignore};checkmark.AddToClassList("build-toggle-mark");toggle.Q(className:"unity-toggle__checkmark").Add(checkmark);Row(section,"Dozwolona",toggle);
+                    toggle.RegisterValueChangedCallback(e=> { if(!tool.SetJunctionMovement(movement.Id,e.newValue)) { bindingError=tool.Status; Render(); } else { observedJunction=null; Tick(); } });
+                }
+            }
+            else if (paths)
             {
                 var all = draft.Routes(); draft.SelectedRoute = Mathf.Clamp(draft.SelectedRoute, 0, all.Count - 1); var r = all[draft.SelectedRoute];
                 var section = Section(parent, "Trasa");
                 Choice(section, "Połączenie", "draftRoute", draft.SelectedRoute.ToString(CultureInfo.InvariantCulture), all.Select((item, i) => (item, i)).ToDictionary(p => p.i.ToString(CultureInfo.InvariantCulture), p => p.item.Label), v => { draft.SelectedRoute = int.Parse(v, CultureInfo.InvariantCulture); draft.SelectedPort = all[draft.SelectedRoute].From; draft.RingSelected = false; });
                 Check(section, "Dozwolona", "draftRouteEnabled", !draft.Blocked.Contains(r.Key), v => { if (v) draft.Blocked.Remove(r.Key); else draft.Blocked.Add(r.Key); });
+                var enabled = root.Q<Toggle>("draftRouteEnabled"); enabled.SetEnabled(false); enabled.tooltip = "Przejazdy mapy można zmieniać po ustawieniu i zaznaczeniu skrzyżowania.";
             }
         }
         private void Signal(VisualElement parent)

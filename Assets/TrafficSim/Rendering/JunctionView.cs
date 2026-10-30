@@ -30,10 +30,10 @@ namespace TrafficSim.Rendering
             var vertices=new List<Vector3>();var uv=new List<Vector2>();var colors=new List<Color>();var surface=new List<int>();var shoulder=new List<int>();var border=new List<int>();
             foreach(var region in geometry.Surfaces)
             {
-                int first=vertices.Count;vertices.AddRange(region.Vertices.Select(p=>Local(p)+(region.Kind==JunctionSurfaceKind.Shoulder?Vector3.up*0.015f:Vector3.zero)));uv.AddRange(Enumerable.Repeat(Vector2.one,region.Vertices.Count));
-                var color=region.Kind==JunctionSurfaceKind.Shoulder?new Color(0.18f,0.2f,0.21f):region.Kind==JunctionSurfaceKind.RaisedIsland?new Color(0.58f,0.63f,0.5f):region.Kind==JunctionSurfaceKind.TraversableIsland?new Color(0.58f,0.53f,0.43f):region.Kind==JunctionSurfaceKind.PaintedIsland?new Color(0.16f,0.18f,0.19f):Color.white;
+                int first=vertices.Count;vertices.AddRange(region.Vertices.Select(p=>Local(p)-(junction.Roundabout!=null && region.Kind==JunctionSurfaceKind.TraversableIsland ? Vector3.up*(float)junction.Settings.Roundabout.ApronHeight:Vector3.zero)));uv.AddRange(Enumerable.Repeat(Vector2.one,region.Vertices.Count));
+                var color=region.Kind==JunctionSurfaceKind.Shoulder?new Color(0.18f,0.2f,0.21f):region.Kind==JunctionSurfaceKind.RaisedIsland?new Color(0.58f,0.63f,0.5f):region.Kind==JunctionSurfaceKind.TraversableIsland?(junction.Roundabout!=null?Color.white:new Color(0.58f,0.53f,0.43f)):region.Kind==JunctionSurfaceKind.PaintedIsland?new Color(0.16f,0.18f,0.19f):Color.white;
                 colors.AddRange(Enumerable.Repeat(color,region.Vertices.Count));
-                (region.Kind==JunctionSurfaceKind.Carriageway?surface:shoulder).AddRange(region.Triangles.Select(i=>i+first));
+                (region.Kind==JunctionSurfaceKind.Carriageway || junction.Roundabout!=null && region.Kind==JunctionSurfaceKind.TraversableIsland ? surface:shoulder).AddRange(region.Triangles.Select(i=>i+first));
             }
             void Strip(WorldPoint from,WorldPoint to,double height,float halfWidth,Color color)
             {
@@ -42,7 +42,7 @@ namespace TrafficSim.Rendering
             }
             foreach(var island in geometry.Islands)
             {
-                var contour=island.Contour;var data=island.Island;double height=data.Kind==JunctionIslandKind.Painted?0.018:data.Height;
+                var contour=island.Contour;var data=island.Island; if(junction.Roundabout!=null && data.Id==junction.Roundabout.Apron)continue;double height=data.Kind==JunctionIslandKind.Painted?0.018:data.Height;
                 WorldPoint World(Point2d p)=>new WorldPoint(junction.Centre.X+p.X,junction.Centre.Y,junction.Centre.Z+p.Y);
                 for(int i=0;i<contour.Count;i++)
                 {

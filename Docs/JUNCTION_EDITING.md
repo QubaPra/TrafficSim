@@ -29,13 +29,13 @@ Lokalna przebudowa przechodzi po istniejących połączeniach końców dróg. Dl
 
 Format **v7** dodaje `corners` oraz flagi autorstwa przejazdów. Migracja v6→v7 dodaje puste nadpisania i domyślne flagi, zachowując istniejące krzywe, ID, połączenia i reguły. Wcześniejsze migracje pozostają obsługiwane. Wersja kompilatora wynosi **4**; snapshot nadal nie zależy od renderera ani typów bibliotek wielokątów.
 
-Obowiązują limity 2–16 wlotów z E7.2 i do ośmiu segmentów ręcznego toru. Końce toru pozostają na pasach, skrajne uchwyty zachowują styczność, wewnętrzne punkty zachowują wspólną styczną segmentów. Minimalny promień toru to nadal 6 m, bez pełnej obwiedni gabarytowej pojazdu. Bezpośrednio połączone płaskie skrzyżowania wymagają zgodnego poziomu; do zmiany wysokości pomiędzy nimi potrzebny jest odcinek najazdu. Niejednakowe szerokości pasów na jednym wlocie drugiego węzła wymagają osobnej drogi przejściowej.
+Obowiązują limity 2–16 wlotów z E7.2 i do ośmiu segmentów ręcznego toru. Końce toru pozostają na pasach, skrajne uchwyty zachowują styczność, wewnętrzne punkty zachowują wspólną styczną segmentów. Od korekty E12 minimalny promień toru zwykłego skrzyżowania wynosi 1 m, bez pełnej obwiedni gabarytowej pojazdu. Bezpośrednio połączone płaskie skrzyżowania wymagają zgodnego poziomu; do zmiany wysokości pomiędzy nimi potrzebny jest odcinek najazdu. Niejednakowe szerokości pasów na jednym wlocie drugiego węzła wymagają osobnej drogi przejściowej.
 
 To edycja parametryczna z ręcznymi narożnikami, nie dowolny edytor wierzchołków wielokąta. Nie dodano automatycznych przecięć (E7.4), wysp (E7.5), rond (E8), pełnej infrastruktury ani docelowego UI (E12). Początkowym szablonem pozostaje T; układy nieregularne powstają przez zmianę wspólnej listy wlotów.
 
 ## Weryfikacja
 
-Poprawka po odbiorze: domyślne T ma odległości 18 m. Po dołożeniu czwartego wlotu próba piątego pod kątem 45° może naruszać minimalny promień 6 m. Dodano świadome rozsunięcie wlotów, bez automatycznego przesuwania istniejących wlotów przy zwykłym dodawaniu. Regresja sprawdza dokładnie sekwencję domyślne T → czwarty → piąty z rozsunięciem oraz zachowanie ID, kątów, kompilację i historię.
+Poprawka po odbiorze: domyślne T ma odległości 18 m. Po dołożeniu czwartego wlotu próba piątego pod kątem 45° może naruszać ówczesny minimalny promień 6 m (od E12: 1 m na zwykłym skrzyżowaniu). Dodano świadome rozsunięcie wlotów, bez automatycznego przesuwania istniejących wlotów przy zwykłym dodawaniu. Regresja sprawdza dokładnie sekwencję domyślne T → czwarty → piąty z rozsunięciem oraz zachowanie ID, kątów, kompilację i historię.
 
 Wstępny pomiar w tym samym Editorze wykazał duplikację triangulacji oraz kwadratowy koszt kontroli zwrotów w domyślnej puli LibTessDotNet w konfiguracji DEBUG. Adapter `PolygonBackend` korzysta teraz z lokalnej puli kontrolującej tożsamość obiektów przez HashSet; nadal wykrywa podwójny zwrot, nie wyłącza diagnostyki i nie zmienia źródeł vendora. `JunctionEditPlan` przekazuje już wyliczoną geometrię do walidacji i podglądu zamiast ponownie ją triangulować.
 

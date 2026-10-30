@@ -32,6 +32,27 @@ namespace TrafficSim.App
         private string junctionControlError;
         private bool junctionControlCommitQueued;
         private long junctionResultGeneration=-1;
+        public int JunctionContextVersion { get; private set; }
+        public int SelectedJunctionApproach { get; private set; }
+        public string SelectedJunctionPart { get; private set; } = "approach";
+        private bool PickJunctionContext()
+        {
+            var j = SelectedJunction; if (j == null) return false;
+            var hovered = viewport.HoveredHit; if (!hovered.HasValue || hovered.Value.OwnerId != j.Id && !j.OwnedRoads.Contains(hovered.Value.OwnerId)) return false;
+            if (ShowJunctionPaths)
+            {
+                var id=rendering.PickMovement(j.Id,viewport.ScreenPointer);
+                if(id.HasValue){EditedJunctionMovement=id;SelectedJunctionPart="movement";JunctionContextVersion++;return true;}
+            }
+            int approach=j.Arms.ToList().IndexOf(hovered.Value.OwnerId);
+            if(approach>=0){SelectedJunctionApproach=approach;SelectedJunctionPart="approach";JunctionContextVersion++;return true;}
+            if (j.Roundabout != null)
+            {
+                var p=viewport.PointerPoint; var curve=new RoundaboutCurve(j.Settings);
+                SelectedJunctionPart=curve.Contains(new Point2d(p.X-j.Centre.X,p.Z-j.Centre.Z),0)?"island":"ring"; JunctionContextVersion++;return true;
+            }
+            return false;
+        }
         public JunctionControlMode JunctionControlsMode { get=>rendering?.JunctionControlMode??JunctionControlMode.Approaches;set{if(rendering!=null)rendering.JunctionControlMode=value;} }
         public EntityId? EditedJunctionMovement { get=>rendering?.EditedMovement;set{if(rendering!=null)rendering.EditedMovement=value;} }
         private JunctionSettings previewSettings;
@@ -143,7 +164,7 @@ namespace TrafficSim.App
             try
             {
                 if(Mode==RoadToolMode.Select&&SelectedJunction!=null)
-                {return PublishJunctionEdit(JunctionEditing.Rebuild(app.Document,SelectedJunction,settings),"Zmień wloty i połączone drogi");}
+                {return PublishJunctionEdit(JunctionEditing.Rebuild(app.Document,SelectedJunction,settings,armIds:SelectedJunction.Arms.Take(settings.Approaches.Count).Concat(Enumerable.Range(0,Math.Max(0,settings.Approaches.Count-SelectedJunction.Arms.Count)).Select(_=>EntityId.New())).ToArray()),"Zmień wloty i połączone drogi");}
                 JunctionSettings=settings;junctionPoint=null;return true;
             }
             catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}
@@ -299,6 +320,7 @@ namespace TrafficSim.App
                     if(viewport.HoveredHit?.Kind==PickKind.Sign||viewport.HoveredHit?.Kind==PickKind.Crossing||viewport.HoveredHit?.Kind==PickKind.Signal||viewport.HoveredHit?.Kind==PickKind.Boundary){BeginSelection(viewport.ScreenPointer,viewport.HoveredHit,viewport.PointerPoint);return;}
                     var junctionHandle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindJunctionHandle(viewport.HoveredHit.Value.TargetId):null;
                     if(junctionHandle!=null){BeginJunctionControl(junctionHandle);return;}
+                    if(PickJunctionContext())return;
                     var handle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindHandle(viewport.HoveredHit.Value.TargetId):null;
                     var port=rendering.PickPort(viewport.ScreenPointer,false,viewport.ActiveHeight,viewport.PickHeightTolerance);
                     if(port!=null&&viewport.HoveredHit.HasValue&&viewport.Camera.WorldToScreenPoint(viewport.Frame.ToLocal(port.Point)).z>
@@ -447,6 +469,7 @@ namespace TrafficSim.App
         private void BeginJunctionControl(JunctionEditHandle handle)
         {
             if(handle.Kind==JunctionHandleKind.LaneExit){Status="Łączenie rozpoczyna się na zielonym zaczepie pasa wjeżdżającego.";return;}
+            SelectedJunctionApproach=handle.Approach; SelectedJunctionPart=handle.Kind==JunctionHandleKind.RingShape?"ring":handle.Kind==JunctionHandleKind.IslandCentre?"island":handle.Kind==JunctionHandleKind.CornerFirst||handle.Kind==JunctionHandleKind.CornerSecond?"corner":"approach"; JunctionContextVersion++;
             Cancel();junctionControlDrag=handle;junctionControlSource=(Junction)app.Document.Entities[handle.Owner];baseDocument=app.Document;dragStartScreen=viewport.ScreenPointer;dragMoved=false;
             viewport.SelectRoads(new[]{handle.Owner},handle.Owner,handle.Point);viewport.IsSceneDragActive=true;
         }

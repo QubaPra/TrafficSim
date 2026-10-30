@@ -119,7 +119,7 @@ namespace TrafficSim.Rendering
                 catch(ArgumentException e){Diagnostic=e.Message;}
             }
             SynchronizeStructures(document);
-            speedSigns.Synchronize(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry));traffic.Set(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry));crossings.Set(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry));signals.Set(document,crossings.GeometryData);boundaries.Set(document);
+            speedSigns.Synchronize(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry));traffic.Set(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry),junctionViews.ToDictionary(p=>p.Key,p=>p.Value.Geometry));crossings.Set(document,views.ToDictionary(p=>p.Key,p=>p.Value.Geometry));signals.Set(document,crossings.GeometryData);boundaries.Set(document);
             portSnapshot=new RoadPorts(views.Values.Select(v=>v.Road),r=>views[r.Id].Geometry.Axis,preferred:document.Entities.Values.OfType<LaneConnection>(),junctions:document.Entities.Values.OfType<Junction>());
             portOverlay.Set(portSnapshot);
             displayedDocument = document;
@@ -134,6 +134,22 @@ namespace TrafficSim.Rendering
             }
         }
         public RoadHandle FindHandle(EntityId id) => handles.FirstOrDefault(h => h.TargetId == id);
+        public EntityId? PickMovement(EntityId owner,Vector2 screen)
+        {
+            if(!junctionViews.TryGetValue(owner,out var view))return null;
+            double best=7; EntityId? selected=null;
+            foreach(var pair in view.Geometry.Paths)
+            {
+                var samples=pair.Value.Samples;
+                for(int i=1;i<samples.Count;i++)
+                {
+                    var a=camera.WorldToScreenPoint(frame.ToLocal(samples[i-1].Point));var b=camera.WorldToScreenPoint(frame.ToLocal(samples[i].Point));
+                    if(a.z<=0||b.z<=0)continue;var delta=(Vector2)(b-a);float t=delta.sqrMagnitude<.001f?0:Mathf.Clamp01(Vector2.Dot(screen-(Vector2)a,delta)/delta.sqrMagnitude);
+                    double d=Vector2.Distance(screen,(Vector2)a+delta*t);if(d<best){best=d;selected=pair.Key;}
+                }
+            }
+            return selected;
+        }
         public JunctionEditHandle FindJunctionHandle(EntityId id)=>junctionControls.Find(id);
         public JunctionEditHandle PickJunctionExit(EntityId owner,Vector2 screen)=>junctionControls.PickExit(owner,screen);
         public RoadPort PickPort(Vector2 screen,bool filterHeight,double height,double tolerance)

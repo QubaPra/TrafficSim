@@ -11,6 +11,30 @@ namespace TrafficSim.Tests
 {
     public sealed class RoundaboutTests
     {
+        [TestCase(1)][TestCase(2)]
+        public void CompactTwentyMetreIslandSupportsCatalogLaneCounts(int lanes)
+        {
+            var settings=JunctionTemplates.Create(lanes==1?3:4);var ring=settings.Roundabout.With(radius:10);
+            settings=settings.WithRoundabout(ring).WithApproaches(settings.Approaches.Select(a=>a.With(distance:ring.OuterRadius+2)));
+            var map=Create(out var j,settings);Assert.That(j.Settings.Roundabout.LaneCount,Is.EqualTo(lanes));Assert.That(NetworkCompiler.Compile(map).ErrorCount,Is.Zero);
+        }
+        [Test]
+        public void ReducingRingAndApproachCountsKeepsAValidEditableNode()
+        {
+            var map=Create(out var j,JunctionTemplates.Create(4));var settings=j.Settings.WithRoundabout(j.Settings.Roundabout.With(lanes:1)).WithApproaches(j.Settings.Approaches.Select(a=>a.With(incoming:1,outgoing:1)));
+            var plan=JunctionEditing.Rebuild(map,j,settings);var smaller=plan.Apply(map,2);Assert.That(plan.Junction.Arms,Is.EqualTo(j.Arms));Assert.That(NetworkCompiler.Compile(smaller).ErrorCount,Is.Zero);
+            var removed=JunctionEditing.RemoveApproach(smaller,plan.Junction,3);var result=removed.Apply(smaller,3);Assert.That(removed.Junction.Arms.Count,Is.EqualTo(3));Assert.That(NetworkCompiler.Compile(result).ErrorCount,Is.Zero);
+        }
+        [TestCase(1)][TestCase(2)]
+        public void LargeRoundaboutRestoresFourthApproachAfterRemovingIt(int lanes)
+        {
+            var s=JunctionTemplates.Create(lanes==1?3:4);var r=s.Roundabout.With(radius:20);
+            s=s.WithRoundabout(r).WithApproaches(s.Approaches.Select(a=>a.With(distance:r.OuterRadius+2)));
+            var map=Create(out var j,s);var remove=JunctionEditing.RemoveApproach(map,j,3);map=remove.Apply(map,2);j=remove.Junction;
+            var restored=j.Settings.WithApproaches(j.Settings.Approaches.Append(new JunctionApproach(90,distance:j.Settings.Approaches.Average(a=>a.Distance),incoming:lanes,outgoing:lanes)).Select((a,i)=>a.With(angle:90*i)));
+            var plan=JunctionEditing.Rebuild(map,j,restored,j.Arms.Append(EntityId.New()).ToArray());map=plan.Apply(map,3);
+            Assert.That(plan.Junction.Arms.Count,Is.EqualTo(4));Assert.That(plan.Junction.Arms.Take(3),Is.EqualTo(j.Arms));Assert.That(NetworkCompiler.Compile(map).ErrorCount,Is.Zero);
+        }
         private static MapDocument Create(out Junction junction,JunctionSettings settings=null)
         {
             var map=MapDocument.Create("Roundabout");var proposal=JunctionGenerator.Create(map,default,settings??JunctionTemplates.Create(3));Assert.That(proposal.Valid,Is.True,proposal.Error);junction=proposal.Junction;

@@ -148,6 +148,7 @@ namespace TrafficSim.App
                 }
             }
             var modes=new System.Collections.Generic.List<string>{"Wloty","Narożniki i obrys","Tor przejazdu","Wyspy"};if(displayed.Roundabout!=null)modes.Add("Obwiednia ronda");else if(tool.JunctionControlsMode==JunctionControlMode.Ring)tool.JunctionControlsMode=JunctionControlMode.Approaches;
+            while(modes.Count<5)modes.Add("Obwiednia ronda"); modes.Add("Edycja w świecie");
             var mode=new DropdownField("Uchwyty",modes,(int)tool.JunctionControlsMode){name="junctionControlsMode"};mode.AddToClassList("number");root.Add(mode);
             mode.RegisterValueChangedCallback(_=>{tool.JunctionControlsMode=(JunctionControlMode)mode.index;displayed=null;Refresh();});
             for(int i=0;tool.JunctionControlsMode==JunctionControlMode.Approaches&&i<displayed.Approaches.Count;i++)
