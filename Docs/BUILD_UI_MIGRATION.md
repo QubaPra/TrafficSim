@@ -227,3 +227,19 @@ Menu Mapa przenosi istniejący MapFilePanel z ukrytego panelu do nowej rozwijane
 Weryfikacja przez callbacki rzeczywistego UI w Play Mode: 11 kontroli przeszło (siatka i odbicie stanu zewnętrznego, dwa przyciągania, automatyczne węzły, 2D/3D, wspólne 2.5 m i odrzucenie przecinka, menu, zapis, potwierdzenie/odmowa otwarcia, odczyt zapisanej mapy oraz nowy dokument). Zapis kontrolny utworzono wyłącznie w .agent-work/tmp/toolbar-map-qa z unikatową nazwą. Nie modyfikowano zapisów użytkownika. Przełączanie maksymalizacji Game View sprawdzono i przywrócono poprzedni stan. Po kontroli wyglądu usunięto konflikt starej klasy number z pionowym układem pól, ukryto zbędny tytuł Foldout i odświeżono style menu. Obejrzano poprawny układ w 1920×1080; klatki postępowały (3554→4694 oraz 3853→14165 podczas kontroli wyglądu i maksymalizacji). Play Mode zakończony, oba znaczniki lifecycle false. Kompilacja poprawna i bieżąca konsola 0 błędów/ostrzeżeń. Bez nowej pełnej regresji, bo nie zmieniano modelu ani serializacji. Krok 3d zaakceptowano poleceniem zapisania obecnej wersji projektu.
 
 Po odbiorze: końcowy przegląd integracji wyboru, skrótów i anulowania, wskazanie/usunięcie zastąpionych fragmentów starego UI. Nie usuwać paneli i operacji, których nowy interfejs jeszcze nie zastąpił.
+
+
+### Korekta skali i podgląd umieszczania elementów — do oceny
+
+- Znaki drogowe, tablice pierwszeństwa/ronda, D-6 oraz światła mają stały rozmiar w świecie, bez minimalnego rozmiaru ekranowego wymuszającego powiększenie przy oddalaniu. Podniesiono zestaw tablic przed rondem tak, aby dolna tablica pozostawała nad nawierzchnią także w pochylonym widoku.
+- Wybranie szablonu elementu uzbraja podgląd na drodze/wlocie/przejściu. Plan powstaje tą samą ścieżką co umieszczenie, bez publikowania dokumentu i bez wpisu historii. Osobne warstwy korzystają z produkcyjnych rendererów i przygotowanej geometrii dróg; ich cele wyboru są odizolowane od mapy. Podgląd znika nad UI, poza właściwym obiektem, po Esc, zmianie narzędzia oraz umieszczeniu.
+- Nieruchomy podgląd jest pamiętany; zmiana parametrów, dokumentu lub miejsca wymusza aktualizację. Sygnalizator pieszy można wskazać również przez znak D-6 istniejącego przejścia.
+- Weryfikacja: 11 wariantów podglądu w edytorze, brak zmian dokumentu/historii, pamiętanie nieruchomego wyniku i ukrywanie poza celem. Pięć testów RoadSignTests przechodzi; regresja renderowania obejmuje rozmiary kamery 10/100/1000 oraz pochylenia 55°/90°. Kompilacja bez błędów i ostrzeżeń. Bez samodzielnego buildu.
+
+
+### Korekta fokusu i przejść przez styki — do oceny
+
+- Fokus przycisku, zakładki lub kontenera nie jest już traktowany jako wpisywanie tekstu. Ochrona skrótów i zoomu dotyczy wyłącznie rzeczywistych pól tekstowych/liczbowych, również w menu mapy i ustawieniach siatki.
+- Podglądy znaków prędkości/obszarowych i pierwszeństwa pokazują niebieską linię do miejsca obowiązywania/kotwiczenia na drodze.
+- Umieszczanie przejścia przy styku zgodnych, połączonych odcinków normalizuje lokalny łańcuch przez istniejące RoadTopologyEditing.Merge. Zachowuje geometrię, referencje i reguły; scalenie oraz przejście (wraz ze światłami, jeśli wybrane) stanowią jedną operację historii. Nie usuwa zabezpieczeń rozgałęzień, niezgodnych przekrojów ani wolnych końców. Limit to osiem lokalnych scaleń. Podgląd uwzględnia przygotowaną geometrię scalonego odcinka, bez publikowania mapy.
+- Weryfikacja: 21 przypadków PedestrianCrossingTests, w tym trzy pozycje styku na krzywej, wejście od obu stron, zapis/odczyt i atomowe undo/redo. W edytorze sprawdzono fokus przycisku/kontenera/pola liczbowego, oba rodzaje niebieskich linii oraz podgląd i umieszczenie przejścia na styku wraz z undo/redo. Aktualna kompilacja i konsola w Play Mode oraz po wyjściu: zero błędów/ostrzeżeń.

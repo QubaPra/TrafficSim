@@ -81,6 +81,30 @@ namespace TrafficSim.Network
             foreach(var c in map.Entities.Values.OfType<PedestrianCrossing>().Where(c=>supplied==null||!supplied.Contains(c.Id)))if(maps.TryGetValue(c.RoadId,out var pieces))
             {var part=pieces.FirstOrDefault(p=>c.Station-c.Width/2-(c.Refuge?1:0)>=p.From-1e-7&&c.Station+c.Width/2+(c.Refuge?1:0)<=p.To+1e-7);if(part==null)throw new ArgumentException("Cięcie przebiega przez przejście. Przenieś albo usuń je przed podziałem lub utworzeniem skrzyżowania.");yield return c.WithAnchor(part.TargetRoad,part.MapStation(c.Station));}
         }
+        /// <summary>Normalize only a continuous, compatible ordinary-road seam covered by the crossing footprint.</summary>
+        public static (MapDocument Map,PedestrianCrossing Crossing) Place(MapDocument source,EntityId roadId,double station,double width,bool refuge=false)
+        {
+            var map=source;
+            for(int attempt=0;attempt<8;attempt++)
+            {
+                var road=(Road)map.Entities[roadId];var axis=AlignmentTable.Build(road.Alignment,road.Elevation);
+                double margin=width/2+(refuge?1.5:1);
+                if(station>=margin-1e-7&&station<=axis.Length-margin+1e-7)
+                {
+                    var crossing=new PedestrianCrossing(EntityId.New(),roadId,station,width,refuge);
+                    var next=map.WithEntities(map.Entities.Values.Append(crossing),map.Revision);
+                    Analyze(next,scope:new HashSet<EntityId>{roadId});
+                    return(map,crossing);
+                }
+                var end=station<margin?RoadEnd.Start:RoadEnd.End;
+                var neighbours=map.Entities.Values.OfType<LaneConnection>().Where(c=>c.From.RoadId==roadId&&c.From.End==end||c.To.RoadId==roadId&&c.To.End==end).Select(c=>c.From.RoadId==roadId?c.To.RoadId:c.From.RoadId).Where(id=>id!=roadId).Distinct().ToArray();
+                if(neighbours.Length!=1)throw new ArgumentException("Przejście wymaga ciągłej drogi z miejscem na dojścia. Podłącz zgodny odcinek albo odsuń je od wolnego końca.");
+                var plan=RoadTopologyEditing.Merge(map,roadId,neighbours[0]);
+                var remap=plan.Remapping.Single(r=>r.SourceRoad==roadId);
+                station=remap.MapStation(station);roadId=remap.TargetRoad;map=plan.Apply(map,map.Revision);
+            }
+            throw new ArgumentException("Przejście obejmuje zbyt wiele krótkich odcinków. Scal lokalny łańcuch dróg przed jego ustawieniem.");
+        }
         public static IReadOnlyList<CrossingGeometry> Analyze(MapDocument map,ICollection<NetworkIssue> issues=null,bool ready=false,IReadOnlyDictionary<EntityId,RoadGeometry> prepared=null,ISet<EntityId> scope=null)
         {
             var roads=map.Entities.Values.OfType<Road>().ToDictionary(r=>r.Id);var owned=map.Entities.Values.OfType<Junction>().SelectMany(j=>j.OwnedRoads).ToHashSet();var result=new List<CrossingGeometry>();var axes=prepared?.ToDictionary(p=>p.Key,p=>p.Value)??new Dictionary<EntityId,RoadGeometry>();

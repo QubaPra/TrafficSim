@@ -74,7 +74,7 @@ namespace TrafficSim.Rendering
             }
             public void Update(bool canSelect,bool selected,bool byLevel,double atHeight)
             {
-                if(!root)return;selectable=canSelect;level=byLevel;height=atHeight;float size=Mathf.Max(1,7*(2*camera.orthographicSize/Math.Max(1,camera.pixelHeight))/0.48f);
+                if(!root)return;selectable=canSelect;level=byLevel;height=atHeight;float size=1f;
                 foreach(var b in boards){b.board.SetActive(!level||Math.Abs(b.point.Y-height)<=1.5);b.board.transform.rotation=camera.transform.rotation;b.board.transform.localScale=Vector3.one*size;b.outline.enabled=selected;}
                 foreach(var s in stops)s.line.enabled=!level||Math.Abs(s.point.Y-height)<=1.5;
                 if(Math.Abs(scale-size)<1e-5)return;scale=size;double r=size*1.3+3;var points=Data.Boards;var bounds=new Bounds3(new WorldPoint(points.Min(p=>p.X)-r,points.Min(p=>p.Y)-r,points.Min(p=>p.Z)-r),new WorldPoint(points.Max(p=>p.X)+r,points.Max(p=>p.Y)+r,points.Max(p=>p.Z)+r));picker.Register(Data.Head.Id,Data.Owner,null,PickKind.Signal,bounds,Raycast);

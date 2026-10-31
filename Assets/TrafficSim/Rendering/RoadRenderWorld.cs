@@ -41,6 +41,54 @@ namespace TrafficSim.Rendering
         private readonly List<JunctionView> junctionEditPreviews=new List<JunctionView>();
         private readonly JunctionControls junctionControls;
         private readonly RoadSignLayer speedSigns;private readonly JunctionTrafficLayer traffic;private readonly CrossingLayer crossings;private readonly SignalLayer signals;private readonly TrafficBoundaryLayer boundaries;
+        private GameObject elementPreviewRoot;
+        private RoadSignLayer previewSigns;
+        private JunctionTrafficLayer previewTraffic;
+        private CrossingLayer previewCrossings;
+        private SignalLayer previewSignals;
+        private TrafficBoundaryLayer previewBoundaries;
+        private MapDocument elementPreviewDocument;
+        private readonly HashSet<EntityId> noSignals=new HashSet<EntityId>();
+        public void ShowElementPreview(MapDocument proposed,MapDocument original)
+        {
+            if(proposed==null){if(elementPreviewRoot)elementPreviewRoot.SetActive(false);elementPreviewDocument=null;return;}
+            if(!elementPreviewRoot)
+            {
+                elementPreviewRoot=new GameObject("Element placement preview");elementPreviewRoot.transform.SetParent(root,false);
+                // Preview targets must never intercept picking of the actual road/crossing beneath them.
+                var isolatedPicker=new WorldPicker();var parent=elementPreviewRoot.transform;
+                previewSigns=new RoadSignLayer(parent,camera,frame,isolatedPicker,marking){ShowAnchors=true};
+                previewTraffic=new JunctionTrafficLayer(parent,camera,frame,isolatedPicker,marking){ShowAnchors=true};
+                previewCrossings=new CrossingLayer(parent,camera,frame,isolatedPicker,asphalt,marking);
+                previewSignals=new SignalLayer(parent,camera,frame,isolatedPicker,marking);
+                previewBoundaries=new TrafficBoundaryLayer(parent,camera,frame,isolatedPicker,marking);
+            }
+            elementPreviewRoot.SetActive(true);
+            if(!ReferenceEquals(proposed,elementPreviewDocument))
+            {
+                var changed=proposed.Entities.Values.Where(e=>!original.Entities.TryGetValue(e.Id,out var old)||!ReferenceEquals(e,old)).ToArray();
+                var ids=changed.Select(e=>e.Id).ToHashSet();
+                var neededCrossings=changed.OfType<SignalHead>().Where(h=>h.Kind==SignalKind.Pedestrian).Select(h=>h.Target).ToHashSet();
+                var data=proposed.Entities.Values.Where(e=>!(e is SpeedLimit||e is RoadSign||e is PedestrianCrossing||e is SignalHead||e is SignalGroup||e is TrafficBoundary)||ids.Contains(e.Id)||neededCrossings.Contains(e.Id)).Select(e=>e is SignalHead h?h.With(null,h.Aspect):e);
+                var map=proposed.WithEntities(data,proposed.Revision);
+                var geometry=views.ToDictionary(p=>p.Key,p=>p.Value.Geometry);
+                foreach(var road in changed.OfType<Road>())geometry[road.Id]=RoadGeometry.Build(road);
+                previewSigns.Synchronize(map,geometry);
+                var crossingData=PedestrianCrossings.Analyze(map,prepared:geometry);
+                // Existing target crossings are resolver dependencies, not a second visible zebra.
+                var withoutTargetCrossings=map.WithEntities(map.Entities.Values.Where(e=>!(e is PedestrianCrossing)||ids.Contains(e.Id)).Where(e=>!(e is SignalHead)),map.Revision);
+                previewCrossings.Set(withoutTargetCrossings,geometry);
+                previewSignals.Set(map,crossingData);previewBoundaries.Set(map);
+                var approaches=changed.OfType<Junction>().SelectMany(j=>j.Controls.Where(c=>!((Junction)original.Entities[j.Id]).Controls.Any(old=>ReferenceEquals(old,c))).Select(c=>c.Approach)).ToHashSet();
+                previewTraffic.Set(map,geometry,junctionViews.ToDictionary(p=>p.Key,p=>p.Value.Geometry),approaches);
+                elementPreviewDocument=proposed;
+            }
+            previewSigns.Update(false,null,LevelViewEnabled,LevelViewHeight);
+            previewTraffic.Update(false,LevelViewEnabled,LevelViewHeight);
+            previewCrossings.Update(false,null,noSignals,LevelViewEnabled,LevelViewHeight);
+            previewSignals.Update(false,noSignals,LevelViewEnabled,LevelViewHeight);
+            previewBoundaries.Update(false,null,LevelViewEnabled,LevelViewHeight);
+        }
         public EntityId? ActiveBoundary { get; set; }
         public ISet<EntityId> SelectedSignals { get; set; }=new HashSet<EntityId>();
         public EntityId? ActiveCrossing { get; set; }
@@ -349,7 +397,7 @@ namespace TrafficSim.Rendering
         }
         private void Rebase()
         {
-            speedSigns.Rebase();traffic.Rebase();crossings.Rebase();signals.Rebase();boundaries.Rebase();
+            speedSigns.Rebase();traffic.Rebase();crossings.Rebase();signals.Rebase();boundaries.Rebase();previewSigns?.Rebase();previewTraffic?.Rebase();previewCrossings?.Rebase();previewSignals?.Rebase();previewBoundaries?.Rebase();
             foreach(var state in structures.Values)state.View.Place(frame.ToLocal(state.Anchor));
             foreach (var view in views.Values) view.Rebase(); foreach (var preview in previews) preview.Rebase();
             foreach(var view in junctionViews.Values)view.Rebase();junctionPreview?.Rebase();
@@ -367,7 +415,7 @@ namespace TrafficSim.Rendering
             foreach(var state in structures.Values)state.View.Dispose();structures.Clear();
             foreach (var view in views.Values) view.Dispose();
             foreach(var view in junctionViews.Values)view.Dispose();
-            junctionControls.Dispose();speedSigns.Dispose();traffic.Dispose();crossings.Dispose();signals.Dispose();boundaries.Dispose();
+            junctionControls.Dispose();previewSigns?.Dispose();previewTraffic?.Dispose();previewCrossings?.Dispose();previewSignals?.Dispose();previewBoundaries?.Dispose();if(elementPreviewRoot)UnityEngine.Object.Destroy(elementPreviewRoot);speedSigns.Dispose();traffic.Dispose();crossings.Dispose();signals.Dispose();boundaries.Dispose();
             foreach (var handle in handles) { picker.Remove(handle.TargetId); Release(handle.View); }
             Release(handleMesh);
             if (controlLine) Release(controlLine.gameObject);

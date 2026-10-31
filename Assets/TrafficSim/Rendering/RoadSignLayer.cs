@@ -18,6 +18,7 @@ namespace TrafficSim.Rendering
         private readonly Dictionary<(EntityId,LaneDirection),Sign> signs=new Dictionary<(EntityId,LaneDirection),Sign>();private readonly Dictionary<EntityId,SpeedLimit> targets=new Dictionary<EntityId,SpeedLimit>();private readonly Dictionary<SpeedRuleKind,Mesh> boards=new Dictionary<SpeedRuleKind,Mesh>();private MapDocument source;
         public RoadSignLayer(Transform parent,Camera camera,WorldFrame frame,WorldPicker picker,Material material)
         {this.parent=parent;this.camera=camera;this.frame=frame;this.picker=picker;this.material=material;font=Resources.Load<Font>("TrafficSigns/RoadNumerals");}
+        public bool ShowAnchors { get; set; }
         public SpeedLimit RuleFor(EntityId target)=>targets.TryGetValue(target,out var rule)?rule:null;
         public void Synchronize(MapDocument document,IReadOnlyDictionary<EntityId,RoadGeometry> geometry)
         {
@@ -43,7 +44,7 @@ namespace TrafficSim.Rendering
             foreach(var key in signs.Keys.Where(k=>!live.Contains(k)).ToArray()){targets.Remove(signs[key].Target);areaTargets.Remove(signs[key].Target);signs[key].Dispose();signs.Remove(key);}
         }
         public void Update(bool selectable,EntityId? selected,bool levelView,double level)
-        {foreach(var sign in signs.Values)sign.Update(selectable,selected==sign.Rule.Id,levelView,level);}
+        {foreach(var sign in signs.Values)sign.Update(selectable,selected==sign.Rule.Id,levelView,level,ShowAnchors);}
         public void Rebase(){foreach(var sign in signs.Values)sign.Rebase();}
         public void Dispose(){foreach(var sign in signs.Values)sign.Dispose();foreach(var mesh in boards.Values)Release(mesh);signs.Clear();targets.Clear();areaTargets.Clear();boards.Clear();}
         private static void Release(UnityEngine.Object value){if(!value)return;if(Application.isPlaying)UnityEngine.Object.Destroy(value);else UnityEngine.Object.DestroyImmediate(value);}
@@ -69,12 +70,12 @@ namespace TrafficSim.Rendering
             }
             public void Rebase()
             {
-                root.transform.position=frame.ToLocal(visual);leader.SetPositions(new[]{Vector3.zero,frame.ToLocal(anchor)-frame.ToLocal(visual)});var block=new MaterialPropertyBlock();block.SetFloat("_Unlit",1);block.SetFloat("_Marking",0);block.SetFloat("_LevelAnchorEnabled",1);block.SetFloat("_LevelAnchorY",(float)(anchor.Y-frame.Origin.Y));renderer.SetPropertyBlock(block);foreach(var line in new[]{pole,leader}){line.GetPropertyBlock(block);block.SetFloat("_LevelAnchorY",(float)(anchor.Y-frame.Origin.Y));line.SetPropertyBlock(block);}radius=-1;
+                root.transform.position=frame.ToLocal(visual);leader.SetPositions(new[]{new Vector3(0,-2.2f+.05f,0),frame.ToLocal(anchor)-frame.ToLocal(visual)+Vector3.up*.05f});var block=new MaterialPropertyBlock();block.SetFloat("_Unlit",1);block.SetFloat("_Marking",0);block.SetFloat("_LevelAnchorEnabled",1);block.SetFloat("_LevelAnchorY",(float)(anchor.Y-frame.Origin.Y));renderer.SetPropertyBlock(block);foreach(var line in new[]{pole,leader}){line.GetPropertyBlock(block);block.SetFloat("_LevelAnchorY",(float)(anchor.Y-frame.Origin.Y));line.SetPropertyBlock(block);}radius=-1;
             }
-            public void Update(bool canSelect,bool selected,bool levelView,double level)
+            public void Update(bool canSelect,bool selected,bool levelView,double level,bool showAnchor=false)
             {
                 selectable=canSelect;visible=!levelView||Math.Abs(anchor.Y-level)<=1.5;root.SetActive(visible);if(!visible)return;board.transform.rotation=camera.transform.rotation;
-                float scale=Mathf.Max(1,11*(2*camera.orthographicSize/Math.Max(1,camera.pixelHeight))/0.65f)*(selected?1.12f:1)*(Area?.Kind==RoadSignKind.BuiltUp?1.25f:1);board.transform.localScale=Vector3.one*scale;leader.enabled=selected;
+                float scale=1f*(selected?1.12f:1)*(Area?.Kind==RoadSignKind.BuiltUp?1.25f:1);board.transform.localScale=Vector3.one*scale;leader.enabled=selected||showAnchor;
                 if(!fitted && textRenderer.enabled){var size=textRenderer.localBounds.size;if(size.x>0&&size.y>0){text.transform.localScale=Vector3.one*Mathf.Min(1.02f/size.x,(kmhForFit()>=100?.45f:.585f)/size.y);fitted=true;}}
                 if(Math.Abs(radius-scale*0.65f)<1e-5)return;radius=scale*0.65f;picker.Register(Target,Road.Id,Rule.LaneId,PickKind.Sign,Bounds3.Around(visual,radius+3),Raycast);
             }

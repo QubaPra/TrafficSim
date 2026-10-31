@@ -43,6 +43,21 @@ namespace TrafficSim.Tests
             {
                 var geometry=new System.Collections.Generic.Dictionary<EntityId,RoadGeometry>{{road.Id,RoadGeometry.Build(road)}};type.GetMethod("Synchronize").Invoke(layer,new object[]{map,geometry});var signs=(System.Collections.IDictionary)type.GetField("signs",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(layer);var targets=signs.Values.Cast<object>().Select(s=>(EntityId)s.GetType().GetField("Target").GetValue(s)).ToArray();
                 var next=map.WithEntities(map.Entities.Values.Where(e=>e.Id!=speed.Id&&e.Id!=area.Id).Append(new SpeedLimit(speed.Id,road.Id,null,20,new MeasuredValue(70/3.6,DataStatus.Manual),direction:LaneDirection.AlongAlignment)).Append(new RoadSign(area.Id,road.Id,60,area.Direction,area.Kind,true)),3);type.GetMethod("Synchronize").Invoke(layer,new object[]{next,geometry});var after=signs.Values.Cast<object>().Select(s=>(EntityId)s.GetType().GetField("Target").GetValue(s)).ToArray();Assert.That(after,Is.EquivalentTo(targets));
+                var viewCamera=camera.GetComponent<UnityEngine.Camera>();viewCamera.orthographic=true;
+                foreach(float tilt in new[]{55f,90f})foreach(float zoom in new[]{10f,100f,1000f})
+                {
+                    viewCamera.transform.rotation=UnityEngine.Quaternion.Euler(tilt,0,0);viewCamera.orthographicSize=zoom;
+                    type.GetMethod("Update").Invoke(layer,new object[]{false,null,false,0d});
+                    foreach(var sign in signs.Values)
+                    {
+                        var board=(UnityEngine.GameObject)sign.GetType().GetField("board",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(sign);
+                        Assert.That(board.transform.localScale.x,Is.EqualTo(1).Within(.001),"Zoom must not enlarge a world sign.");
+                        Assert.That(board.GetComponent<UnityEngine.MeshRenderer>().bounds.min.y,Is.GreaterThan(0),"Billboard stays above its road deck.");
+                        var leader=(UnityEngine.LineRenderer)sign.GetType().GetField("leader",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(sign);
+                        for(int i=0;i<leader.positionCount;i++)Assert.That(leader.transform.TransformPoint(leader.GetPosition(i)).y,Is.EqualTo(.05f).Within(.001),"Anchor line lies on the road, independent of the billboard tilt.");
+                    }
+                }
+
             }
             finally {((IDisposable)layer).Dispose();UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(camera);UnityEngine.Object.DestroyImmediate(material);}
         }

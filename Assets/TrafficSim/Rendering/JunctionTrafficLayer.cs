@@ -15,16 +15,17 @@ namespace TrafficSim.Rendering
         private readonly Transform parent;private readonly Camera camera;private readonly WorldFrame frame;private readonly WorldPicker picker;private readonly Material material;
         private Mesh roundaboutMesh;private readonly Dictionary<JunctionPriority,Mesh> meshes=new Dictionary<JunctionPriority,Mesh>();private readonly List<Mark> marks=new List<Mark>();private MapDocument source;private readonly Dictionary<EntityId,CompiledJunctionControl> targets=new Dictionary<EntityId,CompiledJunctionControl>();
         public JunctionTrafficLayer(Transform parent,Camera camera,WorldFrame frame,WorldPicker picker,Material material){this.parent=parent;this.camera=camera;this.frame=frame;this.picker=picker;this.material=material;}
+        public bool ShowAnchors { get; set; }
         public CompiledJunctionControl Picked(EntityId target)=>targets.TryGetValue(target,out var data)?data:null;
-        public void Set(MapDocument map,IReadOnlyDictionary<EntityId,RoadGeometry> geometry,IReadOnlyDictionary<EntityId,JunctionGeometry> junctionGeometry)
+        public void Set(MapDocument map,IReadOnlyDictionary<EntityId,RoadGeometry> geometry,IReadOnlyDictionary<EntityId,JunctionGeometry> junctionGeometry,ISet<EntityId> approaches=null)
         {
-            if(ReferenceEquals(source,map))return;source=map;var previous=marks.ToDictionary(m=>m.Data.Rule?.Id??m.Data.Approach,m=>m.Target);foreach(var m in marks)m.Dispose();marks.Clear();targets.Clear();var circles=map.Entities.Values.OfType<Junction>().Where(j=>j.Roundabout!=null).Select(j=>j.Id).ToHashSet();var controls=JunctionTraffic.Resolve(map,geometry:geometry).Where(c=>circles.Contains(c.Junction)||c.Rule!=null&&c.Priority!=JunctionPriority.Unspecified&&c.Priority!=JunctionPriority.RightHand).ToArray();
+            if(ReferenceEquals(source,map))return;source=map;var previous=marks.ToDictionary(m=>m.Data.Rule?.Id??m.Data.Approach,m=>m.Target);foreach(var m in marks)m.Dispose();marks.Clear();targets.Clear();var circles=map.Entities.Values.OfType<Junction>().Where(j=>j.Roundabout!=null).Select(j=>j.Id).ToHashSet();var controls=JunctionTraffic.Resolve(map,geometry:geometry).Where(c=>(approaches==null||approaches.Contains(c.Approach))&&(circles.Contains(c.Junction)||c.Rule!=null&&c.Priority!=JunctionPriority.Unspecified&&c.Priority!=JunctionPriority.RightHand)).ToArray();
             foreach(var group in controls.GroupBy(c=>c.Rule?.Id??c.Approach))
             {
                 var data=group.First();if(!meshes.TryGetValue(data.Priority,out var mesh)){mesh=Board(data.Priority);meshes.Add(data.Priority,mesh);}var mark=new Mark(data,group.ToArray(),map,parent,camera,frame,picker,material,mesh,previous.TryGetValue(group.Key,out var target)?target:EntityId.New(),circles.Contains(data.Junction)?roundaboutMesh??(roundaboutMesh=RoundaboutBoard()):null,junctionGeometry.TryGetValue(data.Junction,out var prepared)?prepared:null);marks.Add(mark);targets.Add(mark.Target,data);
             }
         }
-        public void Update(bool selectable,bool level,double height){foreach(var m in marks)m.Update(selectable,level,height);}
+        public void Update(bool selectable,bool level,double height){foreach(var m in marks)m.Update(selectable,level,height,ShowAnchors);}
         public void Rebase(){foreach(var m in marks)m.Rebase();}
         public void Dispose(){foreach(var m in marks)m.Dispose();foreach(var mesh in meshes.Values)Release(mesh);marks.Clear();targets.Clear();meshes.Clear();Release(roundaboutMesh);roundaboutMesh=null;}
         private static void Release(UnityEngine.Object obj){if(!obj)return;if(Application.isPlaying)UnityEngine.Object.Destroy(obj);else UnityEngine.Object.DestroyImmediate(obj);}
@@ -37,7 +38,7 @@ namespace TrafficSim.Rendering
         private static Material SignMaterial(string name)=>Resources.Load<Material>("TrafficSigns/"+name)??throw new InvalidOperationException("Brak grafiki znaku: "+name);
         private sealed class Mark : IDisposable
         {
-            public readonly EntityId Target;public readonly CompiledJunctionControl Data;private readonly GameObject root,board;private readonly GameObject roundaboutBoard;private readonly Camera camera;private readonly WorldFrame frame;private readonly WorldPicker picker;private readonly WorldPoint anchor;private readonly List<(GameObject root,WorldPoint anchor,Mesh mesh)> lines=new List<(GameObject,WorldPoint,Mesh)>();private bool disposed;private Vector3d outwardRight;private readonly Point2d[] outline;private float clearanceOffset,lastScale=-1;private Quaternion lastRotation; private bool selectable,visible;private float radius=-1;
+            public readonly EntityId Target;public readonly CompiledJunctionControl Data;private readonly GameObject root,board;private readonly GameObject roundaboutBoard;private readonly Camera camera;private readonly WorldFrame frame;private readonly WorldPicker picker;private readonly WorldPoint anchor;private readonly List<(GameObject root,WorldPoint anchor,Mesh mesh)> lines=new List<(GameObject,WorldPoint,Mesh)>();private bool disposed;private LineRenderer leader;private Vector3 leaderEnd;private Vector3d outwardRight;private readonly Point2d[] outline;private float clearanceOffset,lastScale=-1;private Quaternion lastRotation; private bool selectable,visible;private float radius=-1;
             public Mark(CompiledJunctionControl data,CompiledJunctionControl[] lanes,MapDocument map,Transform parent,Camera camera,WorldFrame frame,WorldPicker picker,Material material,Mesh mesh,EntityId target,Mesh roundabout,JunctionGeometry prepared)
             {
                 (WorldPoint centre,WorldPoint left,WorldPoint right,Vector3d direction,WorldPoint sign) Placement(CompiledJunctionControl c)
@@ -79,7 +80,8 @@ namespace TrafficSim.Rendering
                 outline=prepared?.Outline.Select(p=>new Point2d(p.X,p.Z)).ToArray();
                 Target=target;Data=data;this.camera=camera;this.frame=frame;this.picker=picker;
                 var display=Placement(data);anchor=data.Rule?.Lane.HasValue==true?display.centre:display.sign;outwardRight=new Vector3d(display.direction.Z,0,-display.direction.X).Normalized;
-                root=new GameObject("Priority "+data.Priority);root.transform.SetParent(parent,false);board=new GameObject("Board");board.transform.SetParent(root.transform,false);board.transform.localPosition=Vector3.up*2.2f;board.AddComponent<MeshFilter>().sharedMesh=mesh;var render=board.AddComponent<MeshRenderer>();render.sharedMaterial=SignMaterial(data.Priority==JunctionPriority.Stop?"B-20":data.Priority==JunctionPriority.Priority?"D-1":"A-7");render.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                root=new GameObject("Priority "+data.Priority);root.transform.SetParent(parent,false);board=new GameObject("Board");board.transform.SetParent(root.transform,false);board.transform.localPosition=Vector3.up*2.5f;var leaderObject=new GameObject("Rule anchor");leaderObject.transform.SetParent(root.transform,false);leader=leaderObject.AddComponent<LineRenderer>();leader.sharedMaterial=material;leader.useWorldSpace=false;leader.positionCount=2;leader.widthMultiplier=.08f;leader.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;var leaderColor=new MaterialPropertyBlock();leaderColor.SetColor("_BaseColor",new Color(.2f,.85f,1));leaderColor.SetFloat("_Unlit",1);leader.SetPropertyBlock(leaderColor);leader.enabled=false;var offset=Vector3d.Between(anchor,display.centre);leaderEnd=new Vector3((float)offset.X,(float)offset.Y+.05f,(float)offset.Z);
+                board.AddComponent<MeshFilter>().sharedMesh=mesh;var render=board.AddComponent<MeshRenderer>();render.sharedMaterial=SignMaterial(data.Priority==JunctionPriority.Stop?"B-20":data.Priority==JunctionPriority.Priority?"D-1":"A-7");render.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 var block=new MaterialPropertyBlock();block.SetFloat("_Unlit",1);block.SetFloat("_Marking",0);block.SetFloat("_LevelAnchorEnabled",1);block.SetFloat("_LevelAnchorY",(float)(anchor.Y-frame.Origin.Y));render.SetPropertyBlock(block);
                 if(roundabout)
                 {
@@ -109,7 +111,7 @@ namespace TrafficSim.Rendering
                 bool Overlap(float offset)
                 {
                     if(outline==null)return false;
-                    var centre=new WorldPoint(anchor.X+outward.x*offset,anchor.Y+2.2,anchor.Z+outward.z*offset);
+                    var centre=new WorldPoint(anchor.X+outward.x*offset,anchor.Y+2.5,anchor.Z+outward.z*offset);
                     bool Card(WorldPoint at)
                     {
                         var u=camera.transform.up*half;var r=camera.transform.right*half;
@@ -120,12 +122,12 @@ namespace TrafficSim.Rendering
                     return Card(centre)||stacked&&Card(new WorldPoint(centre.X-camera.transform.up.x*1.5*scale,centre.Y-camera.transform.up.y*1.5*scale,centre.Z-camera.transform.up.z*1.5*scale));
                 }
                 for(int i=0;i<16&&Overlap(clearanceOffset);i++)clearanceOffset+=Mathf.Max(.5f,scale*.5f);
-                board.transform.localPosition=Vector3.up*2.2f+outward*clearanceOffset;
+                board.transform.localPosition=Vector3.up*2.5f+outward*clearanceOffset;
                 lastScale=scale;lastRotation=camera.transform.rotation;
             }
-            public void Update(bool canSelect,bool level,double height)
+            public void Update(bool canSelect,bool level,double height,bool showAnchor=false)
             {
-                if(!root)return;selectable=canSelect;visible=!level||Math.Abs(anchor.Y-height)<=1.5;root.SetActive(visible);foreach(var l in lines)l.root.SetActive(visible);if(!visible)return;board.transform.rotation=camera.transform.rotation;float scale=Mathf.Max(1,12*(2*camera.orthographicSize/Math.Max(1,camera.pixelHeight))/0.72f);board.transform.localScale=Vector3.one*scale;bool layoutChanged=lastScale!=scale||lastRotation!=camera.transform.rotation;if(layoutChanged)Layout(scale);
+                if(!root)return;selectable=canSelect;visible=!level||Math.Abs(anchor.Y-height)<=1.5;root.SetActive(visible);foreach(var l in lines)l.root.SetActive(visible);if(!visible)return;board.transform.rotation=camera.transform.rotation;float scale=1f;board.transform.localScale=Vector3.one*scale;bool layoutChanged=lastScale!=scale||lastRotation!=camera.transform.rotation;if(layoutChanged)Layout(scale);leader.enabled=showAnchor;leader.SetPosition(0,new Vector3(board.transform.localPosition.x,.05f,board.transform.localPosition.z));leader.SetPosition(1,leaderEnd);
 
                 if(!layoutChanged&&Math.Abs(radius-scale*0.72)<1e-5)return;radius=scale*0.72f;picker.Register(Target,Data.Junction,Data.Lane,PickKind.Sign,Bounds3.Around(anchor,radius+clearanceOffset+3+(roundaboutBoard?scale*1.5f:0)),Raycast);
             }

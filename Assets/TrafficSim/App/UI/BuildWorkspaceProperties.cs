@@ -147,7 +147,13 @@ namespace TrafficSim.App
             root.focusable = true; root.RegisterCallback<KeyDownEvent>(Keys, TrickleDown.TrickleDown);
             UpdateHistory();
         }
-        public bool HasTextFocus(VisualElement focus) => focus != null && (ReferenceEquals(root, focus) || root.Contains(focus));
+        internal static bool IsTextInput(VisualElement focus)
+        {
+            for(var element=focus;element!=null;element=element.parent)
+                if(element is TextField||element is FloatField||element is DoubleField||element is IntegerField||element is LongField)return true;
+            return false;
+        }
+        public bool HasTextFocus(VisualElement focus) => focus!=null&&root.Contains(focus)&&IsTextInput(focus);
         private void Keys(KeyDownEvent e)
         {
             if (!(e.ctrlKey || e.commandKey)) return;
@@ -369,7 +375,7 @@ namespace TrafficSim.App
             if (draft.Id == "speed") Number(Section(parent, "Prędkość"), "Ograniczenie", "draftSpeed", draft.Speed, draft.End ? 0 : 5, 140, v => draft.Speed = v, "km/h", empty: draft.End, integer: true);
         }
         private void Spawn(VisualElement parent) => Number(Section(parent, "Punkt ruchu"), "Waga start/end", "draftWeight", draft.Weight, 0, 1000000, v => draft.Weight = v);
-        public void Dispose() { if(tool.ElementPlacement?.Target==this)tool.ElementPlacement=null; undo.clicked -= undoAction; redo.clicked -= redoAction; pathsButton.clicked -= pathsAction; root.UnregisterCallback<KeyDownEvent>(Keys, TrickleDown.TrickleDown); }
+        public void Dispose() { if(tool.ElementPlacement?.Target==this){tool.ElementPlacement=null;tool.ElementPreview=null;} undo.clicked -= undoAction; redo.clicked -= redoAction; pathsButton.clicked -= pathsAction; root.UnregisterCallback<KeyDownEvent>(Keys, TrickleDown.TrickleDown); }
     }
     internal sealed class BuildSpeedPreview : BuildTrafficPreview
     {

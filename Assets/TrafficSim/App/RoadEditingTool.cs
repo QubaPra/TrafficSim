@@ -34,6 +34,8 @@ namespace TrafficSim.App
         private long junctionResultGeneration=-1;
         public RoadSign PickedAreaSign=>viewport?.SelectionHit is PickHit hit && hit.Kind==PickKind.Sign ? rendering?.AreaSignFor(hit.TargetId)??(app.Document.Entities.TryGetValue(hit.TargetId,out var value)?value as RoadSign:null):null;
         internal Action<TrafficSim.UnityAdapters.PickHit?,WorldPoint> ElementPlacement { get; set; }
+        internal Func<PickHit?,WorldPoint,MapDocument> ElementPreview { get; set; }
+        internal PedestrianCrossing CrossingAt(PickHit hit)=>rendering?.CrossingFor(hit.TargetId)??(app.Document.Entities.TryGetValue(hit.TargetId,out var entity)?entity as PedestrianCrossing:null);
         internal TrafficSim.UnityAdapters.PickHit? ElementSelection => viewport?.SelectionHit;
         internal void SelectElement(TrafficSim.UnityAdapters.PickHit hit) => viewport.SelectHit(hit,hit.Point,false);
         internal void ClearElementSelection() => viewport.SelectRoads(Array.Empty<EntityId>(),record:false);
@@ -237,7 +239,7 @@ namespace TrafficSim.App
         }
         public void SetMode(RoadToolMode mode)
         {
-            ElementPlacement=null; Cancel(); Mode = mode;
+            ElementPlacement=null; ElementPreview=null;rendering?.ShowElementPreview(null,null); Cancel(); Mode = mode;
             if(mode==RoadToolMode.JunctionT)junctionId=EntityId.New();
             if (mode == RoadToolMode.Select) Placement?.ClearLocks();
             Status = mode==RoadToolMode.JunctionT?"Węzeł · wybierz szablon i kliknij wolne miejsce. Esc: wybierz.":mode == RoadToolMode.Select ? "Wybierz · Shift+klik/obrys: dodaj. Shift+kotwica: wspólne przesunięcie." :
@@ -310,6 +312,15 @@ namespace TrafficSim.App
             if (TickPreview()) return;
             if (queuedCommit != CommitKind.None) return;
             bool overUi = viewport.Panel && viewport.Panel.IsPointerOverUI(viewport.ScreenPointer);
+            if(ElementPlacement!=null)
+            {
+                var preview=!overUi&&viewport.HasPointer?ElementPreview?.Invoke(viewport.HoveredHit,viewport.PointerPoint):null;
+                rendering.ShowElementPreview(preview,app.Document);
+                if(!overUi&&viewport.PointerPressed)ElementPlacement(viewport.HoveredHit,viewport.PointerPoint);
+                if(ElementPlacement==null)rendering.ShowElementPreview(null,null);
+                return;
+            }
+            rendering.ShowElementPreview(null,null);
             if (dragHandle != null) { Drag(overUi); return; }
             if (Mode == RoadToolMode.Select)
             {
@@ -324,7 +335,6 @@ namespace TrafficSim.App
                 if (!overUi && Pressed("Delete")){var sign=PickedSpeedSign;if(PickedAreaSign is RoadSign areaSign){Cancel();app.History.Execute("Usuń znak obszarowy",new[]{EntityEdit.Delete(areaSign.Id)},app.Document.Revision);}else if(PickedBoundary is TrafficBoundary boundary)RemoveBoundary(boundary.Id);else if(PickedSignal is SignalHead signal)RemoveSignals(signalSelection.Contains(signal.Id)?signalSelection:new[]{signal.Id});else if(PickedCrossing is PedestrianCrossing crossing)RemoveCrossing(crossing.Id);else if(sign!=null)RemoveSpeedSign(sign.Id);else if(PickedTrafficControl is CompiledJunctionControl control)SetJunctionControl(control.Approach,control.Rule?.Lane,JunctionPriority.Unspecified,null,0);else if(viewport.SelectionHit?.Kind==PickKind.Sign||viewport.SelectionHit?.Kind==PickKind.Crossing||viewport.SelectionHit?.Kind==PickKind.Signal||viewport.SelectionHit?.Kind==PickKind.Boundary)Status="Znak już nie istnieje. Wybierz ponownie.";else EditJoin(true);}
                 if(viewport.PointerPressed&&!overUi)
                 {
-                    if(ElementPlacement!=null){ElementPlacement(viewport.HoveredHit,viewport.PointerPoint);return;}
                     if(viewport.HoveredHit?.Kind==PickKind.Sign||viewport.HoveredHit?.Kind==PickKind.Crossing||viewport.HoveredHit?.Kind==PickKind.Signal||viewport.HoveredHit?.Kind==PickKind.Boundary){BeginSelection(viewport.ScreenPointer,viewport.HoveredHit,viewport.PointerPoint);return;}
                     var junctionHandle=viewport.HoveredHit?.Kind==PickKind.Handle?rendering.FindJunctionHandle(viewport.HoveredHit.Value.TargetId):null;
                     if(junctionHandle!=null){BeginJunctionControl(junctionHandle);return;}

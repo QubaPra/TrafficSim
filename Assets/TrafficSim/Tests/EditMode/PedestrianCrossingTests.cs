@@ -15,6 +15,26 @@ namespace TrafficSim.Tests
         {var p=RoadProfiles.Create(profile).Instantiate();return p.Apply(RoadAuthoring.Segment(EntityId.New(),"Road",AlignmentSegment.Line(new WorldPoint(a,0,0),new WorldPoint(b,0,0)),p.Lanes,0,0));}
         private static MapDocument Map(params MapEntity[] values)=>MapDocument.Create("Crossing").WithEntities(values,1);
         private static PedestrianCrossing Cross(Road road,double station=50,bool refuge=false)=>new PedestrianCrossing(EntityId.New(),road.Id,station,4,refuge);
+        [TestCase(.2)][TestCase(.5)][TestCase(.8)]
+        public void CrossingPlacementNormalizesCurvedSeamsAtomically(double fraction)
+        {
+            var profile=RoadProfiles.Create(0).Instantiate();
+            var road=profile.Apply(RoadAuthoring.Segment(EntityId.New(),"Curved seam",AlignmentSegment.Bezier(default,new WorldPoint(25,0,0),new WorldPoint(50,0,40),new WorldPoint(50,0,65)),profile.Lanes,0,0));
+            var source=Map(road);var axis=AlignmentTable.Build(road.Alignment,road.Elevation);double station=axis.Length*fraction;
+            var split=RoadTopologyEditing.Split(source,road.Id,station);var map=split.Apply(source,2);
+            var left=split.Remapping.Single(r=>r.From==0);var right=split.Remapping.Single(r=>r.From>0);
+            var selected=(Road)map.Entities[left.TargetRoad];double end=AlignmentTable.Build(selected.Alignment,selected.Elevation).Length;
+            var placement=PedestrianCrossings.Place(map,selected.Id,end,4);var crossing=placement.Crossing;
+            var next=placement.Map.WithEntities(placement.Map.Entities.Values.Append(crossing),3);
+            Assert.That(map.Entities.Values.OfType<Road>().Count(),Is.EqualTo(2),"Planning leaves source untouched.");
+            Assert.That(next.Entities.Values.OfType<Road>().Count(),Is.EqualTo(1));
+            Assert.That(PedestrianCrossings.Analyze(next).Single().Crossing.Id,Is.EqualTo(crossing.Id));
+            Assert.That(NetworkCompiler.Compile(MapJson.Deserialize(MapJson.Serialize(next))).ErrorCount,Is.Zero);
+            var history=new EditHistory(map);history.Execute("Cross curved seam",map.Entities.Keys.Where(id=>!next.Entities.ContainsKey(id)).Select(EntityEdit.Delete).Concat(next.Entities.Values.Where(e=>!map.Entities.TryGetValue(e.Id,out var old)||!ReferenceEquals(old,e)).Select(e=>map.Entities.ContainsKey(e.Id)?EntityEdit.Update(e):EntityEdit.Create(e))),map.Revision);
+            history.Undo();Assert.That(history.Document.Entities.Values.OfType<Road>().Count(),Is.EqualTo(2));Assert.That(history.Document.Entities.Values.OfType<PedestrianCrossing>(),Is.Empty);
+            history.Redo();Assert.That(history.Document.Entities.Values.OfType<PedestrianCrossing>().Single().Id,Is.EqualTo(crossing.Id));
+            var fromRight=PedestrianCrossings.Place(map,right.TargetRoad,0,4);Assert.That(PedestrianCrossings.Analyze(fromRight.Map.WithEntities(fromRight.Map.Entities.Values.Append(fromRight.Crossing),3)).Count,Is.EqualTo(1));
+        }
         [TestCase(0)][TestCase(1)][TestCase(4)]
         public void CrossingExportsActualTrafficLanesStagesAndVehicleWaitStations(int profile)
         {var road=Road(profile);var crossing=Cross(road);var map=Map(road,crossing);var g=PedestrianCrossings.Analyze(map).Single();Assert.That(g.Lanes.Count,Is.EqualTo(road.Lanes.Count(l=>l.IsTrafficLane)));Assert.That(g.Stages.Count,Is.EqualTo(1));Assert.That(g.Stages[0].CrossedLanes,Is.EquivalentTo(road.Lanes.Where(l=>l.IsTrafficLane).Select(l=>l.Id)));var c=NetworkCompiler.Compile(map);Assert.That(c.ErrorCount,Is.Zero,c.Summary);Assert.That(c.Snapshot.PedestrianCrossings.Single().Crossing.Id,Is.EqualTo(crossing.Id));Assert.That(c.Snapshot.Nodes.Any(n=>Math.Abs(n.Station-47)<1e-8),Is.True);Assert.That(c.Snapshot.Nodes.Any(n=>Math.Abs(n.Station-53)<1e-8),Is.True);}
