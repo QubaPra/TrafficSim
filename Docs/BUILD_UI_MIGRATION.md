@@ -243,3 +243,12 @@ Po odbiorze: końcowy przegląd integracji wyboru, skrótów i anulowania, wskaz
 - Podglądy znaków prędkości/obszarowych i pierwszeństwa pokazują niebieską linię do miejsca obowiązywania/kotwiczenia na drodze.
 - Umieszczanie przejścia przy styku zgodnych, połączonych odcinków normalizuje lokalny łańcuch przez istniejące RoadTopologyEditing.Merge. Zachowuje geometrię, referencje i reguły; scalenie oraz przejście (wraz ze światłami, jeśli wybrane) stanowią jedną operację historii. Nie usuwa zabezpieczeń rozgałęzień, niezgodnych przekrojów ani wolnych końców. Limit to osiem lokalnych scaleń. Podgląd uwzględnia przygotowaną geometrię scalonego odcinka, bez publikowania mapy.
 - Weryfikacja: 21 przypadków PedestrianCrossingTests, w tym trzy pozycje styku na krzywej, wejście od obu stron, zapis/odczyt i atomowe undo/redo. W edytorze sprawdzono fokus przycisku/kontenera/pola liczbowego, oba rodzaje niebieskich linii oraz podgląd i umieszczenie przejścia na styku wraz z undo/redo. Aktualna kompilacja i konsola w Play Mode oraz po wyjściu: zero błędów/ostrzeżeń.
+
+
+### P-14 i słupki — do oceny
+
+Zaakceptowane podglądy, fokus, skala znaków oraz przejścia przez zgodne styki zapisano w `706888f3`. Kolejna korekta zastępuje ciągłą linię przy sygnalizacji osobnymi białymi prostokątami P-14. Źródłowe `Art/Signs/P-14.svg` jest ilustracją drogi z oznakowaniem; na mapie odwzorowano sam wzór jako geometrię dostosowaną do rzeczywistej szerokości pasa, bez tła ilustracji. Położenie punktu zatrzymania i semantyka sygnałów pozostają bez zmian.
+
+STOP, znaki pierwszeństwa/ustąpienia, zestawy z C-12, D-6 i sygnalizatory mają szare pionowe słupki o szerokości 0,07 m, tak jak dotychczasowe znaki prędkości/obszarowe. Słupki uwzględniają wysokość drogi, floating origin i widoczność poziomu; wspólne renderery pokazują je również w podglądach. Mesh P-14 jest zwalniany wraz z widokiem.
+
+Zgodnie z aktualną preferencją użytkownika weryfikacja obejmuje kompilację i bieżącą konsolę oraz samo wejście/wyjście z Play Mode, bez odtwarzania scenariuszy interakcyjnych. Zero błędów i ostrzeżeń; wygląd P-14 i słupków pozostaje do ręcznej oceny.

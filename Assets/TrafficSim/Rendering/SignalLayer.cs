@@ -52,17 +52,30 @@ namespace TrafficSim.Rendering
         }
         private sealed class View : IDisposable
         {
-            public readonly CompiledSignal Data;private readonly GameObject root;private readonly Camera camera;private readonly WorldFrame frame;private readonly WorldPicker picker;private readonly List<(GameObject board,MeshRenderer renderer,LineRenderer outline,WorldPoint point)> boards=new List<(GameObject,MeshRenderer,LineRenderer,WorldPoint)>();private readonly List<(LineRenderer line,WorldPoint point)> stops=new List<(LineRenderer,WorldPoint)>();private bool selectable,level,disposed;private double height;private float scale=-1;
+            public readonly CompiledSignal Data;private readonly GameObject root;private readonly Camera camera;private readonly WorldFrame frame;private readonly WorldPicker picker;private readonly List<(GameObject board,MeshRenderer renderer,LineRenderer outline,WorldPoint point)> boards=new List<(GameObject,MeshRenderer,LineRenderer,WorldPoint)>();private readonly List<(GameObject root,Mesh mesh,WorldPoint point)> stops=new List<(GameObject,Mesh,WorldPoint)>();private readonly List<(LineRenderer line,WorldPoint point)> poles=new List<(LineRenderer,WorldPoint)>();private bool selectable,level,disposed;private double height;private float scale=-1;
             public View(CompiledSignal data,Transform parent,Camera camera,WorldFrame frame,WorldPicker picker,Material material,Mesh mesh)
             {
                 Data=data;this.camera=camera;this.frame=frame;this.picker=picker;root=new GameObject("Traffic signal");root.transform.SetParent(parent,false);
                 foreach(var point in data.Boards)
                 {
                     var board=new GameObject("Signal head");board.transform.SetParent(root.transform,false);board.AddComponent<MeshFilter>().sharedMesh=mesh;var r=board.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-                    var border=new GameObject("Signal selection");border.transform.SetParent(board.transform,false);var line=border.AddComponent<LineRenderer>();line.sharedMaterial=material;line.useWorldSpace=false;line.loop=true;line.widthMultiplier=0.055f;float h=data.Head.Kind==SignalKind.Vehicle?1.18f:0.83f;line.positionCount=4;line.SetPositions(new[]{new Vector3(-0.51f,-h,-0.04f),new Vector3(0.51f,-h,-0.04f),new Vector3(0.51f,h,-0.04f),new Vector3(-0.51f,h,-0.04f)});boards.Add((board,r,line,point));
+                    var border=new GameObject("Signal selection");border.transform.SetParent(board.transform,false);var line=border.AddComponent<LineRenderer>();line.sharedMaterial=material;line.useWorldSpace=false;line.loop=true;line.widthMultiplier=0.055f;float h=data.Head.Kind==SignalKind.Vehicle?1.18f:0.83f;line.positionCount=4;line.SetPositions(new[]{new Vector3(-0.51f,-h,-0.04f),new Vector3(0.51f,-h,-0.04f),new Vector3(0.51f,h,-0.04f),new Vector3(-0.51f,h,-0.04f)});boards.Add((board,r,line,point));var post=new GameObject("Signal post");post.transform.SetParent(root.transform,false);var pole=post.AddComponent<LineRenderer>();pole.sharedMaterial=material;pole.useWorldSpace=true;pole.positionCount=2;pole.widthMultiplier=.07f;pole.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;poles.Add((pole,point));
                 }
                 foreach(var stop in data.Stops)
-                {var go=new GameObject("P-14 signal stop line");go.transform.SetParent(root.transform,false);var line=go.AddComponent<LineRenderer>();line.sharedMaterial=material;line.useWorldSpace=true;line.positionCount=2;line.widthMultiplier=0.25f;stops.Add((line,stop.Point));}
+                {
+                    var go=new GameObject("P-14 signal stop rectangles");go.transform.SetParent(root.transform,false);
+                    var left=frame.ToLocal(stop.Left);var right=frame.ToLocal(stop.Right);var across=(right-left).normalized;var along=new Vector3(-across.z,0,across.x).normalized;
+                    float width=Vector3.Distance(left,right);int count=Math.Max(1,(int)Math.Floor((width+.5f)/1f));float blockWidth=Math.Min(.5f,width);float start=(width-(count*blockWidth+(count-1)*.5f))/2;
+                    var vertices=new List<Vector3>();var triangles=new List<int>();var origin=frame.ToLocal(stop.Point);
+                    // Reproduce the separate transverse rectangles in the source P-14 artwork, without its demonstration road/background.
+                    for(int i=0;i<count;i++)
+                    {
+                        var a=left+across*(start+i*(blockWidth+.5f))-origin+Vector3.up*.09f;var b=a+across*blockWidth;int n=vertices.Count;
+                        vertices.AddRange(new[]{a-along*.125f,a+along*.125f,b+along*.125f,b-along*.125f});
+                        if(Vector3.Cross(vertices[n+1]-vertices[n],vertices[n+2]-vertices[n]).y>0)triangles.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});else triangles.AddRange(new[]{n,n+2,n+1,n,n+3,n+2});
+                    }
+                    var marking=new Mesh{name="P-14 discontinuous stop marking"};marking.SetVertices(vertices);marking.SetTriangles(triangles,0);marking.SetNormals(Enumerable.Repeat(Vector3.up,vertices.Count).ToList());marking.SetColors(Enumerable.Repeat(Color.white,vertices.Count).ToList());marking.uv=Enumerable.Repeat(Vector2.one,vertices.Count).ToArray();marking.RecalculateBounds();go.AddComponent<MeshFilter>().sharedMesh=marking;var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterial=material;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;stops.Add((go,marking,stop.Point));
+                }
                 Rebase();
             }
             public bool Matches(CompiledSignal next)=>ReferenceEquals(Data.Head,next.Head)&&Data.Aspect==next.Aspect&&Data.Owner==next.Owner&&Data.Boards.SequenceEqual(next.Boards)&&Data.Stops.Select(s=>(s.Left,s.Right)).SequenceEqual(next.Stops.Select(s=>(s.Left,s.Right)));
@@ -70,20 +83,20 @@ namespace TrafficSim.Rendering
             public void Rebase()
             {
                 if(!root)return;foreach(var b in boards){b.board.transform.position=frame.ToLocal(new WorldPoint(b.point.X,b.point.Y+2.7,b.point.Z));b.renderer.SetPropertyBlock(Block(b.point,Color.white));b.outline.SetPropertyBlock(Block(b.point,new Color(0.1f,1,0.8f)));}
-                for(int i=0;i<stops.Count;i++){var s=stops[i];var d=Data.Stops[i];s.line.SetPositions(new[]{frame.ToLocal(d.Left)+Vector3.up*0.09f,frame.ToLocal(d.Right)+Vector3.up*0.09f});s.line.SetPropertyBlock(Block(s.point,Color.white));}scale=-1;
+                foreach(var s in stops){s.root.transform.position=frame.ToLocal(s.point);s.root.GetComponent<MeshRenderer>().SetPropertyBlock(Block(s.point,Color.white));}foreach(var p in poles){var ground=frame.ToLocal(p.point);p.line.SetPositions(new[]{ground,ground+Vector3.up*2.7f});p.line.SetPropertyBlock(Block(p.point,new Color(.55f,.58f,.6f)));}scale=-1;
             }
             public void Update(bool canSelect,bool selected,bool byLevel,double atHeight)
             {
                 if(!root)return;selectable=canSelect;level=byLevel;height=atHeight;float size=1f;
                 foreach(var b in boards){b.board.SetActive(!level||Math.Abs(b.point.Y-height)<=1.5);b.board.transform.rotation=camera.transform.rotation;b.board.transform.localScale=Vector3.one*size;b.outline.enabled=selected;}
-                foreach(var s in stops)s.line.enabled=!level||Math.Abs(s.point.Y-height)<=1.5;
+                foreach(var s in stops)s.root.SetActive(!level||Math.Abs(s.point.Y-height)<=1.5);foreach(var p in poles)p.line.enabled=!level||Math.Abs(p.point.Y-height)<=1.5;
                 if(Math.Abs(scale-size)<1e-5)return;scale=size;double r=size*1.3+3;var points=Data.Boards;var bounds=new Bounds3(new WorldPoint(points.Min(p=>p.X)-r,points.Min(p=>p.Y)-r,points.Min(p=>p.Z)-r),new WorldPoint(points.Max(p=>p.X)+r,points.Max(p=>p.Y)+r,points.Max(p=>p.Z)+r));picker.Register(Data.Head.Id,Data.Owner,null,PickKind.Signal,bounds,Raycast);
             }
             private WorldPoint? Raycast(Ray ray)
             {
                 if(!selectable||!root)return null;float best=float.PositiveInfinity;WorldPoint? hit=null;foreach(var b in boards){if(!b.board.activeSelf)continue;var plane=new Plane(camera.transform.forward,b.board.transform.position);if(!plane.Raycast(ray,out float d)||d>=best)continue;var p=b.board.transform.InverseTransformPoint(ray.GetPoint(d));if(Math.Abs(p.x)>0.5||Math.Abs(p.y)>(Data.Head.Kind==SignalKind.Vehicle?1.18f:0.83f))continue;best=d;hit=b.point;}return hit;
             }
-            public void Dispose(){if(disposed)return;disposed=true;picker.Remove(Data.Head.Id);Release(root);}
+            public void Dispose(){if(disposed)return;disposed=true;picker.Remove(Data.Head.Id);foreach(var s in stops)Release(s.mesh);stops.Clear();Release(root);}
         }
     }
 }
