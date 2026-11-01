@@ -86,6 +86,13 @@ namespace TrafficSim.Network
         public const double ConnectorMinimumRadius=3.5;
         internal static ReferenceAlignment Connector(WorldPoint start,WorldPoint end,Vector3d incoming,Vector3d outgoing,Junction junction,IReadOnlyList<JunctionIslandGeometry> obstacles,bool entry)
         {
+            if(junction.Settings.BoundaryDriven)
+            {
+                double distance=Vector3d.Between(start,end).HorizontalLength;
+                if(distance<.001)throw new ArgumentException("Zaczepy łącznika ronda pokrywają się.");
+                double localHandle=distance*.45;
+                return new ReferenceAlignment(new[]{AlignmentSegment.Bezier(start,(incoming*localHandle).AddTo(start),(outgoing*-localHandle).AddTo(end),end)});
+            }
             // Straight approach plus an analytic tangent circular fillet. Unlike a
             // single stretched cubic, the two directions keep their lane spacing.
             double Cross(Vector3d a,Vector3d b)=>a.X*b.Z-a.Z*b.X;
@@ -158,7 +165,7 @@ namespace TrafficSim.Network
                 if(a.Incoming>parameters.LaneCount+reservedIn||a.Outgoing>parameters.LaneCount+reservedOut)throw new ArgumentException("Liczba pasów wjazdu/wyjazdu nie może przekraczać liczby pasów obwiedni i wydzielonego prawoskrętu.");
                 if(reservedIn>0&&a.Incoming<2||reservedOut>0&&a.Outgoing<2)throw new ArgumentException("Wydzielony prawoskręt wymaga co najmniej dwóch pasów wjazdowych źródła i dwóch wyjazdowych celu.");
                 double before=(angles[n].angle-angles[(n+angles.Length-1)%angles.Length].angle+360)%360,after=(angles[(n+1)%angles.Length].angle-angles[n].angle+360)%360;
-                if(Math.Min(before,after)<10)throw new ArgumentException("Wloty ronda są zbyt blisko kątowo.");double delta=Math.Min(connectorAngle,Math.Min(before,after)*0.47);
+                if(Math.Min(before,after)<(settings.BoundaryDriven?.01:10))throw new ArgumentException("Wloty ronda są zbyt blisko kątowo.");double delta=Math.Min(connectorAngle,Math.Min(before,after)*0.47);
                 events.Add((((angles[n].angle-delta+360)%360)*Math.PI/180,ids[i],false));events.Add((((angles[n].angle+delta)%360)*Math.PI/180,ids[i],true));
                 var start=settings.Start(at,i);if(curve.Contains(new Point2d(start.X-at.X,start.Z-at.Z),parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount+1.5))throw new ArgumentException("Odsuń przekrój wlotu co najmniej 1,5 m od zewnętrznej krawędzi ronda.");
                 var profile=a.Profile();profile=source.Entities.TryGetValue(ids[i],out var old)&&old is Road oldRoad?RoadProfiles.MatchToRoad(profile,oldRoad):profile.Instantiate();var p=new WorldPoint(start.X,0,start.Z);var q=(settings.Outward(i)*a.Length).AddTo(p);

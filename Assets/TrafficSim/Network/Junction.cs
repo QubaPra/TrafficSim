@@ -52,28 +52,37 @@ namespace TrafficSim.Network
         public double Height { get; }
         public IReadOnlyList<JunctionApproach> Approaches { get; }
         public RoundaboutSettings Roundabout { get; }
-        public JunctionSettings(double radius=18,double approachLength=JunctionApproach.SocketLength,double laneWidth=3.5,int lanesPerDirection=1,double yawDegrees=0,double height=0,IEnumerable<JunctionApproach> approaches=null,RoundaboutSettings roundabout=null)
+        public JunctionSettings(double radius=18,double approachLength=JunctionApproach.SocketLength,double laneWidth=3.5,int lanesPerDirection=1,double yawDegrees=0,double height=0,IEnumerable<JunctionApproach> approaches=null,RoundaboutSettings roundabout=null,bool boundaryDriven=false)
         {
             foreach(double v in new[]{radius,approachLength,laneWidth,yawDegrees,height})Measurements.Finite(v,"junction");
             if(lanesPerDirection<1||lanesPerDirection>2||laneWidth<2||laneWidth>5||radius<1||radius>100||approachLength<JunctionApproach.SocketLength||approachLength>200||Math.Abs(height)>10000)throw new ArgumentException("Niepoprawne parametry bazowe skrzyżowania.");
             Radius=radius;ApproachLength=approachLength;LaneWidth=laneWidth;LanesPerDirection=lanesPerDirection;YawDegrees=(yawDegrees%360+360)%360;Height=height;
             if(YawDegrees>360-1e-9||YawDegrees<1e-9)YawDegrees=0;
             var list=(approaches??new[]{180.0,0,270}.Select(a=>new JunctionApproach(a,radius,approachLength,lanesPerDirection,lanesPerDirection,laneWidth))).ToArray();
-            if(list.Length<2||list.Length>16||list.Any(a=>a==null))throw new ArgumentException("Skrzyżowanie wymaga 2–16 niezależnych wlotów.");
+            if(list.Length<(boundaryDriven?3:2)||list.Length>16||list.Any(a=>a==null))throw new ArgumentException(boundaryDriven?"Skrzyżowanie wymaga 3–16 niezależnych wlotów.":"Skrzyżowanie wymaga 2–16 niezależnych wlotów.");
+            if(boundaryDriven)list=list.Select(a=>a.With(length:JunctionApproach.SocketLength)).ToArray();
             Approaches=Array.AsReadOnly(list);
 
-            Roundabout=roundabout;
+            Roundabout=roundabout;BoundaryDriven=boundaryDriven;
         }
+        public bool BoundaryDriven { get; }
         public double HalfWidth=>Approaches.Max(a=>(a.Incoming+a.Outgoing)*a.LaneWidth/2+Math.Max(a.LeftShoulder,a.RightShoulder));
         public JunctionSettings WithApproach(int index,JunctionApproach approach)
-        {if(index<0||index>=Approaches.Count)throw new ArgumentOutOfRangeException(nameof(index));return new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,YawDegrees,Height,Approaches.Select((a,i)=>i==index?approach:a),Roundabout);}
-        public JunctionSettings WithGlobal(double? yaw=null,double? height=null)=>new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,yaw??YawDegrees,height??Height,Approaches,Roundabout);
-        public JunctionSettings WithApproaches(IEnumerable<JunctionApproach> approaches)=>new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,YawDegrees,Height,approaches,Roundabout);
-        public JunctionSettings WithRoundabout(RoundaboutSettings value)=>new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,YawDegrees,Height,Approaches,value);
+        {if(index<0||index>=Approaches.Count)throw new ArgumentOutOfRangeException(nameof(index));return new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,YawDegrees,Height,Approaches.Select((a,i)=>i==index?approach:a),Roundabout,BoundaryDriven);}
+        public JunctionSettings WithGlobal(double? yaw=null,double? height=null)=>new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,yaw??YawDegrees,height??Height,Approaches,Roundabout,BoundaryDriven);
+        public JunctionSettings WithApproaches(IEnumerable<JunctionApproach> approaches)=>new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,YawDegrees,Height,approaches,Roundabout,BoundaryDriven);
+        public JunctionSettings WithRoundabout(RoundaboutSettings value)=>new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,YawDegrees,Height,Approaches,value,BoundaryDriven);
         public Vector3d Outward(int arm)
         {double angle=(YawDegrees+Approaches[arm].AngleDegrees)*Math.PI/180;return new Vector3d(Math.Cos(angle),0,Math.Sin(angle));}
-        public WorldPoint Start(WorldPoint centre,int arm)
+        public WorldPoint Portal(WorldPoint centre,int arm)
         {var a=Approaches[arm];return Transform(centre,Math.Cos(a.AngleDegrees*Math.PI/180)*a.Distance+a.OffsetX,Math.Sin(a.AngleDegrees*Math.PI/180)*a.Distance+a.OffsetZ);}
+        public WorldPoint Start(WorldPoint centre,int arm)=>BoundaryDriven?(Outward(arm)*-JunctionApproach.SocketLength).AddTo(Portal(centre,arm)):Portal(centre,arm);
+        public JunctionSettings WithBoundaryDriven()
+        {
+            if(BoundaryDriven)return this;
+            var approaches=Approaches.Select(a=>a.With(offsetX:a.OffsetX+Math.Cos(a.AngleDegrees*Math.PI/180)*a.Length,offsetZ:a.OffsetZ+Math.Sin(a.AngleDegrees*Math.PI/180)*a.Length,length:JunctionApproach.SocketLength));
+            return new JunctionSettings(Radius,ApproachLength,LaneWidth,LanesPerDirection,YawDegrees,Height,approaches,Roundabout,true);
+        }
         public WorldPoint Transform(WorldPoint centre,double x,double z)
         {double a=YawDegrees*Math.PI/180;return new WorldPoint(centre.X+Math.Cos(a)*x-Math.Sin(a)*z,Height,centre.Z+Math.Sin(a)*x+Math.Cos(a)*z);}
     }
@@ -225,10 +234,18 @@ namespace TrafficSim.Network
                 {
                     var movement=movements[i];if(!movement.Enabled||movement.ManualPath||shape.PathFits(junction,movement))continue;
                     var s=movement.Path.Segments[0];if(movement.Path.Segments.Count!=1)continue;
-                    foreach(double scale in new[]{0.8,0.9,1.1,1.2,1.35,1.5,0.65})
+                    foreach(double scale in new[]{0.8,0.9,1.1,1.2,1.35,1.5,0.65,0.5,0.35,0.2,0.1,0.05})
                     {
                         var path=new ReferenceAlignment(new[]{AlignmentSegment.Bezier(s.Start,(Vector3d.Between(s.Start,s.Control1)*scale).AddTo(s.Start),(Vector3d.Between(s.End,s.Control2)*scale).AddTo(s.End),s.End)});
                         var candidate=movement.WithPath(path,false);if(shape.PathFits(junction,candidate)){movements[i]=candidate;break;}
+                    }
+                    if(!shape.PathFits(junction,movements[i])&&settings.BoundaryDriven)
+                    {
+                        var first=movement.Path.Segments[0];var last=movement.Path.Segments.Last();var begin=first.Start;var finish=last.End;
+                        var enter=CurveMath.Derivative(first,0).Normalized;var leave=CurveMath.Derivative(last,1).Normalized;var through=Vector3d.Between(begin,finish).Normalized;
+                        double left=Vector3d.Between(begin,at).HorizontalLength,right=Vector3d.Between(at,finish).HorizontalLength;
+                        var routed=new ReferenceAlignment(new[]{AlignmentSegment.Bezier(begin,(enter*(left*.45)).AddTo(begin),(through*(-left*.2)).AddTo(at),at),AlignmentSegment.Bezier(at,(through*(right*.2)).AddTo(at),(leave*(-right*.45)).AddTo(finish),finish)});
+                        var candidate=movement.WithPath(routed,false);if(shape.PathFits(junction,candidate))movements[i]=candidate;
                     }
                 }
                 if(resolveIslandConflicts)for(int i=0;i<movements.Count;i++)if(movements[i].Enabled&&shape.IslandAccess(junction,movements[i])==VehicleAccess.None)movements[i]=movements[i].WithEnabled(false);

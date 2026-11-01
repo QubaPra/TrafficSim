@@ -272,3 +272,24 @@ Korekta pełnego podłączenia: transakcja edycji usuwa wspólny punkt, gdy jego
 
 
 Na życzenie użytkownika przywrócono interaktywny przekrój zaznaczonej drogi w panelu właściwości. Kliknięcie pasa lub granicy oznakowania wybiera właściwy element tak samo jak w szablonie; zastępuje pomocniczą listę „Pas na mapie”. Pozostałe podglądy istniejących obiektów pozostają bez zmian.
+
+
+### Przebudowa skrzyżowań i rond sterowanych granicą — w toku
+
+Nowe wymaganie użytkownika zastępuje sterowanie rozmiarem placu i wydłużaniem wlotów: wlot ma być granicą samego placu/ronda, z pozycją i obrotem; minimum trzy wloty; ciasne X ma mieć prostokątne naroża; rozsunięcie zmienia łuki, a w rondzie również owal. Usunąć pola rozmiaru placu/ronda dopiero wraz z pełną obsługą geometrii przez uchwyty. Przesunięcie dopasowuje drogi, a gdy nie można ich dopasować, rozłącza je atomowo. Zachować ID, reguły, historię i zapis.
+
+Pierwsze zmiany: zwykłe skrzyżowania nie mają minimalnego promienia toru 1 m (zachowana kontrola zerowej stycznej i wyjścia poza jezdnię). Obrys akceptuje zbiegające się narożniki i prosty odcinek zamiast wymuszonego łuku o ujemnych parametrach. MoveApproach najpierw próbuje pełnego dopasowania, potem przebudowy z odłączeniem zewnętrznych połączeń tego wlotu; nie publikuje częściowej zmiany. Kompilacja czysta. Kontrola modelu: pięć ciasnych X z odległościami 8/6/5/4,5/4,25 m oraz dwa roundtripy rond 4→3→4 przechodzi.
+
+Pozostało: pełna geometria placu do zewnętrznych zaczepów bez widocznych odcinków wlotowych; wyznaczanie owalu ronda przez wloty; uproszczenie UI i minimum trzy; automatyczne X o minimalnym obrysie; testy nowych operacji dopasowania/rozłączania i trwałości. Aktualne zmiany są etapem roboczym, nie ukończonym wdrożeniem nowego sposobu budowy.
+
+
+### Doprecyzowanie zwykłych skrzyżowań — wielokąty foremne
+
+Aktualna decyzja użytkownika: najpierw zwykłe skrzyżowania, a dalsze dopracowanie rond w osobnym kroku. Trzy wloty zachowują minimalne T, cztery tworzą kwadrat, a 5–16 wielokąt foremny. Wlot jest prostopadły do boku. `JunctionTemplates.RegularBoundary` wyznacza apotemę jako połowę największej szerokości przekroju podzieloną przez tan(π/n); T zachowuje specjalny układ kwadratowy. Po zmianie liczby wlotów UI przebudowuje układ foremny i przypisuje istniejące wloty do najbliższych dostępnych kierunków, zachowując ich ID. Ręczne przesunięcie/obrót nie uruchamia ponownej regularyzacji: zmienia obrys i automatyczne narożniki.
+
+Nie ma wystających dróg dojazdowych: w trybie BoundaryDriven techniczne odcinki grafu mają 0,25 m, są skierowane do wnętrza placu i niewidoczne jako osobne nawierzchnie. Naroża minimalnego placu i jego oznakowania są ostre; po rozsunięciu pojawiają się łuki. Automatyczne tory najpierw dopasowują uchwyty, a przy trudnym wieloboku mogą przebiegać przez wnętrze z zachowaniem ciągłej stycznej. Nie wyłączono kontroli wyjścia toru poza jezdnię.
+
+Zgodnie z prośbą wyłączono automatyczne reguły/znaki nowych rond i renderowanie znaków na samym rondzie. UI nie pozwala teraz dodawać na nim znaków pierwszeństwa/STOP. Istniejące zapisane reguły zachowano jako dane; docelowe znaki na dołączonych drogach są dalszym zakresem. Wcześniejsze robocze zmiany geometrii rond pozostają nieodebrane i nie są w tym kroku rozwijane.
+
+Weryfikacja: 31/31 testów BoundaryJunctionTests, w tym foremne figury 4–16 wlotów, prostopadłe zaczepy, łuki po przesunięciu, minimalne automatyczne X, trwałość, dopasowanie i rozłączanie. 17/17 testów reguł znaków. Kompilacja czysta. Nie powtarzano pełnej regresji modelu ani scenariuszy interakcyjnych w Play Mode; wcześniejszy szerszy raport i jego nieodebrane korekty należą do trwającej całości przebudowy.
+`nCheckpoint użytkownika: wdrożenie robocze, lekko niestabilne i niepełne. Zmiana liczby wlotów działa, lecz przesuwanie/obrót wymaga dopracowania kolizji z sąsiednimi wlotami. Zgłoszony błąd konsoli wymaga diagnostyki. Nie jest to zakończone zadanie.

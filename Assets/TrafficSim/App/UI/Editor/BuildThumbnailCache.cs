@@ -71,7 +71,7 @@ namespace TrafficSim.BuildUi.Editor
             {
                 bool round = name.StartsWith("r-", StringComparison.Ordinal);
                 int index = round ? name == "r-22" ? 4 : 3 : name.StartsWith("t-", StringComparison.Ordinal) ? 0 : 1;
-                var settings = JunctionTemplates.Create(index);
+                var settings = JunctionTemplates.CreateBoundary(index);
                 if (name == "x-22") settings = settings.WithApproaches(settings.Approaches.Select(a => a.With(incoming: 2, outgoing: 2)));
                 // Short actual approach roads make the port directions legible in a thumbnail.
                 settings = settings.WithApproaches(settings.Approaches.Select(a => a.With(length: 10)));

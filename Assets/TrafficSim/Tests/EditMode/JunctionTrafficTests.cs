@@ -60,11 +60,11 @@ namespace TrafficSim.Tests
         public void NonOppositePriorityInputsCanRepresentABendingPriorityRoad()
         {var (map,j)=Node();j=j.WithControls(j.Arms.Select((id,i)=>Rule(j,i,i==1?JunctionPriority.Yield:JunctionPriority.Priority)));map=Put(map,j);var result=NetworkCompiler.Compile(map);Assert.That(result.ErrorCount,Is.Zero);Assert.That(result.Snapshot.JunctionPrecedence.Any(p=>p.Reason=="RightHand"),Is.True);Assert.That(result.Issues.Any(i=>i.Code=="ConflictingPrioritySigns"),Is.False);}
         [Test]
-        public void NewRoundaboutDefaultsToYieldWithoutOverwritingCustomInputRules()
-        {var (map,j)=Node(roundabout:true);Assert.That(j.Controls.Count,Is.EqualTo(j.Arms.Count));Assert.That(j.Controls.All(c=>c.Priority==JunctionPriority.Yield&&!c.Lane.HasValue),Is.True);var old=j.Controls[0];var custom=new JunctionControl(old.Id,old.Approach,null,JunctionPriority.Stop);j=j.WithControls(j.Controls.Select(c=>c.Id==old.Id?custom:c));map=Put(map,j);var next=JunctionEditing.Rebuild(map,j,j.Settings).Apply(map,map.Revision+1);Assert.That(((Junction)next.Entities[j.Id]).Controls.Single(c=>c.Id==old.Id).Priority,Is.EqualTo(JunctionPriority.Stop));}
+        public void NewRoundaboutHasNoAutomaticBoardsAndKeepsAuthoredRules()
+        {var (map,j)=Node(roundabout:true);Assert.That(j.Controls,Is.Empty);var old=Rule(j,0,JunctionPriority.Stop);j=j.WithControls(new[]{old});map=Put(map,j);var next=JunctionEditing.Rebuild(map,j,j.Settings).Apply(map,map.Revision+1);Assert.That(((Junction)next.Entities[j.Id]).Controls.Single(c=>c.Id==old.Id).Priority,Is.EqualTo(JunctionPriority.Stop));}
         [Test]
         public void ExplicitUnspecifiedRoundaboutInputIsPreservedWhenRegenerating()
-        {var (map,j)=Node(roundabout:true);var old=j.Controls[0];var none=new JunctionControl(old.Id,old.Approach,null,JunctionPriority.Unspecified);j=j.WithControls(j.Controls.Select(c=>c.Id==old.Id?none:c));map=Put(map,j);var next=JunctionEditing.Rebuild(map,j,j.Settings).Apply(map,map.Revision+1);Assert.That(((Junction)next.Entities[j.Id]).Controls.Single(c=>c.Id==old.Id).Priority,Is.EqualTo(JunctionPriority.Unspecified));}
+        {var (map,j)=Node(roundabout:true);var old=Rule(j,0,JunctionPriority.Unspecified);j=j.WithControls(new[]{old});map=Put(map,j);var next=JunctionEditing.Rebuild(map,j,j.Settings).Apply(map,map.Revision+1);Assert.That(((Junction)next.Entities[j.Id]).Controls.Single(c=>c.Id==old.Id).Priority,Is.EqualTo(JunctionPriority.Unspecified));}
         [Test]
         public void RenderingCanDisposeAfterUnityHasAlreadyDestroyedItsSceneObjects()
         {

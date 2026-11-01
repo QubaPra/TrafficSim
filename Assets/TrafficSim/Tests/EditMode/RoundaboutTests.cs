@@ -127,10 +127,10 @@ namespace TrafficSim.Tests
             Assert.Throws<ArgumentException>(()=>JunctionGeometry.Build(j,roads));
         }
         [TestCase(5.0)][TestCase(10.0)][TestCase(20.0)][TestCase(30.0)][TestCase(-10.0)]
-        public void DirectionHandleRotatesTheApproachAroundTheRingAtTheSameDistance(double angle)
+        public void DirectionHandleRotatesInPlaceAtTheBoundaryPortal(double angle)
         {
-            var map=Create(out var j);var start=j.Settings.Start(j.Centre,1);double a=angle*Math.PI/180;var aim=new WorldPoint(start.X+8*Math.Cos(a),0,start.Z+8*Math.Sin(a));
-            var plan=JunctionEditing.MoveApproach(map,j,1,aim,true);Assert.That(Vector3d.Between(plan.Junction.Settings.Start(j.Centre,1),j.Centre).Length,Is.EqualTo(Vector3d.Between(start,j.Centre).Length).Within(1e-7));Assert.That(NetworkCompiler.Compile(plan.Apply(map,2)).ErrorCount,Is.Zero);
+            var map=Create(out var j);var start=new RoadEndpointEditing.EndFrame((Road)map.Entities[j.Arms[1]],RoadEnd.End).Point;double a=angle*Math.PI/180;var aim=new WorldPoint(start.X+8*Math.Cos(a),0,start.Z+8*Math.Sin(a));
+            var plan=JunctionEditing.MoveApproach(map,j,1,aim,true);Assert.That(Vector3d.Between(plan.Junction.Settings.Portal(plan.Junction.Centre,1),start).Length,Is.LessThan(1e-7));Assert.That(NetworkCompiler.Compile(plan.Apply(map,2)).ErrorCount,Is.Zero);
         }
         [TestCase(0.5)][TestCase(1.0)]
         public void SmallCentralIslandsRetainAValidCirculationRadius(double radius)

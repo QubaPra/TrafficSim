@@ -97,7 +97,7 @@ namespace TrafficSim.Network
                 var normalized=NormalizeSeams(source,working,changed,crossings,cancellation);if(normalized!=null)return normalized;
             }
             ArgumentException failure=null;
-            foreach(double radius in new[]{10.0,12,14,18,24,32,44,60,80,100})
+            foreach(double radius in new[]{0.0,10,12,14,18,24,32,44,60,80,100})
             {
                 cancellation.ThrowIfCancellationRequested();try{return Build(source,roads,Axis,crossings,radius,cancellation);}catch(ArgumentException e){failure=e;}
             }
@@ -178,7 +178,7 @@ namespace TrafficSim.Network
                 cancellation.ThrowIfCancellationRequested();var approaches=new List<JunctionApproach>();var own=new List<Branch>();
                 foreach(var hit in crossing.Stations.OrderBy(p=>p.Key))
                 {
-                    var road=roads[hit.Key];var table=axis(road.Id);double distance=Math.Max(radius,crossing.Existing?.Settings.Approaches.Max(a=>a.Distance)??0)+JunctionApproach.SocketLength;
+                    var road=roads[hit.Key];var table=axis(road.Id);double minimum=crossing.Stations.Max(p=>{var other=roads[p.Key];var a=axis(other.Id);var section=RoadCrossSection.At(other,p.Value,a.Length);return Math.Max(Math.Abs(section.Boundaries[0]),Math.Abs(section.Boundaries.Last()));});double distance=Math.Max(Math.Max(radius,minimum),crossing.Existing?.Settings.Approaches.Max(a=>a.Distance)??0);
                     foreach(bool before in new[]{true,false})
                     {
                         if(before?hit.Value<=0.01:hit.Value>=table.Length-0.01)continue;
@@ -195,12 +195,12 @@ namespace TrafficSim.Network
                         // including asymmetric shoulders and edge-anchored source roads.
                         int first=road.Lanes.ToList().FindIndex(l=>l.IsMotorLane),last=road.Lanes.ToList().FindLastIndex(l=>l.IsMotorLane);double shift=(section.Boundaries[first]+section.Boundaries[last+1])/2;
                         var right=new Vector3d(table.AxisDerivative(parameter).Normalized.Z,0,-table.AxisDerivative(parameter).Normalized.X);var outer=(right*shift).AddTo(at);var start=(tangent*-JunctionApproach.SocketLength).AddTo(outer);
-                        double yaw=crossing.Existing?.Settings.YawDegrees??0,angle=Math.Atan2(tangent.Z,tangent.X)-yaw*Math.PI/180;var delta=Vector3d.Between(crossing.Point,start);double ca=Math.Cos(yaw*Math.PI/180),sa=Math.Sin(yaw*Math.PI/180);
-                        var approach=new JunctionApproach(angle*180/Math.PI,radius,JunctionApproach.SocketLength,incoming,motor.Length-incoming,width,Width(ordered[0]),Width(ordered.Last()),ca*delta.X+sa*delta.Z-Math.Cos(angle)*radius,-sa*delta.X+ca*delta.Z-Math.Sin(angle)*radius);
+                        double yaw=crossing.Existing?.Settings.YawDegrees??0,angle=Math.Atan2(tangent.Z,tangent.X)-yaw*Math.PI/180;var delta=Vector3d.Between(crossing.Point,crossing.Existing==null||crossing.Existing.Settings.BoundaryDriven?outer:start);double ca=Math.Cos(yaw*Math.PI/180),sa=Math.Sin(yaw*Math.PI/180);
+                        var approach=new JunctionApproach(angle*180/Math.PI,Math.Max(1,radius),JunctionApproach.SocketLength,incoming,motor.Length-incoming,width,Width(ordered[0]),Width(ordered.Last()),ca*delta.X+sa*delta.Z-Math.Cos(angle)*Math.Max(1,radius),-sa*delta.X+ca*delta.Z-Math.Sin(angle)*Math.Max(1,radius));
                         var branch=new Branch{Crossing=crossing,Road=road,Axis=table,Before=before,Cut=cut,Approach=approach};own.Add(branch);approaches.Add(approach);
                     }
                 }
-                var previous=crossing.Existing;var settings=previous==null?new JunctionSettings(height:crossing.Point.Y,approaches:approaches):previous.Settings.WithApproaches(previous.Settings.Approaches.Concat(approaches));
+                var previous=crossing.Existing;var settings=previous==null?new JunctionSettings(height:crossing.Point.Y,approaches:approaches,boundaryDriven:true):previous.Settings.WithApproaches(previous.Settings.Approaches.Concat(approaches));
                 var armIds=(previous?.Arms??Array.Empty<EntityId>()).Concat(own.Select(_=>EntityId.New())).ToArray();var proposal=JunctionGenerator.Create(source,crossing.Point,settings,previous,armIds:armIds,deferPlacement:true);
                 if(!proposal.Valid)throw new ArgumentException(proposal.Error);
                 var arms=proposal.Roads.ToArray();for(int i=0;i<own.Count;i++)

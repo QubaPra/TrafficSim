@@ -55,7 +55,7 @@ namespace TrafficSim.Network
         public static IEnumerable<JunctionControl> RoundaboutDefaults(Junction previous,IReadOnlyList<EntityId> arms,IReadOnlyList<Road> roads)
         {
             var rules=(previous?.Controls??Array.Empty<JunctionControl>()).Where(c=>arms.Contains(c.Approach)).ToList();
-            foreach(var arm in arms)if(!rules.Any(c=>c.Approach==arm&&!c.Lane.HasValue)&&roads.First(r=>r.Id==arm).Lanes.Any(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment))rules.Add(new JunctionControl(EntityId.New(),arm,null,JunctionPriority.Yield));return rules;
+            return rules;
         }
         public static IReadOnlyList<CompiledJunctionControl> Resolve(MapDocument map,ICollection<NetworkIssue> issues=null,bool readiness=false,IReadOnlyDictionary<EntityId,RoadGeometry> geometry=null)
         {

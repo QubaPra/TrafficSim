@@ -198,6 +198,7 @@ namespace TrafficSim.Persistence
     [DataContract]
     internal sealed class JunctionDto
     {
+        [DataMember(Name="boundaryDriven",IsRequired=false)] public bool BoundaryDriven;
         [DataMember(Name="controls")] public JunctionControlDto[] Controls;
         [DataMember(Name="id",IsRequired=true)] public string Id;
         [DataMember(Name="centre",IsRequired=true)] public PointDto Centre;

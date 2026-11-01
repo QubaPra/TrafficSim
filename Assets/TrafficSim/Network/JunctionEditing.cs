@@ -126,6 +126,7 @@ namespace TrafficSim.Network
         public static JunctionEditPlan RemoveApproach(MapDocument map,Junction source,int index)
         {
             if(index<0||index>=source.Arms.Count)throw new ArgumentOutOfRangeException(nameof(index));
+            if(source.Arms.Count<=3)throw new ArgumentException("Skrzyżowanie wymaga co najmniej trzech wlotów.");
             return Rebuild(map,source,source.Settings.WithApproaches(source.Settings.Approaches.Where((_,i)=>i!=index)),source.Arms.Where((_,i)=>i!=index).ToArray());
         }
         public static JunctionEditPlan SetCorner(MapDocument map,Junction source,EntityId from,EntityId to,Point2d? first=null,Point2d? second=null,bool reset=false)
@@ -136,16 +137,48 @@ namespace TrafficSim.Network
             var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,corners,source.Islands,source.Roundabout,source.Controls);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
+        private static JunctionEditPlan RebuildMovedApproach(MapDocument map,Junction source,int index,JunctionSettings settings,WorldPoint? centre=null)
+        {
+            try{return Rebuild(map,source,settings,centre:centre);}
+            catch(ArgumentException)
+            {
+                var arm=source.Arms[index];
+                var detached=map.Entities.Values.OfType<LaneConnection>().Where(c=>c.From.RoadId==arm&&c.From.End==RoadEnd.End||c.To.RoadId==arm&&c.To.End==RoadEnd.End).Select(c=>c.Id).ToHashSet();
+                if(detached.Count==0)throw;
+                var isolated=map.WithEntities(map.Entities.Values.Where(e=>!detached.Contains(e.Id)),map.Revision);
+                var plan=Rebuild(isolated,source,settings,centre:centre);
+                return new JunctionEditPlan(map,plan.Junction,plan.Upserts,plan.Deletes.Concat(detached),plan.Summary+" Rozłączono niedopasowane zewnętrzne połączenia przesuwanego wlotu.",plan.Geometries.ToDictionary(p=>p.Key,p=>p.Value),plan.Remapping);
+            }
+        }
+        private static (JunctionSettings settings,WorldPoint centre) FitBoundaryRoundabout(WorldPoint centre,JunctionSettings settings)
+        {
+            var r=settings.Roundabout;double rotation=(settings.YawDegrees+r.Shape.Rotation)*Math.PI/180,ca=Math.Cos(rotation),sa=Math.Sin(rotation);
+            var portals=settings.Approaches.Select((a,i)=>settings.Portal(centre,i)).ToArray();
+            var local=portals.Select(p=>{var d=Vector3d.Between(centre,p);return new Point2d(ca*d.X+sa*d.Z,-sa*d.X+ca*d.Z);}).ToArray();
+            double setback=r.ApronWidth+r.LaneWidth*r.LaneCount+2.25;
+            double oldX=r.IslandRadius*r.Shape.AxisX+setback,oldZ=r.IslandRadius*r.Shape.AxisZ+setback;
+            double minX=local.Min(p=>p.X),maxX=local.Max(p=>p.X),minZ=local.Min(p=>p.Y),maxZ=local.Max(p=>p.Y);
+            if(minX>=-oldX*.15)minX=-oldX;if(maxX<=oldX*.15)maxX=oldX;if(minZ>=-oldZ*.15)minZ=-oldZ;if(maxZ<=oldZ*.15)maxZ=oldZ;
+            double x=(minX+maxX)/2,z=(minZ+maxZ)/2,rx=(maxX-minX)/2-setback,rz=(maxZ-minZ)/2-setback;
+            if(rx<.5||rz<.5)throw new ArgumentException("Wloty nachodzą na pasy obwiedni. Rozsuń je, aby pozostawić jezdnię wokół wyspy.");
+            double radius=Math.Sqrt(rx*rz);var shape=new RoundaboutShape(rx/radius,rz/radius,r.Shape.Rotation);var round=r.With(radius:radius,shape:shape);
+            var nextCentre=new WorldPoint(centre.X+ca*x-sa*z,centre.Y,centre.Z+sa*x+ca*z);double yaw=settings.YawDegrees*Math.PI/180,c=Math.Cos(yaw),sn=Math.Sin(yaw);
+            var approaches=settings.Approaches.Select((a,i)=>{var d=Vector3d.Between(nextCentre,portals[i]);double px=c*d.X+sn*d.Z,pz=-sn*d.X+c*d.Z;return a.With(offsetX:px-Math.Cos(a.AngleDegrees*Math.PI/180)*a.Distance,offsetZ:pz-Math.Sin(a.AngleDegrees*Math.PI/180)*a.Distance);});
+            return(settings.WithRoundabout(round).WithApproaches(approaches),nextCentre);
+        }
         public static JunctionEditPlan MoveApproach(MapDocument map,Junction source,int index,WorldPoint point,bool direction)
         {
-            var approach=source.Settings.Approaches[index];var start=source.Settings.Start(source.Centre,index);double yaw=source.Settings.YawDegrees*Math.PI/180;
+            var basis=source.Settings.WithBoundaryDriven();var approach=basis.Approaches[index];var start=basis.Portal(source.Centre,index);double yaw=source.Settings.YawDegrees*Math.PI/180;
             double angle=approach.AngleDegrees*Math.PI/180;
             if(direction){var delta=Vector3d.Between(start,point);if(delta.HorizontalLength<1)throw new ArgumentException("Odsuń uchwyt kierunku od kotwicy wlotu.");angle=Math.Atan2(delta.Z,delta.X)-yaw;}else start=point;
-            if(direction&&source.Roundabout!=null)
-                return Rebuild(map,source,source.Settings.WithApproach(index,approach.With(angle:angle*180/Math.PI,distance:Vector3d.Between(source.Centre,start).HorizontalLength,offsetX:0,offsetZ:0)));
             var d=Vector3d.Between(source.Centre,start);double x=Math.Cos(yaw)*d.X+Math.Sin(yaw)*d.Z,z=-Math.Sin(yaw)*d.X+Math.Cos(yaw)*d.Z;
-            if(!direction && source.Roundabout!=null)angle=Math.Atan2(z,x);
-            return Rebuild(map,source,source.Settings.WithApproach(index,approach.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*approach.Distance,offsetZ:z-Math.Sin(angle)*approach.Distance)));
+            var settings=basis.WithApproach(index,approach.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*approach.Distance,offsetZ:z-Math.Sin(angle)*approach.Distance));
+            if(source.Roundabout!=null&&!direction)
+            {
+                var fit=FitBoundaryRoundabout(source.Centre,settings);
+                return RebuildMovedApproach(map,source,index,fit.settings,fit.centre);
+            }
+            return RebuildMovedApproach(map,source,index,settings);
         }
         public static JunctionEditPlan MoveCornerControl(MapDocument map,Junction source,EntityId from,EntityId to,bool first,WorldPoint point)
         {
@@ -281,7 +314,7 @@ namespace TrafficSim.Network
                         var tangent=parentFrame.Tangent*(key.end==endpoint.End?-1:1);int index=original.Arms.ToList().IndexOf(before.Id);var approach=original.Settings.Approaches[index].With(width:widths[0]);
                         var p=approach.Profile();var temp=p.Apply(before);var section=RoadCrossSection.At(temp,0,100);
                         int lane=oldFrame.Index(pivot.other.LaneId);var right=new Vector3d(tangent.Z,0,-tangent.X);var end=(right*-section.Centre(lane)).AddTo(parentFrame.Port(pivot.own.LaneId));
-                        var start=(tangent*-approach.Length).AddTo(end);double yaw=original.Settings.YawDegrees*Math.PI/180;var offset=Vector3d.Between(original.Centre,start);
+                        var start=(tangent*-approach.Length).AddTo(end);double yaw=original.Settings.YawDegrees*Math.PI/180;var offset=Vector3d.Between(original.Centre,original.Settings.BoundaryDriven?end:start);
                         double angle=Math.Atan2(tangent.Z,tangent.X)-yaw;double x=Math.Cos(yaw)*offset.X+Math.Sin(yaw)*offset.Z,z=-Math.Sin(yaw)*offset.X+Math.Cos(yaw)*offset.Z;
                         approach=approach.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*approach.Distance,offsetZ:z-Math.Sin(angle)*approach.Distance);
                         if(Math.Abs(end.Y-original.Centre.Y)>0.001)throw new ArgumentException("Połączone skrzyżowania są na wspólnym poziomie; zmiana wysokości wymaga najazdu.");

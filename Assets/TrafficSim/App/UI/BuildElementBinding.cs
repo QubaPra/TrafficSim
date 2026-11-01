@@ -84,6 +84,7 @@ namespace TrafficSim.App
                 EntityId Arm(){if(node==null)throw new ArgumentException("Wskaż wlot skrzyżowania.");return road!=null&&node.Arms.Contains(road.Id)?road.Id:node.Arms.OrderBy(id=>Vector3d.Between(node.Settings.Start(node.Centre,node.Arms.ToList().IndexOf(id)),point).Length).First();}
                 if(draft.Page=="signs" && (draft.Id=="priority"||draft.Id=="yield"||draft.Id=="stop"))
                 {
+                    if(node?.Roundabout!=null)throw new ArgumentException("Znaki ronda będą ustawiane na podłączonych odcinkach w kolejnym kroku.");
                     var arm=Arm();
                     var priority=draft.Id=="stop"?JunctionPriority.Stop:draft.Id=="yield"?JunctionPriority.Yield:draft.End?JunctionPriority.Unspecified:JunctionPriority.Priority;
                     if(planningElement)

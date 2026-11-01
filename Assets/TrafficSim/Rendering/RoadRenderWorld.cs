@@ -149,7 +149,7 @@ namespace TrafficSim.Rendering
             {
             foreach (var id in views.Keys.Where(id => !document.Entities.TryGetValue(id, out var e) || !(e is Road)).ToArray()) { views[id].Dispose(); views.Remove(id); }
             Diagnostic = null;
-            ringIds.Clear();foreach(var id in document.Entities.Values.OfType<Junction>().SelectMany(j=>j.Roundabout?.Sections.Select(s=>s.RoadId)??Array.Empty<EntityId>()))ringIds.Add(id);
+            ringIds.Clear();foreach(var id in document.Entities.Values.OfType<Junction>().SelectMany(j=>j.Settings.BoundaryDriven?j.OwnedRoads:j.Roundabout?.Sections.Select(s=>s.RoadId)??Array.Empty<EntityId>()))ringIds.Add(id);
             foreach (var road in document.Entities.Values.OfType<Road>())
             {
                 if (views.TryGetValue(road.Id, out var existing) && ReferenceEquals(existing.Road, road)) continue;
@@ -331,7 +331,7 @@ namespace TrafficSim.Rendering
         }
         public void ShowJunctionPreview(JunctionProposal proposal)
         {
-            ShowPreviews(proposal.Roads.Where(r=>proposal.Junction?.Roundabout?.Sections.Any(s=>s.RoadId==r.Id)!=true).Select(r=>(r,RoadGeometry.Build(r,validateGeometry:false))),proposal.Valid?new Color(0.1f,0.75f,0.25f):new Color(1,0.12f,0.08f));
+            ShowPreviews(proposal.Roads.Where(r=>proposal.Junction?.Settings.BoundaryDriven!=true&&proposal.Junction?.Roundabout?.Sections.Any(s=>s.RoadId==r.Id)!=true).Select(r=>(r,RoadGeometry.Build(r,validateGeometry:false))),proposal.Valid?new Color(0.1f,0.75f,0.25f):new Color(1,0.12f,0.08f));
             if(proposal.Junction==null)return;
             if(junctionViews.TryGetValue(proposal.Junction.Id,out var original))original.Visible(false);
             if(structures.TryGetValue(proposal.Junction.Id,out var structure))structure.View.Visible(false);
@@ -341,7 +341,7 @@ namespace TrafficSim.Rendering
         }
         public void ShowJunctionEditPreview(JunctionEditPlan plan)
         {
-            var updates=plan.Upserts.OfType<Road>().ToDictionary(r=>r.Id);var ring=plan.Upserts.OfType<Junction>().SelectMany(j=>j.Roundabout?.Sections.Select(s=>s.RoadId)??Array.Empty<EntityId>()).ToHashSet();ShowPreviews(updates.Values.Where(r=>!ring.Contains(r.Id)).Select(r=>(r,RoadGeometry.Build(r))));
+            var updates=plan.Upserts.OfType<Road>().ToDictionary(r=>r.Id);var ring=plan.Upserts.OfType<Junction>().SelectMany(j=>j.Settings.BoundaryDriven?j.OwnedRoads:j.Roundabout?.Sections.Select(s=>s.RoadId)??Array.Empty<EntityId>()).ToHashSet();ShowPreviews(updates.Values.Where(r=>!ring.Contains(r.Id)).Select(r=>(r,RoadGeometry.Build(r))));
             var all=plan.Source.Entities.Values.OfType<Road>().Where(r=>!plan.Deletes.Contains(r.Id)&&!updates.ContainsKey(r.Id)).Concat(updates.Values).ToDictionary(r=>r.Id);
             foreach(var j in plan.Upserts.OfType<Junction>())
             {var view=new JunctionView(j,plan.Geometries[j.Id],root,frame,picker,asphalt,marking,handleMaterial,false);view.Tint(new Color(0.1f,0.75f,0.25f),true);junctionEditPreviews.Add(view);if(junctionViews.TryGetValue(j.Id,out var old))old.Visible(false);if(structures.TryGetValue(j.Id,out var structure))structure.View.Visible(false);}

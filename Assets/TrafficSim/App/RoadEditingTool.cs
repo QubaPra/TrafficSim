@@ -46,6 +46,15 @@ namespace TrafficSim.App
         {
             var j = SelectedJunction; if (j == null) return false;
             var hovered = viewport.HoveredHit; if (!hovered.HasValue || hovered.Value.OwnerId != j.Id && !j.OwnedRoads.Contains(hovered.Value.OwnerId)) return false;
+            if(j.Settings.BoundaryDriven)
+            {
+                var point=viewport.PointerPoint;
+                for(int i=0;i<j.Arms.Count;i++)
+                {
+                    var portal=j.Settings.Portal(j.Centre,i);var delta=Vector3d.Between(portal,point);var tangent=j.Settings.Outward(i);
+                    if(Math.Abs(Vector3d.Dot(delta,tangent))<=1&&delta.HorizontalLength<=j.Settings.HalfWidth+.5){SelectedJunctionApproach=i;SelectedJunctionPart="approach";JunctionContextVersion++;return true;}
+                }
+            }
             if (ShowJunctionPaths)
             {
                 var id=rendering.PickMovement(j.Id,viewport.ScreenPointer);
@@ -68,7 +77,7 @@ namespace TrafficSim.App
         public JunctionSettings JunctionSettings { get; private set; }=new JunctionSettings();
         public int JunctionTemplateIndex { get; private set; }
         public void SetJunctionTemplate(int index)
-        {if(Mode!=RoadToolMode.JunctionT)SetMode(RoadToolMode.JunctionT);SetJunctionSettings(JunctionTemplates.Create(index,JunctionSettings));JunctionTemplateIndex=index;JunctionControlsMode=JunctionControlMode.Approaches;}
+        {if(Mode!=RoadToolMode.JunctionT)SetMode(RoadToolMode.JunctionT);SetJunctionSettings(JunctionTemplates.CreateBoundary(index,JunctionSettings));JunctionTemplateIndex=index;JunctionControlsMode=JunctionControlMode.Approaches;}
         public bool SetRoundaboutSettings(RoundaboutSettings value)
         {
             var settings=Mode==RoadToolMode.Select?SelectedJunction?.Settings:JunctionSettings;if(settings?.Roundabout==null){Status="Zaznacz rondo.";return false;}

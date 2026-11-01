@@ -11,9 +11,9 @@ namespace TrafficSim.Tests
 {
     public sealed class MultiLaneRoundaboutTests
     {
-        private static MapDocument Create(out Junction junction,int count=2)
+        private static MapDocument Create(out Junction junction,int count=2,double radius=8)
         {
-            var map=MapDocument.Create("Multi-lane");var settings=JunctionTemplates.Create(3);var r=settings.Roundabout.With(lanes:count);settings=settings.WithRoundabout(r).WithApproaches(settings.Approaches.Select(a=>a.With(incoming:count,outgoing:count,distance:r.OuterRadius+12)));
+            var map=MapDocument.Create("Multi-lane");var settings=JunctionTemplates.Create(3);var r=settings.Roundabout.With(lanes:count,radius:radius);settings=settings.WithRoundabout(r).WithApproaches(settings.Approaches.Select(a=>a.With(incoming:count,outgoing:count,distance:r.OuterRadius+12)));
             var p=JunctionGenerator.Create(map,default,settings);Assert.That(p.Valid,Is.True,p.Error);junction=p.Junction;return map.WithEntities(p.Roads.Cast<MapEntity>().Append(junction).Concat(RoundaboutGenerator.Continuations(junction,p.Roads.ToDictionary(r=>r.Id))),1);
         }
         [TestCase(2)][TestCase(3)]
@@ -36,7 +36,7 @@ namespace TrafficSim.Tests
         [Test]
         public void LaneChangeBlocksRemoveEdgesAndSurviveRegenerationAndHistory()
         {
-            var map=Create(out var j);var rule=j.Roundabout.LaneChanges.First(c=>c.Available(AlignmentTable.Build(((Road)map.Entities[c.Road]).Alignment).Length));var before=NetworkCompiler.Compile(map);
+            var map=Create(out var j,radius:20);var rule=j.Roundabout.LaneChanges.First(c=>c.Available(AlignmentTable.Build(((Road)map.Entities[c.Road]).Alignment).Length));var before=NetworkCompiler.Compile(map);
             Assert.That(before.Snapshot.Edges.Any(e=>e.Source==rule.Id&&e.Kind==NetworkEdgeKind.LaneChange),Is.True);
             var change=JunctionEditing.SetRoundaboutLaneChange(map,j,rule.Id,false);var next=change.Apply(map,2);Assert.That(NetworkCompiler.Compile(next).Snapshot.Edges.Any(e=>e.Source==rule.Id),Is.False);var updated=JunctionEditing.Rebuild(next,change.Junction,change.Junction.Settings.WithGlobal(yaw:7));
             Assert.That(updated.Junction.Roundabout.LaneChanges.Single(c=>c.Id==rule.Id).Enabled,Is.False);string json=MapJson.Serialize(updated.Apply(next,3));Assert.That(MapJson.Serialize(MapJson.Deserialize(json)),Is.EqualTo(json));

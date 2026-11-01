@@ -49,7 +49,7 @@ namespace TrafficSim.Rendering
                 {
                     if((mode==JunctionControlMode.Approaches||mode==JunctionControlMode.Context))for(int i=0;i<junction.Arms.Count;i++)
                     {
-                        var p=junction.Settings.Start(junction.Centre,i);Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.ApproachPosition,p,i));
+                        var p=junction.Settings.BoundaryDriven?junction.Settings.Portal(junction.Centre,i):junction.Settings.Start(junction.Centre,i);Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.ApproachPosition,p,i));
                         Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.ApproachDirection,(junction.Settings.Outward(i)*8).AddTo(p),i));
                     }
                     if((mode==JunctionControlMode.Ring||mode==JunctionControlMode.Context)&&junction.Roundabout!=null)

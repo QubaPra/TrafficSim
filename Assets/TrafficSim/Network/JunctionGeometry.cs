@@ -25,7 +25,6 @@ namespace TrafficSim.Network
     }
     public sealed class JunctionGeometry
     {
-        private const double MinimumMovementRadius=1.0;
         private sealed class Cached
         {
             public Road[] Roads;
@@ -60,7 +59,7 @@ namespace TrafficSim.Network
         }
         private static (Point2d[] outline,List<List<Point2d>> lines,List<JunctionCornerShape> corners) Boundary(Junction junction,IReadOnlyDictionary<EntityId,Road> roads,bool shoulders)
         {
-            var frames=junction.Arms.Select((id,i)=>(frame:new RoadEndpointEditing.EndFrame(roads[id],RoadEnd.Start),index:i))
+            var frames=junction.Arms.Select((id,i)=>(frame:new RoadEndpointEditing.EndFrame(roads[id],junction.Settings.BoundaryDriven?RoadEnd.End:RoadEnd.Start),index:i))
                 .OrderBy(p=>Math.Atan2(p.frame.Tangent.Z,p.frame.Tangent.X)).ToArray();
             var points=new List<Point2d>();var lines=new List<List<Point2d>>();var corners=new List<JunctionCornerShape>();var origin=junction.Centre;
             WorldPoint Edge(RoadEndpointEditing.EndFrame frame,bool left)
@@ -78,7 +77,7 @@ namespace TrafficSim.Network
                 var da=a.Tangent*-1;var db=b.Tangent;double cross=da.X*db.Z-da.Z*db.X;
                 var delta=Vector3d.Between(start,end);double length=delta.HorizontalLength;
                 AlignmentSegment segment;
-                if(length<0.1)throw new ArgumentException("Krawędzie wlotów są zbyt blisko siebie.");
+                if(length<1e-7){lines.Add(curve);continue;}
                 if(Vector3d.Dot(da,db)>0.85)
                 {
                     segment=AlignmentSegment.Bezier(start,(da*(length/3)).AddTo(start),(db*(-length/3)).AddTo(end),end);
@@ -89,8 +88,19 @@ namespace TrafficSim.Network
                     // Cubic tangency at the real road edges; 0.5523 approximates a quarter-circle.
                     double t=(delta.X*db.Z-delta.Z*db.X)/cross;
                     double u=(da.X*delta.Z-da.Z*delta.X)/cross;
-                    if(t<=0.01||u<=0.01||t>length*5||u>length*5)throw new ArgumentException("Nie można utworzyć narożnika. Rozsuń wloty lub zmień ich kąt.");
+                    if(t<0||u<0||t>length*5||u>length*5)segment=AlignmentSegment.Line(start,end);
+                    else
                     segment=AlignmentSegment.Bezier(start,(da*(t*0.5522847498)).AddTo(start),(db*(-u*0.5522847498)).AddTo(end),end);
+                }
+                WorldPoint? sharpCorner=null;
+                if(junction.Settings.BoundaryDriven&&!shoulders&&Math.Abs(cross)>1e-8)
+                {
+                    var outerA=(a.Right*a.Section.Boundaries[0]).AddTo(a.Point);var outerB=(b.Right*b.Section.Boundaries.Last()).AddTo(b.Point);
+                    if(Vector3d.Between(outerA,outerB).HorizontalLength<1e-6)
+                    {
+                        double t=(delta.X*db.Z-delta.Z*db.X)/cross,u=(da.X*delta.Z-da.Z*delta.X)/cross;
+                        if(t>=0&&u>=0){sharpCorner=(da*t).AddTo(start);segment=AlignmentSegment.Bezier(start,sharpCorner.Value,sharpCorner.Value,end);}
+                    }
                 }
                 var manual=junction.Corners.FirstOrDefault(c=>c.FromArm==a.Road.Id&&c.ToArm==b.Road.Id);
                 if(manual!=null)
@@ -100,10 +110,12 @@ namespace TrafficSim.Network
                 }
                 corners.Add(new JunctionCornerShape(a.Road.Id,b.Road.Id,segment));
                 int steps=Math.Min(128,Math.Max(16,(int)Math.Ceiling(length/0.5)));
-                for(int k=1;k<=steps;k++)curve.Add(Local(CurveMath.Evaluate(segment,k/(double)steps)));
+                if(sharpCorner.HasValue&&manual==null){curve.Add(Local(sharpCorner.Value));curve.Add(Local(end));}
+                else for(int k=1;k<=steps;k++)curve.Add(Local(CurveMath.Evaluate(segment,k/(double)steps)));
                 lines.Add(curve);points.AddRange(curve.Skip(1).Take(curve.Count-2));
             }
-            var outline=points.ToArray();
+            var outline=points.Where((p,i)=>i==0||Math.Abs(p.X-points[i-1].X)+Math.Abs(p.Y-points[i-1].Y)>1e-8).ToArray();
+            if(outline.Length>1&&Math.Abs(outline[0].X-outline[outline.Length-1].X)+Math.Abs(outline[0].Y-outline[outline.Length-1].Y)<1e-8)outline=outline.Take(outline.Length-1).ToArray();
             if(PlanarPolygons.Area(outline)<0)throw new ArgumentException("Niepoprawna kolejność obrysu wlotów.");
             var world=outline.Select(p=>new WorldPoint(p.X,0,p.Y)).ToArray();
             if(PolylineIntersections.HasSelfIntersection(world.Concat(new[]{world[0]}).ToArray(),true))throw new ArgumentException("Obrys wlotów przecina sam siebie. Zmień odległości lub kąty.");
@@ -165,7 +177,7 @@ namespace TrafficSim.Network
                     if(!PlanarPolygons.ContainsOrNear(coreBoundary.outline,new Point2d(sample.Point.X-origin.X,sample.Point.Z-origin.Z),0.005))throw new ArgumentException("Tor pasa wychodzi poza jezdnię. Zmień wloty lub zwiększ obszar skrzyżowania.");
                     int index=Math.Min((int)sample.Parameter,movement.Path.Segments.Count-1);double t=sample.Parameter-index;
                     var d=CurveMath.Derivative(movement.Path.Segments[index],t);var dd=CurveMath.SecondDerivative(movement.Path.Segments[index],t);double speed=d.HorizontalLength;
-                    if(speed<0.01||Math.Abs(d.X*dd.Z-d.Z*dd.X)/(speed*speed*speed)>1.0/MinimumMovementRadius)throw new ArgumentException("Tor zawiera zakręt ciaśniejszy niż 1 m lub punkt zatrzymania stycznej. Popraw uchwyty.");
+                    if(speed<0.00001)throw new ArgumentException("Tor zawiera punkt zatrzymania stycznej. Popraw uchwyty.");
                 }
                 paths.Add(movement.Id,axis);
             }
@@ -187,7 +199,7 @@ namespace TrafficSim.Network
                 {
                     var point=new Point2d(sample.Point.X-junction.Centre.X,sample.Point.Z-junction.Centre.Z);if(!PlanarPolygons.ContainsOrNear(carriagewayOutline,point,0.005))return false;
                     int index=Math.Min((int)sample.Parameter,movement.Path.Segments.Count-1);double t=sample.Parameter-index;var s=movement.Path.Segments[index];var d=CurveMath.Derivative(s,t);var dd=CurveMath.SecondDerivative(s,t);double speed=d.HorizontalLength;
-                    if(speed<0.01||Math.Abs(d.X*dd.Z-d.Z*dd.X)/(speed*speed*speed)>1.0/MinimumMovementRadius)return false;
+                    if(speed<0.00001)return false;
                 }
                 return true;
             }

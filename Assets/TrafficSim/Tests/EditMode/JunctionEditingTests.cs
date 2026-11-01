@@ -89,16 +89,16 @@ namespace TrafficSim.Tests
             Assert.That(plan.Junction.Arms.Count,Is.EqualTo(5));Assert.That(plan.Junction.Arms.Take(4),Is.EqualTo(junction.Arms));Assert.That(NetworkCompiler.Compile(plan.Apply(map,2)).ErrorCount,Is.Zero);
         }
         [Test]
-        public void AssistedFifthApproachExpandsTheDefaultTemplateWithoutLosingExistingArms()
+        public void AssistedFifthApproachPreservesExistingArmLayoutAndHistory()
         {
             var map=MapDocument.Create("Compact default");var initial=JunctionGenerator.Create(map,default,new JunctionSettings());Assert.That(initial.Valid,Is.True,initial.Error);
             map=map.WithEntities(initial.Roads.Cast<MapEntity>().Append(initial.Junction),1);
             var four=JunctionEditing.AddApproach(map,initial.Junction,new JunctionApproach(90,distance:35));map=four.Apply(map,2);var junction=four.Junction;
-            Assert.Throws<ArgumentException>(()=>JunctionEditing.AddApproach(map,junction,new JunctionApproach(45,distance:35)));
+            Assert.That(JunctionEditing.AddApproach(map,junction,new JunctionApproach(45,distance:35)).Junction.Arms.Count,Is.EqualTo(5));
             string before=MapJson.Serialize(map);var plan=JunctionEditing.AddApproach(map,junction,new JunctionApproach(45,distance:35),true);var next=plan.Apply(map,3);
             Assert.That(plan.Junction.Arms.Count,Is.EqualTo(5));Assert.That(plan.Junction.Arms.Take(4),Is.EqualTo(junction.Arms));
             Assert.That(plan.Junction.Settings.Approaches.Take(4).Select(a=>a.AngleDegrees),Is.EqualTo(junction.Settings.Approaches.Select(a=>a.AngleDegrees)));
-            Assert.That(plan.Junction.Settings.Approaches.All(a=>a.Distance>=35),Is.True);Assert.That(MapJson.Serialize(map),Is.EqualTo(before));Assert.That(NetworkCompiler.Compile(next).ErrorCount,Is.Zero);
+            Assert.That(plan.Junction.Settings.Approaches.Take(4).Select((a,i)=>a.Distance>=junction.Settings.Approaches[i].Distance).All(v=>v),Is.True);Assert.That(MapJson.Serialize(map),Is.EqualTo(before));Assert.That(NetworkCompiler.Compile(next).ErrorCount,Is.Zero);
             var history=new EditHistory(map);history.Execute("Expand",plan.Upserts.Select(e=>map.Entities.ContainsKey(e.Id)?EntityEdit.Update(e):EntityEdit.Create(e)),map.Revision);
             history.Undo();Assert.That(MapJson.Serialize(history.Document.WithEntities(history.Document.Entities.Values,map.Revision)),Is.EqualTo(before));history.Redo();Assert.That(NetworkCompiler.Compile(history.Document).ErrorCount,Is.Zero);
             var geometry=plan.Geometries[plan.Junction.Id];Assert.That(geometry.Paths.Keys,Is.EquivalentTo(plan.Junction.Movements.Select(m=>m.Id)));

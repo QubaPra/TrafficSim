@@ -79,7 +79,7 @@ namespace TrafficSim.Tests
         [Test]
         public void ImpossibleMultipleCrossingsAndCentralRulesDoNotPartiallyChangeTheMap()
         {
-            var map=MapDocument.Create("Reject");var a=Road(-5,-100,-5,100);var b=Road(5,-100,5,100);map=map.WithEntities(new[]{a,b},1);string original=MapJson.Serialize(map);
+            var map=MapDocument.Create("Reject");var a=Road(-3,-100,-3,100);var b=Road(3,-100,3,100);map=map.WithEntities(new[]{a,b},1);string original=MapJson.Serialize(map);
             Assert.Throws<ArgumentException>(()=>AutomaticJunctions.Propose(map,new[]{Road(-150,0,150,0)}));Assert.That(MapJson.Serialize(map),Is.EqualTo(original));
             var rule=new SpeedLimit(EntityId.New(),a.Id,null,100,new MeasuredValue(12,DataStatus.Default));map=map.WithEntities(new MapEntity[]{a,rule},2);original=MapJson.Serialize(map);
             Assert.Throws<ArgumentException>(()=>AutomaticJunctions.Propose(map,new[]{Road(-150,0,150,0)}));Assert.That(MapJson.Serialize(map),Is.EqualTo(original));

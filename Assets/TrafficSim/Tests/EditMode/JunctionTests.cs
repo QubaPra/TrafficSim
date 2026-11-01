@@ -120,7 +120,7 @@ namespace TrafficSim.Tests
         [Test]
         public void InvalidParametersDanglingReferencesAndDuplicateMovementIdsAreRejected()
         {
-            Assert.Throws<ArgumentException>(()=>new JunctionSettings(radius:5));Assert.Throws<ArgumentException>(()=>new JunctionSettings(lanesPerDirection:3));
+            Assert.Throws<ArgumentException>(()=>new JunctionSettings(radius:0));Assert.Throws<ArgumentException>(()=>new JunctionSettings(lanesPerDirection:3));
             var p=Create();Assert.Throws<ArgumentException>(()=>p.Source.WithEntities(new MapEntity[]{p.Junction},1));
             var bad=new Junction(p.Junction.Id,p.Junction.Centre,p.Junction.Settings,p.Junction.Arms,p.Junction.Movements.Concat(new[]{p.Junction.Movements[0]}));
             Assert.Throws<ArgumentException>(()=>p.Source.WithEntities(p.Roads.Cast<MapEntity>().Append(bad),1));

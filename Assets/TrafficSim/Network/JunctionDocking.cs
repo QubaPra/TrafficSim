@@ -31,14 +31,14 @@ namespace TrafficSim.Network
                 if(exit==otherExit||(own.Access&other.Access)==VehicleAccess.None)throw new ArgumentException("Połącz wyjście z wejściem o zgodnym dostępie.");
                 var desired=tf.Tangent*(target.End==RoadEnd.End?-1:1);var delta=Vector3d.Between(picked,destination);
                 double along=Vector3d.Dot(delta,frame.Tangent),side=Vector3d.Dot(delta,frame.Right);double length=settings.Approaches[index].Length+along;
-                if(Vector3d.Dot(frame.Tangent,desired)>1-1e-10&&Math.Abs(side)<0.001&&Math.Abs(delta.Y)<0.001&&length>=JunctionApproach.SocketLength&&length<=500)
+                if(!settings.BoundaryDriven&&Vector3d.Dot(frame.Tangent,desired)>1-1e-10&&Math.Abs(side)<0.001&&Math.Abs(delta.Y)<0.001&&length>=JunctionApproach.SocketLength&&length<=500)
                     settings=settings.WithApproach(index,settings.Approaches[index].With(length:length));
                 else
                 {
                     if(attached)
                     {
                         var right=new Vector3d(desired.Z,0,-desired.X);var end=(right*-frame.Section.Centre(frame.Index(socket.LaneId))).AddTo(destination);var start=(desired*-settings.Approaches[index].Length).AddTo(end);
-                        double yaw=settings.YawDegrees*Math.PI/180,angle=Math.Atan2(desired.Z,desired.X)-yaw;var deltaStart=Vector3d.Between(centre,start);double x=Math.Cos(yaw)*deltaStart.X+Math.Sin(yaw)*deltaStart.Z,z=-Math.Sin(yaw)*deltaStart.X+Math.Cos(yaw)*deltaStart.Z;var a=settings.Approaches[index];
+                        double yaw=settings.YawDegrees*Math.PI/180,angle=Math.Atan2(desired.Z,desired.X)-yaw;var deltaStart=Vector3d.Between(centre,settings.BoundaryDriven?end:start);double x=Math.Cos(yaw)*deltaStart.X+Math.Sin(yaw)*deltaStart.Z,z=-Math.Sin(yaw)*deltaStart.X+Math.Cos(yaw)*deltaStart.Z;var a=settings.Approaches[index];
                         if(Math.Abs(start.Y-settings.Height)>0.001)throw new ArgumentException("Podłączenie na innej wysokości wymaga drogi najazdowej.");
                         double distance=Math.Max(8,Math.Min(200,Vector3d.Dot(deltaStart,desired)));
                         settings=settings.WithApproach(index,a.With(angle:angle*180/Math.PI,distance:distance,offsetX:x-Math.Cos(angle)*distance,offsetZ:z-Math.Sin(angle)*distance));

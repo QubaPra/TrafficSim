@@ -33,15 +33,25 @@ namespace TrafficSim.App
             {
                 var basis = tool.Mode == RoadToolMode.Select ? tool.SelectedJunction?.Settings : tool.JunctionSettings;
                 if (basis == null) return true;
-                var approaches = Enumerable.Range(0,draft.Arms).Select(i => { var a = i < basis.Approaches.Count ? basis.Approaches[i] : new JunctionApproach(i * 360.0 / draft.Arms, distance:Math.Max(basis.Approaches.Average(a=>a.Distance),basis.Roundabout==null?1:basis.Roundabout.OuterRadius+2)); if (draft.Arms != basis.Approaches.Count) a = a.With(angle:i * 360.0 / draft.Arms); return a.Incoming+a.Outgoing == draft.Ports[i] ? a : a.With(incoming:draft.Ports[i]/2,outgoing:(draft.Ports[i]+1)/2); }).ToArray();
-                if (basis.Roundabout == null && Math.Abs(draft.Radius-basis.Approaches.Average(a=>a.Distance)) > .001)
-                    approaches = approaches.Select(a=>a.With(distance:Math.Max(1,a.Distance + draft.Radius-basis.Approaches.Average(a=>a.Distance)))).ToArray();
-                var round = basis.Roundabout?.With(radius:draft.Diameter/2,lanes:draft.RingLanes);
-                if(round!=null && tool.Mode==RoadToolMode.Select && round.OuterRadius>basis.Roundabout.OuterRadius)
-                    approaches=approaches.Select(a=>a.With(distance:a.Distance+round.OuterRadius-basis.Roundabout.OuterRadius)).ToArray();
-                if (round != null && tool.Mode != RoadToolMode.Select)
-                    approaches=approaches.Select(a=>a.With(distance:round.OuterRadius+2)).ToArray();
-                var settings = new JunctionSettings(round == null ? Math.Max(1,draft.Radius) : basis.Radius,basis.ApproachLength,basis.LaneWidth,basis.LanesPerDirection,basis.YawDegrees,basis.Height,approaches,round);
+                basis=basis.WithBoundaryDriven();
+                var values=basis.Approaches.Take(draft.Arms).ToList();
+                while(values.Count<draft.Arms)
+                {
+                    var sorted=values.Select(a=>(Math.Atan2(Math.Sin(a.AngleDegrees*Math.PI/180)*a.Distance+a.OffsetZ,Math.Cos(a.AngleDegrees*Math.PI/180)*a.Distance+a.OffsetX)*180/Math.PI+360)%360).OrderBy(a=>a).ToArray();
+                    int gap=Enumerable.Range(0,sorted.Length).OrderByDescending(i=>(sorted[(i+1)%sorted.Length]-sorted[i]+360)%360).First();
+                    double angle=(sorted[gap]+(sorted[(gap+1)%sorted.Length]-sorted[gap]+360)%360/2)%360;
+                    double distance=basis.Roundabout==null?basis.Approaches.Average(a=>a.Distance):basis.Roundabout.OuterRadius+2.25;
+                    values.Add(new JunctionApproach(angle,distance:distance));
+                }
+                var approaches=values.Select((a,i)=>a.Incoming+a.Outgoing==draft.Ports[i]?a:a.With(incoming:draft.Ports[i]/2,outgoing:(draft.Ports[i]+1)/2)).ToArray();
+                var round=basis.Roundabout?.With(lanes:draft.RingLanes);
+                if(tool.Mode!=RoadToolMode.Select)
+                {
+                    double reach=round==null?approaches.Max(a=>(a.Incoming+a.Outgoing)*a.LaneWidth/2+Math.Max(a.LeftShoulder,a.RightShoulder)):round.OuterRadius+2.25;
+                    approaches=approaches.Select(a=>a.With(distance:reach,offsetX:0,offsetZ:0)).ToArray();
+                }
+                var settings=new JunctionSettings(basis.Radius,basis.ApproachLength,basis.LaneWidth,basis.LanesPerDirection,basis.YawDegrees,basis.Height,approaches,round,basis.BoundaryDriven);
+                if(round==null&&(tool.Mode!=RoadToolMode.Select||draft.Arms!=basis.Approaches.Count))settings=JunctionTemplates.RegularBoundary(settings);
                 if (!tool.SetJunctionSettings(settings)) throw new ArgumentException(tool.Status);
                 observedJunction = tool.Mode == RoadToolMode.Select ? tool.SelectedJunction : null; bindingError = ""; return true;
             } catch (ArgumentException e) { bindingError = e.Message; return false; }
@@ -302,9 +312,7 @@ namespace TrafficSim.App
             else Number(selected, "Liczba pasów", "draftPortCount", draft.Ports[draft.SelectedPort], 1, 8, v => draft.Ports[draft.SelectedPort] = (int)v, integer: true);
             }
             var geometry = Section(parent, context == "island" ? "Wyspa ronda" : context == "corner" ? "Narożnik — uchwyty na mapie" : "Geometria");
-            Number(geometry, "Liczba wlotów", "draftArms", draft.Arms, 3, 6, v => { draft.Arms = (int)v; while (draft.Ports.Count < draft.Arms) draft.Ports.Add(2); while (draft.Ports.Count > draft.Arms) draft.Ports.RemoveAt(draft.Ports.Count - 1); }, integer: true);
-            if (round && (!onMap || context == "island")) Number(geometry, "Średnica wyspy", "draftDiameter", draft.Diameter, 1, 100, v => draft.Diameter = v, "m");
-            else if (!round && context != "movement") Number(geometry, "Rozmiar placu", "draftRadius", draft.Radius, 1, 100, v => draft.Radius = v, "m");
+            Number(geometry, "Liczba wlotów", "draftArms", draft.Arms, 3, 16, v => { draft.Arms = (int)v; while (draft.Ports.Count < draft.Arms) draft.Ports.Add(2); while (draft.Ports.Count > draft.Arms) draft.Ports.RemoveAt(draft.Ports.Count - 1); }, integer: true);
             if (paths && tool?.Mode == RoadToolMode.Select && tool.SelectedJunction != null)
             {
                 var j = tool.SelectedJunction;
