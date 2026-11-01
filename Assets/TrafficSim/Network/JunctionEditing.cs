@@ -137,18 +137,66 @@ namespace TrafficSim.Network
             var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,corners,source.Islands,source.Roundabout,source.Controls);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
+        private static JunctionSettings AccommodateNeighbours(JunctionSettings settings,WorldPoint centre,int selected)
+        {
+            int count=settings.Approaches.Count;var points=Enumerable.Range(0,count).Select(i=>settings.Portal(centre,i)).ToArray();var initial=points.ToArray();
+            var normals=Enumerable.Range(0,count).Select(settings.Outward).ToArray();bool changed=false;
+            for(int sweep=0;sweep<48;sweep++)
+            {
+                bool moved=false;
+                for(int i=0;i<count;i++)for(int j=0;j<count;j++)if(i!=j)
+                {
+                    var a=settings.Approaches[j];var tangent=new Vector3d(normals[j].Z,0,-normals[j].X);double half=(a.Incoming+a.Outgoing)*a.LaneWidth/2;
+                    double violation=new[]{-half-a.LeftShoulder,half+a.RightShoulder}.Max(side=>Vector3d.Dot(Vector3d.Between(points[i],(tangent*side).AddTo(points[j])),normals[i]));
+                    if(violation<=1e-6)continue;
+                    double distance=violation+.02;
+                    if(i==selected)
+                    {
+                        double component=Vector3d.Dot(tangent,normals[i]);Vector3d shift;
+                        if(Math.Abs(component)>.05)shift=tangent*(-distance/component);
+                        else
+                        {
+                            double outward=Vector3d.Dot(normals[j],normals[i]);if(outward>=-.05)throw new ArgumentException("Wloty o tym kierunku nie mieszczą się obok siebie.");
+                            shift=normals[j]*(-distance/outward);
+                        }
+                        points[j]=shift.AddTo(points[j]);
+                    }
+                    else points[i]=(normals[i]*distance).AddTo(points[i]);
+                    moved=changed=true;
+                }
+                if(!moved)
+                {
+                    if(!changed)return settings;
+                    double yaw=settings.YawDegrees*Math.PI/180,c=Math.Cos(yaw),sn=Math.Sin(yaw);
+                    return settings.WithApproaches(settings.Approaches.Select((a,i)=>
+                    {
+                        var delta=Vector3d.Between(initial[i],points[i]);return a.With(offsetX:a.OffsetX+c*delta.X+sn*delta.Z,offsetZ:a.OffsetZ-sn*delta.X+c*delta.Z);
+                    }));
+                }
+            }
+            throw new ArgumentException("Nie można rozsunąć sąsiednich wlotów bez ich nakładania.");
+        }
         private static JunctionEditPlan RebuildMovedApproach(MapDocument map,Junction source,int index,JunctionSettings settings,WorldPoint? centre=null)
         {
-            try{return Rebuild(map,source,settings,centre:centre);}
-            catch(ArgumentException)
+            var author=source.Roundabout==null&&settings.BoundaryDriven?new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,Array.Empty<JunctionCorner>(),source.Islands,source.Roundabout,source.Controls):source;
+            JunctionEditPlan Build(MapDocument document,JunctionSettings candidate)=>Rebuild(document,source,candidate,authoring:author,centre:centre);
+            ArgumentException failure;
+            try{return Build(map,settings);}catch(ArgumentException e){failure=e;}
+            if(settings.BoundaryDriven&&source.Roundabout==null)
             {
-                var arm=source.Arms[index];
-                var detached=map.Entities.Values.OfType<LaneConnection>().Where(c=>c.From.RoadId==arm&&c.From.End==RoadEnd.End||c.To.RoadId==arm&&c.To.End==RoadEnd.End).Select(c=>c.Id).ToHashSet();
-                if(detached.Count==0)throw;
-                var isolated=map.WithEntities(map.Entities.Values.Where(e=>!detached.Contains(e.Id)),map.Revision);
-                var plan=Rebuild(isolated,source,settings,centre:centre);
-                return new JunctionEditPlan(map,plan.Junction,plan.Upserts,plan.Deletes.Concat(detached),plan.Summary+" Rozłączono niedopasowane zewnętrzne połączenia przesuwanego wlotu.",plan.Geometries.ToDictionary(p=>p.Key,p=>p.Value),plan.Remapping);
+                try
+                {
+                    var adjusted=AccommodateNeighbours(settings,centre??source.Centre,index);
+                    if(!ReferenceEquals(adjusted,settings)){settings=adjusted;return Build(map,settings);}
+                }
+                catch(ArgumentException e){failure=e;}
             }
+            var arm=source.Arms[index];
+            var detached=map.Entities.Values.OfType<LaneConnection>().Where(c=>c.From.RoadId==arm&&c.From.End==RoadEnd.End||c.To.RoadId==arm&&c.To.End==RoadEnd.End).Select(c=>c.Id).ToHashSet();
+            if(detached.Count==0)throw failure;
+            var isolated=map.WithEntities(map.Entities.Values.Where(e=>!detached.Contains(e.Id)),map.Revision);
+            var plan=Build(isolated,settings);
+            return new JunctionEditPlan(map,plan.Junction,plan.Upserts,plan.Deletes.Concat(detached),plan.Summary+" Rozłączono niedopasowane zewnętrzne połączenia przesuwanego wlotu.",plan.Geometries.ToDictionary(p=>p.Key,p=>p.Value),plan.Remapping);
         }
         private static (JunctionSettings settings,WorldPoint centre) FitBoundaryRoundabout(WorldPoint centre,JunctionSettings settings)
         {

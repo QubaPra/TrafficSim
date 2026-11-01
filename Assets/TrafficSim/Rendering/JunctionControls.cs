@@ -54,8 +54,6 @@ namespace TrafficSim.Rendering
                     }
                     if((mode==JunctionControlMode.Ring||mode==JunctionControlMode.Context)&&junction.Roundabout!=null)
                     {var curve=new RoundaboutCurve(junction.Settings);for(int i=0;i<8;i++){var p=curve.At(i*Math.PI/4,0).point;Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.RingShape,new WorldPoint(junction.Centre.X+p.X,junction.Centre.Y+0.15,junction.Centre.Z+p.Y),segment:i));}}
-                    if((mode==JunctionControlMode.Corners||mode==JunctionControlMode.Context)&&junction.Roundabout==null)foreach(var c in geometry.Corners)
-                    {Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.CornerFirst,c.Curve.Control1,from:c.FromArm,to:c.ToArm));Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.CornerSecond,c.Curve.Control2,from:c.FromArm,to:c.ToArm));}
                     if(mode==JunctionControlMode.Movement&&movement.HasValue)
                     {
                         var path=junction.Movements.FirstOrDefault(m=>m.Id==movement)?.Path;

@@ -292,4 +292,17 @@ Nie ma wystających dróg dojazdowych: w trybie BoundaryDriven techniczne odcink
 Zgodnie z prośbą wyłączono automatyczne reguły/znaki nowych rond i renderowanie znaków na samym rondzie. UI nie pozwala teraz dodawać na nim znaków pierwszeństwa/STOP. Istniejące zapisane reguły zachowano jako dane; docelowe znaki na dołączonych drogach są dalszym zakresem. Wcześniejsze robocze zmiany geometrii rond pozostają nieodebrane i nie są w tym kroku rozwijane.
 
 Weryfikacja: 31/31 testów BoundaryJunctionTests, w tym foremne figury 4–16 wlotów, prostopadłe zaczepy, łuki po przesunięciu, minimalne automatyczne X, trwałość, dopasowanie i rozłączanie. 17/17 testów reguł znaków. Kompilacja czysta. Nie powtarzano pełnej regresji modelu ani scenariuszy interakcyjnych w Play Mode; wcześniejszy szerszy raport i jego nieodebrane korekty należą do trwającej całości przebudowy.
-`nCheckpoint użytkownika: wdrożenie robocze, lekko niestabilne i niepełne. Zmiana liczby wlotów działa, lecz przesuwanie/obrót wymaga dopracowania kolizji z sąsiednimi wlotami. Zgłoszony błąd konsoli wymaga diagnostyki. Nie jest to zakończone zadanie.
+
+Checkpoint użytkownika: wdrożenie robocze, lekko niestabilne i niepełne. Zmiana liczby wlotów działa, lecz przesuwanie/obrót wymaga dopracowania kolizji z sąsiednimi wlotami. Zgłoszony błąd konsoli wymaga diagnostyki. Nie jest to zakończone zadanie.
+
+
+### Checkpoint i asysta sąsiadów — do oceny
+
+Na prośbę użytkownika zapisano `43f1cb8` jako WIP: niestabilne i niepełne wdrożenie, wymagające poprawek przesuwania/obrotu. Następna korekta usuwa uchwyty narożników z JunctionControls. Przy edycji wlotów zwykłego skrzyżowania narożniki są wyliczane automatycznie; wcześniejsze ręczne nadpisania narożników są resetowane w tej samej transakcji.
+
+Gdy zwykła przebudowa nie działa, AccommodateNeighbours wykonuje ograniczone projekcje przekrojów na warunki nieprzecinania. Wybrany wlot zachowuje dokładny punkt i kierunek. Pozostałe przesuwają się na zewnątrz albo wzdłuż przekroju, gdy wymaga tego nieruchomy wybrany bok. Korekta obejmuje tylko wykryte kolizje, z technicznym marginesem 2 cm i limitem 48 przebiegów. To lokalna asysta, nie globalne optimum odległości. Rebuild nadal atomowo dopasowuje podłączone drogi i zachowuje ich dalsze końce. Pozostają walidacje obrysu, torów i kolizji; skrajne obroty około ±60° w minimalnym kwadracie nadal mogą być odrzucone ze względu na tor wychodzący poza jezdnię.
+
+Zgłoszony błąd konsoli zidentyfikowano jako InvalidOperationException generatora miniatury x-22. Zwiększano szerokość do 2+2 bez dostosowania granicy placu. Miniatura korzysta teraz z RegularBoundary po ustaleniu przekroju; błędne wydłużanie technicznych wlotów na 10 m usunięto. Sprawdzono bezpośrednio Example(x-22): poprawny przekrój i półszerokość 7,75 m. Nie czyszczono konsoli ani nie tłumiono wyjątków.
+
+38 testów BoundaryJunctionTests przechodzi. Nowe regresje obejmują obroty ±20°/±40°, przesunięcia boczne ±5 m, zachowanie wskazanej pozycji/kąta, nieruchome niepotrzebne wloty, historię oraz dopasowanie drogi sąsiada z zachowaniem jej dalszego końca. Nowe poprawki czekają na ocenę i nie są objęte checkpointem WIP.
+Korekta dokowania do granicy: AutomaticJunctions pomija końcówkę zgodną z istniejącym zewnętrznym zaczepem pasa (pozycja, styczna, przeciwne role i wspólny dostęp). Nie interpretuje jej jako dodawania nowego wlotu, choć leży na obrysie placu. 40 przypadków BoundaryJunctionTests i 12 AutomaticJunctionTests przechodzi; kompilacja i wejście/wyjście z Play Mode bez błędów/ostrzeżeń.

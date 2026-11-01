@@ -82,6 +82,16 @@ namespace TrafficSim.Network
                     foreach(double s in new[]{0.0,a.Length})
                     {
                         var end=a.PointAt(a.ParameterAtStation(s));if(Vector3d.Between(end,junction.Centre).Length>radius||Math.Abs(end.Y-junction.Centre.Y)>0.1)continue;
+                        var ownEnd=s==0?RoadEnd.Start:RoadEnd.End;var ownFrame=new RoadEndpointEditing.EndFrame(road,ownEnd);
+                        bool docking=junction.Arms.Any(arm=>
+                        {
+                            var peer=roads[arm];var port=new RoadEndpointEditing.EndFrame(peer,RoadEnd.End);
+                            if(Vector3d.Dot(ownFrame.Tangent,port.Tangent)*(ownEnd==RoadEnd.End?-1:1)<.999)return false;
+                            return road.Lanes.Where(l=>l.IsTrafficLane&&ownFrame.Section.Widths[ownFrame.Index(l.Id)]>.1).Any(l=>peer.Lanes.Where(other=>other.IsTrafficLane&&port.Section.Widths[port.Index(other.Id)]>.1).Any(other=>
+                                ((l.Direction==LaneDirection.AlongAlignment)==(ownEnd==RoadEnd.End))!=(other.Direction==LaneDirection.AlongAlignment)&&
+                                (l.Access&other.Access)!=VehicleAccess.None&&Vector3d.Between(ownFrame.Port(l.Id),port.Port(other.Id)).Length<.01));
+                        });
+                        if(docking)continue;
                         var geometry=JunctionGeometry.Build(junction,roads);var local=geometry.Outline.Select(v=>new Point2d(v.X-junction.Centre.X,v.Z-junction.Centre.Z)).ToArray();
                         if(!LassoGeometry.Contains(local,new Point2d(end.X-junction.Centre.X,end.Z-junction.Centre.Z)))continue;
                         if(junction.Roundabout!=null)throw new ArgumentException("Dołącz drogę do wolnego zewnętrznego zaczepu ronda. Automatyczne wpinanie w pierścień wymaga osobnej przebudowy.");var crossing=crossings.FirstOrDefault(c=>c.Existing?.Id==junction.Id);if(crossing==null){crossing=new Crossing{Point=junction.Centre,Existing=junction};crossings.Add(crossing);}

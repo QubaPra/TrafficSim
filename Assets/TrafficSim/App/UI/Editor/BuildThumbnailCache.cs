@@ -73,8 +73,7 @@ namespace TrafficSim.BuildUi.Editor
                 int index = round ? name == "r-22" ? 4 : 3 : name.StartsWith("t-", StringComparison.Ordinal) ? 0 : 1;
                 var settings = JunctionTemplates.CreateBoundary(index);
                 if (name == "x-22") settings = settings.WithApproaches(settings.Approaches.Select(a => a.With(incoming: 2, outgoing: 2)));
-                // Short actual approach roads make the port directions legible in a thumbnail.
-                settings = settings.WithApproaches(settings.Approaches.Select(a => a.With(length: 10)));
+                if(!round) settings=JunctionTemplates.RegularBoundary(settings);
                 var proposal = JunctionGenerator.Create(empty, default, settings);
                 if (!proposal.Valid) throw new InvalidOperationException(name + ": " + proposal.Error);
                 var entities = proposal.Roads.Cast<MapEntity>().Append(proposal.Junction);

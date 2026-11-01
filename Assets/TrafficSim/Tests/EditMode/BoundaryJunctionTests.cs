@@ -95,6 +95,37 @@ namespace TrafficSim.Tests
             var history=new TrafficSim.Commands.EditHistory(map);history.Execute("Move and detach",edit.Deletes.Select(TrafficSim.Commands.EntityEdit.Delete).Concat(edit.Upserts.Select(e=>map.Entities.ContainsKey(e.Id)?TrafficSim.Commands.EntityEdit.Update(e):TrafficSim.Commands.EntityEdit.Create(e))),map.Revision);
             history.Undo();Assert.That(history.Document.Entities[j.Id],Is.SameAs(j));Assert.That(links.All(l=>history.Document.Entities.ContainsKey(l.Id)),Is.True);history.Redo();Assert.That(links.Any(l=>history.Document.Entities.ContainsKey(l.Id)),Is.False);
         }
+        [TestCase(-40d)][TestCase(-20d)][TestCase(20d)][TestCase(40d)]
+        public void RotatingCrowdedSideMovesNeighboursAndKeepsRequestedPortal(double angle)
+        {
+            var map=Create(1,out var j);var before=MapJson.Serialize(map);var portal=j.Settings.Portal(j.Centre,1);double radians=angle*Math.PI/180;
+            var target=new WorldPoint(portal.X+8*Math.Cos(radians),0,portal.Z+8*Math.Sin(radians));var plan=JunctionEditing.MoveApproach(map,j,1,target,true);var next=plan.Apply(map,2);var node=plan.Junction;
+            Assert.That(Vector3d.Between(node.Settings.Portal(node.Centre,1),portal).Length,Is.LessThan(.001));Assert.That(node.Settings.Approaches[1].AngleDegrees,Is.EqualTo((angle+360)%360).Within(.001));
+            var moved=Enumerable.Range(0,4).Where(i=>i!=1).Select(i=>Vector3d.Between(node.Settings.Portal(node.Centre,i),j.Settings.Portal(j.Centre,i)).Length).ToArray();Assert.That(moved.Any(d=>d>.001),Is.True);Assert.That(moved.Min(),Is.LessThan(.001),"Unnecessary neighbours stay still.");
+            Assert.That(MapJson.Serialize(map),Is.EqualTo(before));Assert.That(NetworkCompiler.Compile(next).Snapshot,Is.Not.Null);
+            var history=new TrafficSim.Commands.EditHistory(map);history.Execute("Rotate with neighbours",plan.Deletes.Select(TrafficSim.Commands.EntityEdit.Delete).Concat(plan.Upserts.Select(e=>map.Entities.ContainsKey(e.Id)?TrafficSim.Commands.EntityEdit.Update(e):TrafficSim.Commands.EntityEdit.Create(e))),map.Revision);history.Undo();Assert.That(history.Document.Entities[j.Id],Is.SameAs(j));history.Redo();Assert.That(((Junction)history.Document.Entities[j.Id]).Settings.Approaches[1].AngleDegrees,Is.EqualTo(node.Settings.Approaches[1].AngleDegrees));
+        }
+        [TestCase(-5d)][TestCase(5d)]
+        public void SlidingSideExpandsOnlyTheNecessaryNeighbours(double shift)
+        {
+            var map=Create(1,out var j);var point=j.Settings.Portal(j.Centre,1);var target=new WorldPoint(point.X,point.Y,point.Z+shift);var plan=JunctionEditing.MoveApproach(map,j,1,target,false);var node=plan.Junction;
+            Assert.That(Vector3d.Between(node.Settings.Portal(node.Centre,1),target).Length,Is.LessThan(.001));Assert.That(Enumerable.Range(0,4).Any(i=>i!=1&&Vector3d.Between(node.Settings.Portal(node.Centre,i),j.Settings.Portal(j.Centre,i)).Length>.001),Is.True);Assert.That(NetworkCompiler.Compile(plan.Apply(map,2)).Snapshot,Is.Not.Null);
+        }
+        [Test]
+        public void AccommodationRetargetsTheNeighboursAttachedRoadWithoutMovingItsFarEnd()
+        {
+            var map=Create(1,out var j);var arm=(Road)map.Entities[j.Arms[3]];var end=new RoadEndpointEditing.EndFrame(arm,RoadEnd.End);var profile=RoadProfiles.Continuation(arm,false,end.Axis.Length).Instantiate();var far=(end.Tangent*60).AddTo(end.Point);
+            var access=profile.Apply(RoadAuthoring.Segment(EntityId.New(),"Neighbour access",AlignmentSegment.Line(end.Point,far),profile.Lanes,0,0));var roads=map.Entities.Values.OfType<Road>().Append(access).ToArray();var links=new RoadPorts(roads,junctions:new[]{j}).Connections(Array.Empty<LaneConnection>(),new[]{access.Id}.ToHashSet());map=map.WithEntities(map.Entities.Values.Append(access).Concat(links),2);
+            var at=j.Settings.Portal(j.Centre,1);double angle=30*Math.PI/180;var aim=new WorldPoint(at.X+8*Math.Cos(angle),0,at.Z+8*Math.Sin(angle));var plan=JunctionEditing.MoveApproach(map,j,1,aim,true);var next=plan.Apply(map,3);var road=(Road)next.Entities[access.Id];var moved=new RoadEndpointEditing.EndFrame(road,RoadEnd.Start).Point;
+            Assert.That(Vector3d.Between(moved,end.Point).Length,Is.GreaterThan(.001));Assert.That(Vector3d.Between(moved,plan.Junction.Settings.Portal(plan.Junction.Centre,3)).Length,Is.LessThan(.001));Assert.That(Vector3d.Between(new RoadEndpointEditing.EndFrame(road,RoadEnd.End).Point,far).Length,Is.LessThan(.001));Assert.That(NetworkCompiler.Compile(next).Snapshot,Is.Not.Null);
+        }
+        [TestCase(0)][TestCase(1)]
+        public void BuildingRoadAtBoundaryPortalDoesNotCreateAnotherApproach(int template)
+        {
+            var map=Create(template,out var j);var arm=(Road)map.Entities[j.Arms[1]];var at=new RoadEndpointEditing.EndFrame(arm,RoadEnd.End);var profile=RoadProfiles.Continuation(arm,false,at.Axis.Length).Instantiate();var access=profile.Apply(RoadAuthoring.Segment(EntityId.New(),"Continue",AlignmentSegment.Line(at.Point,(at.Tangent*40).AddTo(at.Point)),profile.Lanes,0,0));
+            Assert.That(AutomaticJunctions.Propose(map,new[]{access}),Is.Null);
+            var proposal=RoadBuildProposal.Evaluate(map,_=>new[]{access},default,automaticJunctions:true);Assert.That(proposal.Valid,Is.True,proposal.Error);Assert.That(proposal.Junctions,Is.Null);Assert.That(map.Entities[j.Id],Is.SameAs(j));
+        }
         [Test]
         public void BoundaryJunctionCannotLoseItsThirdApproach()
         {var map=Create(0,out var j);Assert.Throws<ArgumentException>(()=>JunctionEditing.RemoveApproach(map,j,0));}
