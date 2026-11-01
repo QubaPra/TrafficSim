@@ -252,3 +252,23 @@ Zaakceptowane podglądy, fokus, skala znaków oraz przejścia przez zgodne styki
 STOP, znaki pierwszeństwa/ustąpienia, zestawy z C-12, D-6 i sygnalizatory mają szare pionowe słupki o szerokości 0,07 m, tak jak dotychczasowe znaki prędkości/obszarowe. Słupki uwzględniają wysokość drogi, floating origin i widoczność poziomu; wspólne renderery pokazują je również w podglądach. Mesh P-14 jest zwalniany wraz z widokiem.
 
 Zgodnie z aktualną preferencją użytkownika weryfikacja obejmuje kompilację i bieżącą konsolę oraz samo wejście/wyjście z Play Mode, bez odtwarzania scenariuszy interakcyjnych. Zero błędów i ostrzeżeń; wygląd P-14 i słupków pozostaje do ręcznej oceny.
+
+
+### Wspólne wielopasowe punkty ruchu — do oceny
+
+P-14 i słupki zaakceptowano oraz zapisano w `f211e8e`. Kolejny krok naprawia nadawanie wagi nieistniejącej roli podczas umieszczania punktu na jednokierunkowym końcu. Nowe UI stosuje jedną wagę punktu i wyprowadza role z czynnych wolnych pasów. Dodano obsługę wolnych zewnętrznych końców wlotów, zachowując zakaz spawnów wewnątrz skrzyżowania i obwiedni ronda.
+
+Renderowanie zastępuje zbiorczą tabliczkę kołami +/− leżącymi na rzeczywistych końcach pasów. Wszystkie koła rejestrują jeden cel wyboru, jedno ID i wspólne właściwości. Zmiana połączeń odświeża także zbiór kółek, nawet jeśli obiekt drogi i ważność punktu pozostają takie same. Nie zmieniono formatu mapy ani nie wprowadzono wag per pas. Kontrakt przyszłej emisji i wyboru celu opisuje `TRAFFIC_BOUNDARIES.md`.
+
+30 testów modułu przechodzi. Weryfikacja Play Mode ograniczona do wejścia/wyjścia i bieżącej konsoli, zgodnie z preferencją użytkownika; wygląd i interakcje pozostają do ręcznej oceny.
+
+
+Korekta do wspólnych punktów: częściowe podłączenie końca 1+1 nie unieważnia pozostałej roli. Wagi są zachowywane w mapie, a niedostępna wskutek podłączenia rola otrzymuje efektywną wagę 0 w snapshotcie (kompilator v18). UI odczytuje wagę pozostałej wolnej roli. Regresja obejmuje podłączenie obu kierunków osobno, zapis/odczyt oraz undo/redo.
+
+Weryfikacja korekty częściowego podłączenia: 32/32 przypadki modułu; kompilacja i konsola po wejściu/wyjściu z Play Mode bez błędów i ostrzeżeń. Bez odtwarzania interakcji w Play Mode.
+
+
+Korekta pełnego podłączenia: transakcja edycji usuwa wspólny punkt, gdy jego ostatni wolny pas otrzyma kontynuację. Częściowe podłączenie zachowuje punkt dla pozostałych wolnych pasów. Undo/redo obejmuje połączenia i usunięcie punktu razem. Wczytane nieprawidłowe szkice nie są automatycznie czyszczone. Ta zasada zastępuje wcześniejsze pozostawianie czerwonego punktu po pełnym przedłużeniu. Weryfikacja: 33 testy modułu, kompilacja i konsola wejścia/wyjścia z Play Mode bez błędów/ostrzeżeń.
+
+
+Na życzenie użytkownika przywrócono interaktywny przekrój zaznaczonej drogi w panelu właściwości. Kliknięcie pasa lub granicy oznakowania wybiera właściwy element tak samo jak w szablonie; zastępuje pomocniczą listę „Pas na mapie”. Pozostałe podglądy istniejących obiektów pozostają bez zmian.

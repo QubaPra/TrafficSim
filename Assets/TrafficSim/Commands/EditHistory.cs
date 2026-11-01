@@ -104,6 +104,14 @@ namespace TrafficSim.Commands
             if (count == 0) throw new ArgumentException("An empty transaction has no effect.");
             var before = Document;
             var after = before.WithEntities(candidate.Values, checked(before.Revision + 1));
+            // Remove a cap only when this edit has connected its last available lane.
+            var completed=after.Entities.Values.OfType<TrafficBoundary>().Where(boundary=>
+            {
+                if(!before.Entities.TryGetValue(boundary.Id,out var old)||old is not TrafficBoundary previous)return false;
+                var was=TrafficBoundaries.Describe(before,previous);var now=TrafficBoundaries.Describe(after,boundary);
+                return was.Sources.Count+was.Destinations.Count>0&&now.Sources.Count+now.Destinations.Count==0;
+            }).Select(b=>b.Id).ToHashSet();
+            if(completed.Count>0)after=after.WithEntities(after.Entities.Values.Where(e=>!completed.Contains(e.Id)),after.Revision);
             return Publish(description, before, after);
         }
 

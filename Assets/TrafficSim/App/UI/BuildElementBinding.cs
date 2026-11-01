@@ -107,6 +107,15 @@ namespace TrafficSim.App
                     var existing=tool.SignalHeads.SingleOrDefault(h=>h.Kind==signalKind&&h.Target==target&&h.Stage==0);
                     placed=new SignalHead(existing?.Id??EntityId.New(),signalKind,target,0,GroupId,Aspect,draft.ArrowPresent,draft.ArrowPresent&&draft.ArrowOn);SaveElements(new[]{placed});ownerId=draft.Pedestrian?((PedestrianCrossing)app.Document.Entities[target]).RoadId:node.Id;kind=PickKind.Signal;
                 }
+                else if(draft.Page=="spawns"||draft.Id=="spawn")
+                {
+                    if(road==null&&node!=null)road=(Road)app.Document.Entities[Arm()];
+                    if(road==null)throw new ArgumentException("Wskaż koniec odcinka drogi.");
+                    var axis=AlignmentTable.Build(road.Alignment,road.Elevation);double station=axis.StationAtParameter(axis.NearestParameter(point));
+                    var end=node!=null?RoadEnd.End:station<axis.Length/2?RoadEnd.Start:RoadEnd.End;
+                    var old=app.Document.Entities.Values.OfType<TrafficBoundary>().SingleOrDefault(b=>b.RoadId==road.Id&&b.End==end);
+                    placed=TrafficBoundaries.WithWeight(app.Document,road.Id,end,draft.Weight,old?.Id,old?.Name??"Punkt ruchu");SaveElements(new[]{placed});ownerId=road.Id;kind=PickKind.Boundary;
+                }
                 else
                 {
                     if(road==null||node!=null)throw new ArgumentException("Wskaż zwykły odcinek drogi poza placem skrzyżowania.");
@@ -129,9 +138,7 @@ namespace TrafficSim.App
                     }
                     else
                     {
-                        var end=station<axis.Length/2?RoadEnd.Start:RoadEnd.End;
-                        var old=app.Document.Entities.Values.OfType<TrafficBoundary>().SingleOrDefault(b=>b.RoadId==road.Id&&b.End==end);
-                        placed=new TrafficBoundary(old?.Id??EntityId.New(),road.Id,end,old?.Name??"Punkt ruchu",draft.Weight,draft.Weight);SaveElements(new[]{placed});kind=PickKind.Boundary;
+                        throw new ArgumentException("Nieobsługiwany szablon elementu.");
                     }
                 }
                 if(planningElement)return;
@@ -148,7 +155,7 @@ namespace TrafficSim.App
             if(item is RoadSign board)draft.End=board.End;
             if(item is SpeedLimit speed){draft.Speed=(float)((speed.MetresPerSecond.Value??0)*3.6);draft.End=speed.Kind==SpeedRuleKind.End;if(!speed.ShowNumber)draft.Speed=0;}
             if(item is PedestrianCrossing crossing){draft.CrossingWidth=(float)crossing.Width;draft.WithSignal=tool.SignalHeads.Any(h=>h.Kind==SignalKind.Pedestrian&&h.Target==crossing.Id);}
-            if(item is TrafficBoundary boundary)draft.Weight=(float)(boundary.SourceWeight>0?boundary.SourceWeight:boundary.DestinationWeight);
+            if(item is TrafficBoundary boundary){var geometry=TrafficBoundaries.Describe(app.Document,boundary);draft.Weight=(float)(geometry.Sources.Count>0?boundary.SourceWeight:boundary.DestinationWeight);}
             if(item is SignalHead head){var aspect=head.Aspect;draft.Signal=aspect==SignalAspect.RedYellow?"redYellow":aspect.ToString().ToLowerInvariant();draft.Group=head.Group?.ToString()??"";draft.Pedestrian=head.Kind==SignalKind.Pedestrian;draft.ArrowPresent=head.RightArrowPresent;draft.ArrowOn=head.RightArrowOn;}
             if(control!=null)draft.End=control.Priority==JunctionPriority.Unspecified;
             Render();
@@ -162,7 +169,7 @@ namespace TrafficSim.App
                 if(item is RoadSign board)SaveElements(new[]{new RoadSign(board.Id,board.RoadId,board.Station,board.Direction,board.Kind,draft.End)});
                 else if(item is SpeedLimit s){if(!tool.ChangeSpeedSign(new SpeedLimit(s.Id,s.RoadId,s.LaneId,s.StationMetres,new MeasuredValue(Math.Max(5,draft.Speed)/3.6,DataStatus.Manual),draft.End?SpeedRuleKind.End:SpeedRuleKind.Limit,s.Direction,s.VisualAlong,s.VisualSide,draft.Speed>0)))throw new ArgumentException(tool.Status);}
                 else if(item is PedestrianCrossing c){var next=new PedestrianCrossing(c.Id,c.RoadId,c.Station,draft.CrossingWidth,c.Refuge);SaveElements(CrossingValues(next),draft.WithSignal?null:tool.SignalHeads.Where(h=>h.Kind==SignalKind.Pedestrian&&h.Target==c.Id).Select(h=>h.Id));}
-                else if(item is TrafficBoundary b){var g=TrafficBoundaries.Describe(app.Document,b);SaveElements(new[]{new TrafficBoundary(b.Id,b.RoadId,b.End,b.Name,g.Sources.Count>0?draft.Weight:b.SourceWeight,g.Destinations.Count>0?draft.Weight:b.DestinationWeight)});}
+                else if(item is TrafficBoundary b)SaveElements(new[]{TrafficBoundaries.WithWeight(app.Document,b.RoadId,b.End,draft.Weight,b.Id,b.Name)});
                 else if(item is SignalHead h){
                     SaveElements(new[]{new SignalHead(h.Id,h.Kind,h.Target,h.Stage,GroupId,Aspect,draft.ArrowPresent,draft.ArrowPresent&&draft.ArrowOn)});
                 }

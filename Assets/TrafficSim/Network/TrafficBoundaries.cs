@@ -45,7 +45,7 @@ namespace TrafficSim.Network
         public IReadOnlyList<int> SourceLanes { get; }
         public IReadOnlyList<int> DestinationLanes { get; }
         internal CompiledTrafficBoundary(BoundaryGeometry geometry,IReadOnlyDictionary<EntityId,int> lanes)
-        {var b=geometry.Boundary;Id=b.Id;RoadId=b.RoadId;End=b.End;Name=b.Name;Point=geometry.Frame.Point;SourceWeight=b.SourceWeight;DestinationWeight=b.DestinationWeight;SourceLanes=Array.AsReadOnly(geometry.Sources.Select(p=>lanes[p.LaneId]).ToArray());DestinationLanes=Array.AsReadOnly(geometry.Destinations.Select(p=>lanes[p.LaneId]).ToArray());}
+        {var b=geometry.Boundary;Id=b.Id;RoadId=b.RoadId;End=b.End;Name=b.Name;Point=geometry.Frame.Point;SourceWeight=geometry.Sources.Count>0?b.SourceWeight:0;DestinationWeight=geometry.Destinations.Count>0?b.DestinationWeight:0;SourceLanes=Array.AsReadOnly(geometry.Sources.Select(p=>lanes[p.LaneId]).ToArray());DestinationLanes=Array.AsReadOnly(geometry.Destinations.Select(p=>lanes[p.LaneId]).ToArray());}
     }
     public readonly struct TrafficChoice
     {
@@ -55,14 +55,22 @@ namespace TrafficSim.Network
     }
     public static class TrafficBoundaries
     {
+        /// <summary>One editor weight belongs to the whole endpoint, never to an individual lane.</summary>
+        public static TrafficBoundary WithWeight(MapDocument map,EntityId roadId,RoadEnd end,double weight,EntityId? id=null,string name="Punkt ruchu")
+        {
+            var probe=new TrafficBoundary(id??EntityId.New(),roadId,end,name,0,0);var geometry=Describe(map,probe);
+            if(!geometry.Valid)throw new ArgumentException(geometry.Error);
+            return new TrafficBoundary(probe.Id,roadId,end,name,geometry.Sources.Count>0?weight:0,geometry.Destinations.Count>0?weight:0);
+        }
         public static BoundaryGeometry Describe(MapDocument map,TrafficBoundary boundary)
         {
             var road=(Road)map.Entities[boundary.RoadId];var frame=new RoadEndpointEditing.EndFrame(road,boundary.End);double station=boundary.End==RoadEnd.Start?0:frame.Axis.Length;var occupied=map.Entities.Values.OfType<LaneConnection>().SelectMany(c=>new[]{c.From,c.To}).Where(e=>e.RoadId==road.Id&&e.End==boundary.End).Select(e=>e.LaneId).ToHashSet();var lanes=road.Lanes.Where(l=>l.IsTrafficLane&&l.WidthAt(station,frame.Axis.Length)>=0.1&&!occupied.Contains(l.Id)).ToArray();
             var sources=lanes.Where(l=>(l.Direction==LaneDirection.AlongAlignment)==(boundary.End==RoadEnd.Start)).Select(l=>new LaneEndpoint(road.Id,l.Id,boundary.End)).ToArray();var destinations=lanes.Where(l=>(l.Direction==LaneDirection.AlongAlignment)!=(boundary.End==RoadEnd.Start)).Select(l=>new LaneEndpoint(road.Id,l.Id,boundary.End)).ToArray();string error=null;
-            if(JunctionRules.Owner(map,road.Id)!=null)error="Umieść punkt na końcu zwykłej drogi dojazdowej, poza skrzyżowaniem lub rondem.";
+            var owner=JunctionRules.Owner(map,road.Id);
+            if(owner!=null&&(!owner.Arms.Contains(road.Id)||boundary.End!=RoadEnd.End))error="Punkt ruchu można umieścić na zewnętrznym końcu wlotu, poza wnętrzem skrzyżowania lub obwiednią ronda.";
             else if(lanes.Length==0)error="Brak wolnych czynnych pasów na tym końcu. Przenieś punkt na koniec sieci lub go usuń.";
-            else if(boundary.SourceWeight>0&&sources.Length==0)error="Ten koniec nie ma pasa wjazdu do sieci. Waga źródła musi wynosić 0.";
-            else if(boundary.DestinationWeight>0&&destinations.Length==0)error="Ten koniec nie ma pasa wyjazdu z sieci. Waga celu musi wynosić 0.";
+            else if(boundary.SourceWeight>0&&sources.Length==0&&!road.Lanes.Any(l=>l.IsTrafficLane&&l.WidthAt(station,frame.Axis.Length)>=.1&&(l.Direction==LaneDirection.AlongAlignment)==(boundary.End==RoadEnd.Start)))error="Ten koniec nie ma pasa wjazdu do sieci. Waga źródła musi wynosić 0.";
+            else if(boundary.DestinationWeight>0&&destinations.Length==0&&!road.Lanes.Any(l=>l.IsTrafficLane&&l.WidthAt(station,frame.Axis.Length)>=.1&&(l.Direction==LaneDirection.AlongAlignment)!=(boundary.End==RoadEnd.Start)))error="Ten koniec nie ma pasa wyjazdu z sieci. Waga celu musi wynosić 0.";
             return new BoundaryGeometry(boundary,road,frame,sources,destinations,error);
         }
         public static IReadOnlyList<BoundaryGeometry> Analyze(MapDocument map,ICollection<NetworkIssue> issues=null,bool readiness=false)

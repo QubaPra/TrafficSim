@@ -252,9 +252,7 @@ namespace TrafficSim.App
         {
             draft.SelectedPart = Mathf.Clamp(draft.SelectedPart, 0, draft.Parts.Count - 1);
             var section = Section(parent, "Przekrój drogi");
-            if (tool.Mode != RoadToolMode.Select || tool.SelectedRoad == null) section.Add(new BuildRoadPlanPreview(draft, i => { if (i < 0) { draft.SelectedBoundary = -i - 1; } else { draft.SelectedPart = i; draft.SelectedBoundary = -1; } Render(); }));
-            if (tool.Mode == RoadToolMode.Select && tool.SelectedRoad != null)
-                Choice(section,"Pas na mapie","mapRoadPart",draft.SelectedPart.ToString(),draft.Parts.Select((p,i)=>(p,i)).ToDictionary(x=>x.i.ToString(),x=>$"{x.i+1}. {Kinds[x.p.Kind]}"),v=> { draft.SelectedPart=int.Parse(v); draft.SelectedBoundary=-1; });
+            section.Add(new BuildRoadPlanPreview(draft, i => { if (i < 0) { draft.SelectedBoundary = -i - 1; } else { draft.SelectedPart = i; draft.SelectedBoundary = -1; } Render(); }));
             var dimension = new Label(draft.Parts.Sum(p => p.Width).ToString("0.##", CultureInfo.InvariantCulture) + " m"); dimension.AddToClassList("build-dimension"); section.Add(dimension);
             var actions = new VisualElement(); actions.AddToClassList("build-row"); actions.AddToClassList("build-part-actions"); section.Add(actions);
             bool boundary = draft.SelectedBoundary >= 0;

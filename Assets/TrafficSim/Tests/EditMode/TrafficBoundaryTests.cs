@@ -23,6 +23,37 @@ namespace TrafficSim.Tests
         [TestCase(double.NaN)][TestCase(double.PositiveInfinity)][TestCase(-1)][TestCase(1000001)]
         public void InvalidWeightsAreRejected(double value)
         {var road=Road();Assert.Catch<ArgumentException>(()=>Cap(road,RoadEnd.Start,value,1));Assert.Catch<ArgumentException>(()=>Cap(road,RoadEnd.Start,1,value));}
+        [TestCase(RoadEnd.Start)][TestCase(RoadEnd.End)]
+        public void SingleEditorWeightSupportsAllLanesOfAOneWayEnd(RoadEnd end)
+        {
+            var road=Road(2);var map=Map(road);var cap=TrafficBoundaries.WithWeight(map,road.Id,end,7);
+            Assert.That(cap.SourceWeight,Is.EqualTo(end==RoadEnd.Start?7:0));Assert.That(cap.DestinationWeight,Is.EqualTo(end==RoadEnd.End?7:0));
+            map=With(map,cap);var g=TrafficBoundaries.Describe(map,cap);Assert.That(g.Valid,Is.True);Assert.That(g.Sources.Count+g.Destinations.Count,Is.EqualTo(2));
+            var changed=TrafficBoundaries.WithWeight(map,road.Id,end,3,cap.Id,cap.Name);Assert.That(changed.Id,Is.EqualTo(cap.Id));
+            var snapshot=NetworkCompiler.Compile(MapJson.Deserialize(MapJson.Serialize(With(map,changed)))).Snapshot;
+            var exported=snapshot.TrafficBoundaries.Single();Assert.That(exported.SourceLanes.Count+exported.DestinationLanes.Count,Is.EqualTo(2));Assert.That(exported.SourceWeight+exported.DestinationWeight,Is.EqualTo(3));
+        }
+        [Test]
+        public void DestinationIsTheWholeMultiLanePointEvenWhenOnlyTheSecondLaneIsReachable()
+        {
+            Road FirstLaneBuses(Road road){var first=road.Lanes.First(l=>l.IsMotorLane).Id;return road.With(lanes:road.Lanes.Select(l=>l.Id==first?new Lane(l.Id,l.Direction,l.WidthMetres,l.Kind,VehicleAccess.Buses,l.RightMarking,l.Turns,l.WidthProfile,l.Carriageway):l));}
+            var a=FirstLaneBuses(Road(2,0,40));var b=FirstLaneBuses(Road(2,40,80));var start=TrafficBoundaries.WithWeight(Map(a,b),a.Id,RoadEnd.Start,4);var goal=TrafficBoundaries.WithWeight(Map(a,b),b.Id,RoadEnd.End,6);
+            var from=a.Lanes.Where(l=>l.IsMotorLane).Last();var to=b.Lanes.Where(l=>l.IsMotorLane).Last();
+            var link=new LaneConnection(EntityId.New(),new LaneEndpoint(a.Id,from.Id,RoadEnd.End),new LaneEndpoint(b.Id,to.Id,RoadEnd.Start));
+            var snapshot=NetworkCompiler.Compile(Map(a,b,start,goal,link)).Snapshot;
+            var choices=snapshot.ReachableTrafficDestinations(start.Id);Assert.That(choices.Count,Is.EqualTo(1));Assert.That(choices[0].Weight,Is.EqualTo(6));Assert.That(choices[0].Probability,Is.EqualTo(1));
+            var path=snapshot.FindTrafficPath(start.Id,goal.Id);Assert.That(path,Is.Not.Empty);Assert.That(snapshot.Lanes[snapshot.Nodes[path[0]].Lane].LaneId,Is.EqualTo(from.Id));Assert.That(snapshot.Lanes[snapshot.Nodes[path.Last()].Lane].LaneId,Is.EqualTo(to.Id));
+        }
+        [Test]
+        public void FreeOuterJunctionSocketsSupportOneSharedBoundaryAndRebuildRemapping()
+        {
+            var empty=MapDocument.Create("Outer boundary");var proposal=JunctionGenerator.Create(empty,default,JunctionTemplates.Create(0));Assert.That(proposal.Valid,Is.True,proposal.Error);
+            var map=empty.WithEntities(proposal.Roads.Cast<MapEntity>().Append(proposal.Junction),1);var arm=proposal.Junction.Arms[0];
+            var cap=TrafficBoundaries.WithWeight(map,arm,RoadEnd.End,5);map=With(map,cap);Assert.That(TrafficBoundaries.Describe(map,cap).Valid,Is.True);
+            Assert.That(NetworkCompiler.Compile(map).Snapshot.TrafficBoundaries.Single().Id,Is.EqualTo(cap.Id));
+            Assert.Throws<ArgumentException>(()=>TrafficBoundaries.WithWeight(map,arm,RoadEnd.Start,5));
+            var plan=JunctionEditing.Rebuild(map,proposal.Junction,proposal.Junction.Settings.WithGlobal(yaw:5));var next=plan.Apply(map,2);var moved=(TrafficBoundary)next.Entities[cap.Id];Assert.That(moved.SourceWeight,Is.EqualTo(5));Assert.That(moved.DestinationWeight,Is.EqualTo(5));Assert.That(TrafficBoundaries.Describe(next,moved).Valid,Is.True);
+        }
         [TestCase(RoadEnd.Start,1,0)][TestCase(RoadEnd.End,0,1)]
         public void OneWayEndsExportOnlyTheCorrectRole(RoadEnd end,double source,double destination)
         {var road=Road(2);var cap=Cap(road,end,source,destination);var map=Map(road,cap);var g=TrafficBoundaries.Analyze(map).Single();Assert.That(g.Sources.Count,Is.EqualTo(source>0?2:0));Assert.That(g.Destinations.Count,Is.EqualTo(destination>0?2:0));var invalid=Cap(road,end,1,1);Assert.Throws<ArgumentException>(()=>TrafficBoundaries.Analyze(Map(road,invalid)));}
@@ -54,8 +85,33 @@ namespace TrafficSim.Tests
         public void MergeCannotSilentlyMoveAPointIntoTheMiddleOfARoad()
         {var a=Road(0,0,50);var b=Road(0,50,100);var boundary=Cap(a,RoadEnd.End);var roads=new[]{a,b};var links=new RoadPorts(roads).Connections(Array.Empty<LaneConnection>(),roads.Select(r=>r.Id).ToHashSet());var map=Map(roads.Cast<MapEntity>().Concat(links).Append(boundary).ToArray());var before=MapJson.Serialize(map);var error=Assert.Throws<ArgumentException>(()=>RoadTopologyEditing.Merge(map,a.Id,b.Id));Assert.That(error.Message,Does.Contain("Punkt ruchu"));Assert.That(MapJson.Serialize(map),Is.EqualTo(before));}
         [Test]
+        public void ConnectingAllLanesRemovesBoundaryInTheSameUndoStep()
+        {
+            var a=Road(2,0,50);var b=Road(2,50,100);var cap=TrafficBoundaries.WithWeight(Map(a,b),a.Id,RoadEnd.End,5);var map=Map(a,b,cap);
+            var links=new RoadPorts(new[]{a,b}).Connections(Array.Empty<LaneConnection>(),new[]{a.Id,b.Id}.ToHashSet()).ToArray();Assert.That(links.Length,Is.EqualTo(2));
+            var history=new EditHistory(map);history.Execute("First lane",new[]{EntityEdit.Create(links[0])},history.Document.Revision);Assert.That(history.Document.Entities.ContainsKey(cap.Id),Is.True);Assert.That(TrafficBoundaries.Describe(history.Document,(TrafficBoundary)history.Document.Entities[cap.Id]).Destinations.Count,Is.EqualTo(1));
+            history.Execute("Last lane",new[]{EntityEdit.Create(links[1])},history.Document.Revision);Assert.That(history.Document.Entities.ContainsKey(cap.Id),Is.False);
+            history.Undo();Assert.That(history.Document.Entities[cap.Id],Is.SameAs(cap));history.Redo();Assert.That(history.Document.Entities.ContainsKey(cap.Id),Is.False);
+        }
+        [Test]
         public void ConnectedPointRemainsDraftDataButIsNotAValidTrafficBoundary()
         {var a=Road(0,0,50);var b=Road(0,50,100);var boundary=Cap(a,RoadEnd.End);var roads=new[]{a,b};var links=new RoadPorts(roads).Connections(Array.Empty<LaneConnection>(),roads.Select(r=>r.Id).ToHashSet());var map=Map(roads.Cast<MapEntity>().Concat(links).Append(boundary).ToArray());var result=NetworkCompiler.Compile(map);Assert.That(result.Snapshot,Is.Not.Null);Assert.That(result.Snapshot.TrafficBoundaries,Is.Empty);Assert.That(result.Issues.Any(i=>i.Code=="InvalidTrafficBoundary"),Is.True);Assert.That(MapJson.Deserialize(MapJson.Serialize(map)).Entities.ContainsKey(boundary.Id),Is.True);}
+        [TestCase(true)][TestCase(false)]
+        public void ConnectingOneDirectionKeepsTheOtherBoundaryRoleAndWeights(bool connectDestination)
+        {
+            var road=Road();var branch=Road(1,connectDestination?100:150,connectDestination?150:100);var boundary=Cap(road,RoadEnd.End,7,3);var map=Map(road,branch,boundary);
+            var lane=road.Lanes.Single(l=>l.IsTrafficLane&&((l.Direction==LaneDirection.AlongAlignment)==connectDestination));var other=branch.Lanes.Single(l=>l.IsMotorLane);
+            branch=RoadEndpointEditing.Attach(branch,connectDestination?RoadEnd.Start:RoadEnd.End,other.Id,road,RoadEnd.End,lane.Id);map=Map(road,branch,boundary);
+            var a=new LaneEndpoint(road.Id,lane.Id,RoadEnd.End);var b=new LaneEndpoint(branch.Id,other.Id,connectDestination?RoadEnd.Start:RoadEnd.End);var link=new LaneConnection(EntityId.New(),connectDestination?a:b,connectDestination?b:a);
+            var history=new EditHistory(map);history.Execute("Connect one lane",new[]{EntityEdit.Create(link)},map.Revision);
+            void Check(MapDocument document)
+            {
+                var point=(TrafficBoundary)document.Entities[boundary.Id];var g=TrafficBoundaries.Describe(document,point);Assert.That(g.Valid,Is.True,g.Error);Assert.That(g.Sources.Count+g.Destinations.Count,Is.EqualTo(1));Assert.That(g.Sources.Concat(g.Destinations).Single().LaneId,Is.Not.EqualTo(lane.Id));
+                Assert.That(point.SourceWeight,Is.EqualTo(7));Assert.That(point.DestinationWeight,Is.EqualTo(3));
+                var result=NetworkCompiler.Compile(document);Assert.That(result.Issues.Any(i=>i.Code=="InvalidTrafficBoundary"),Is.False);Assert.That(result.Snapshot,Is.Not.Null,result.Summary+" | "+string.Join("; ",result.Issues.Select(i=>i.Message)));var compiled=result.Snapshot.TrafficBoundaries.Single();Assert.That(compiled.Id,Is.EqualTo(boundary.Id));Assert.That(compiled.SourceWeight,Is.EqualTo(connectDestination?7:0));Assert.That(compiled.DestinationWeight,Is.EqualTo(connectDestination?0:3));
+            }
+            Check(history.Document);Check(MapJson.Deserialize(MapJson.Serialize(history.Document)));history.Undo();var restored=TrafficBoundaries.Describe(history.Document,(TrafficBoundary)history.Document.Entities[boundary.Id]);Assert.That(restored.Valid,Is.True);Assert.That(restored.Sources.Count,Is.EqualTo(1));Assert.That(restored.Destinations.Count,Is.EqualTo(1));history.Redo();Check(history.Document);
+        }
         [Test]
         public void PartlyConnectedEndUsesOnlyItsRemainingFreeLane()
         {var a=Road(2,0,50);var b=Road(1,50,100);var from=a.Lanes.First(l=>l.IsMotorLane);var to=b.Lanes.First(l=>l.IsMotorLane);var link=new LaneConnection(EntityId.New(),new LaneEndpoint(a.Id,from.Id,RoadEnd.End),new LaneEndpoint(b.Id,to.Id,RoadEnd.Start));var boundary=Cap(a,RoadEnd.End,0,1);var g=TrafficBoundaries.Describe(Map(a,b,link,boundary),boundary);Assert.That(g.Valid,Is.True);Assert.That(g.Destinations.Count,Is.EqualTo(1));Assert.That(g.Destinations[0].LaneId,Is.Not.EqualTo(from.Id));}
@@ -77,6 +133,25 @@ namespace TrafficSim.Tests
         [Test]
         public void V17MigrationAndV18RoundtripKeepBoundarySemanticsAndHash()
         {var old=MapJson.Deserialize(System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath,"TrafficSim/Tests/Fixtures/map-v17.json")));Assert.That(old.Entities.Values.OfType<TrafficBoundary>(),Is.Empty);var road=Road();var a=Cap(road,RoadEnd.Start,3,1,"A");var b=Cap(road,RoadEnd.End,1,8,"B");var map=Map(road,a,b);var next=MapJson.Deserialize(MapJson.Serialize(map));Assert.That(((TrafficBoundary)next.Entities[a.Id]).SourceWeight,Is.EqualTo(3));Assert.That(NetworkCompiler.Compile(next).Snapshot.Fingerprint,Is.EqualTo(NetworkCompiler.Compile(map).Snapshot.Fingerprint));var renamed=With(map,new TrafficBoundary(a.Id,a.RoadId,a.End,"Renamed",3,1));Assert.That(NetworkCompiler.Compile(renamed).Snapshot.Fingerprint,Is.EqualTo(NetworkCompiler.Compile(map).Snapshot.Fingerprint));var changed=With(map,new TrafficBoundary(a.Id,a.RoadId,a.End,"A",4,1));Assert.That(NetworkCompiler.Compile(changed).Snapshot.Fingerprint,Is.Not.EqualTo(NetworkCompiler.Compile(map).Snapshot.Fingerprint));}
+        [TestCase(0)][TestCase(2)]
+        public void EveryLaneCirclePicksTheSameSharedBoundary(int profile)
+        {
+            var road=Road(profile);var source=Map(road);var cap=TrafficBoundaries.WithWeight(source,road.Id,RoadEnd.Start,4);var map=With(source,cap);
+            var parent=new UnityEngine.GameObject("Boundary picking");var cameraObject=new UnityEngine.GameObject("Camera");var camera=cameraObject.AddComponent<UnityEngine.Camera>();camera.orthographic=true;camera.transform.rotation=UnityEngine.Quaternion.Euler(90,0,0);
+            var material=new UnityEngine.Material(UnityEngine.Shader.Find("TrafficSim/Road"));var frame=new TrafficSim.UnityAdapters.WorldFrame();var picker=new TrafficSim.UnityAdapters.WorldPicker();TrafficSim.Rendering.RoadRenderWorld world=null;
+            try
+            {
+                world=new TrafficSim.Rendering.RoadRenderWorld(parent.transform,frame,picker,camera,material,material,material);world.SpeedSignsSelectable=true;world.Synchronize(map,null);world.Update();
+                var geometry=TrafficBoundaries.Describe(map,cap);var ports=geometry.Sources.Concat(geometry.Destinations).ToArray();Assert.That(ports.Length,Is.EqualTo(2));
+                foreach(var port in ports)
+                {
+                    var point=geometry.Frame.Port(port.LaneId);var ray=new UnityEngine.Ray(frame.ToLocal(point)+UnityEngine.Vector3.up*10,UnityEngine.Vector3.down);
+                    Assert.That(picker.TryPick(ray,frame,Bounds3.Around(point,20),0,10,false,out var hit),Is.True);Assert.That(hit.Kind,Is.EqualTo(TrafficSim.UnityAdapters.PickKind.Boundary));Assert.That(hit.TargetId,Is.EqualTo(cap.Id));Assert.That(hit.LaneId,Is.Null);
+                }
+                Assert.That(map.Entities.Values.OfType<TrafficBoundary>().Count(),Is.EqualTo(1));
+            }
+            finally{world?.Dispose();UnityEngine.Object.DestroyImmediate(parent);UnityEngine.Object.DestroyImmediate(cameraObject);UnityEngine.Object.DestroyImmediate(material);}
+        }
         [Test]
         public void RenderingDisposesSafelyAfterParentWasDestroyed()
         {var r=Road();var map=Map(r,Cap(r,RoadEnd.Start));var root=new UnityEngine.GameObject("Boundary lifecycle");var cameraObject=new UnityEngine.GameObject("Boundary camera");var camera=cameraObject.AddComponent<UnityEngine.Camera>();camera.orthographic=true;var material=new UnityEngine.Material(UnityEngine.Shader.Find("TrafficSim/Road"));var frame=new TrafficSim.UnityAdapters.WorldFrame();TrafficSim.Rendering.RoadRenderWorld world=null;try{world=new TrafficSim.Rendering.RoadRenderWorld(root.transform,frame,new TrafficSim.UnityAdapters.WorldPicker(),camera,material,material,material);world.Synchronize(map,r.Id);world.Update();var marker=root.GetComponentsInChildren<UnityEngine.Transform>().Single(t=>t.name=="Spawn and destination marker");var point=frame.ToDocument(marker.position);frame.SetOrigin(new WorldPoint(512,512,512));Assert.That(Vector3d.Between(point,frame.ToDocument(marker.position)).Length,Is.LessThan(1e-4));UnityEngine.Object.DestroyImmediate(root);Assert.DoesNotThrow(()=>world.Dispose());Assert.DoesNotThrow(()=>world.Dispose());}finally{world?.Dispose();if(root)UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(cameraObject);UnityEngine.Object.DestroyImmediate(material);}}
