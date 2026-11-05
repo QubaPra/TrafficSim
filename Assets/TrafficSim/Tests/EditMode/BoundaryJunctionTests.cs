@@ -51,7 +51,7 @@ namespace TrafficSim.Tests
             Assert.That(n.Movements.Select(m=>m.Id),Is.EquivalentTo(j.Movements.Select(m=>m.Id)));
             Assert.That(n.Arms,Is.EqualTo(j.Arms));
             Assert.That(Vector3d.Between(n.Settings.Portal(n.Centre,1),target).Length,Is.LessThan(.001));
-            for(int i=0;i<portals.Length;i++)if(i!=1)Assert.That(Vector3d.Between(n.Settings.Portal(n.Centre,i),portals[i]).Length,Is.LessThan(.001));
+            for(int i=0;i<portals.Length;i++)if(i!=1&&j.Roundabout==null)Assert.That(Vector3d.Between(n.Settings.Portal(n.Centre,i),portals[i]).Length,Is.LessThan(.001));
             if(j.Roundabout!=null)Assert.That(n.Settings.Roundabout.Shape.IsCircle,Is.False);
             Assert.That(NetworkCompiler.Compile(MapJson.Deserialize(MapJson.Serialize(next))).Snapshot,Is.Not.Null);
         }

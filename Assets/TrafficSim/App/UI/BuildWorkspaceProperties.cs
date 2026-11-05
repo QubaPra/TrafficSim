@@ -52,6 +52,7 @@ namespace TrafficSim.App
                 }
                 var settings=new JunctionSettings(basis.Radius,basis.ApproachLength,basis.LaneWidth,basis.LanesPerDirection,basis.YawDegrees,basis.Height,approaches,round,basis.BoundaryDriven);
                 if(round==null&&(tool.Mode!=RoadToolMode.Select||draft.Arms!=basis.Approaches.Count))settings=JunctionTemplates.RegularBoundary(settings);
+                if(round!=null&&(tool.Mode!=RoadToolMode.Select||draft.Arms!=basis.Approaches.Count))settings=JunctionTemplates.RoundBoundary(settings);
                 if (!tool.SetJunctionSettings(settings)) throw new ArgumentException(tool.Status);
                 observedJunction = tool.Mode == RoadToolMode.Select ? tool.SelectedJunction : null; bindingError = ""; return true;
             } catch (ArgumentException e) { bindingError = e.Message; return false; }

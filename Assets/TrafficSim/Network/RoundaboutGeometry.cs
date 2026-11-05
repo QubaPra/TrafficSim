@@ -8,6 +8,33 @@ namespace TrafficSim.Network
 {
     public static class RoundaboutGeometry
     {
+        private static IReadOnlyList<Point2d> Rectangle(RoadEndpointEditing.EndFrame frame,double left,double right,double length,WorldPoint origin)
+        {
+            Point2d P(double side,double along){var at=(frame.Right*side+frame.Tangent*along).AddTo(frame.Point);return new Point2d(at.X-origin.X,at.Z-origin.Z);}
+            var polygon=new[]{P(left,-.001),P(right,-.001),P(right,length),P(left,length)};if(PlanarPolygons.Area(polygon)<0)Array.Reverse(polygon);return polygon;
+        }
+        internal static IReadOnlyList<IReadOnlyList<Point2d>> DockingAreas(Junction junction,IReadOnlyDictionary<EntityId,Road> roads,Road road)
+        {
+            var result=new List<IReadOnlyList<Point2d>>();if(junction.Roundabout==null||!junction.Settings.Roundabout.FlushPorts||junction.OwnedRoads.Contains(road.Id))return result;
+            var curve=new RoundaboutCurve(junction.Settings);var r=junction.Settings.Roundabout;
+            foreach(var end in new[]{RoadEnd.Start,RoadEnd.End})
+            {
+                var own=new RoadEndpointEditing.EndFrame(road,end);
+                foreach(var id in junction.Arms)
+                {
+                    var peer=new RoadEndpointEditing.EndFrame(roads[id],RoadEnd.End);
+                    if(Vector3d.Dot(own.Tangent,peer.Tangent)*(end==RoadEnd.Start?1:-1)<.999)continue;
+                    bool match=road.Lanes.Where(l=>l.IsTrafficLane&&own.Section.Widths[own.Index(l.Id)]>.1).Any(l=>peer.Road.Lanes.Where(p=>p.IsTrafficLane&&peer.Section.Widths[peer.Index(p.Id)]>.1).Any(p=>((l.Direction==LaneDirection.AlongAlignment)==(end==RoadEnd.End))!=(p.Direction==LaneDirection.AlongAlignment)&&(l.Access&p.Access)!=VehicleAccess.None&&Vector3d.Between(own.Port(l.Id),peer.Port(p.Id)).Length<.001));
+                    if(!match)continue;
+                    var support=curve.At(curve.ParameterAtNormal(Math.Atan2(peer.Tangent.Z,peer.Tangent.X)),r.ApronWidth+r.LaneWidth*r.LaneCount+r.Shoulder).point;
+                    var world=new WorldPoint(junction.Centre.X+support.X,junction.Centre.Y,junction.Centre.Z+support.Y);double depth=Vector3d.Dot(Vector3d.Between(own.Point,world),peer.Tangent)+.005;
+                    var right=own.Right;double lo=own.Section.Boundaries[0],hi=own.Section.Boundaries.Last();
+                    Point2d P(double side,double along){var p=(right*side+peer.Tangent*along).AddTo(own.Point);return new Point2d(p.X,p.Z);}
+                    var polygon=new[]{P(lo,-.001),P(hi,-.001),P(hi,Math.Max(.001,depth)),P(lo,Math.Max(.001,depth))};if(PlanarPolygons.Area(polygon)<0)Array.Reverse(polygon);result.Add(polygon);
+                }
+            }
+            return result;
+        }
         internal static IReadOnlyList<JunctionIslandGeometry> Islands(Junction junction)
         {
             var result=junction.Islands.Select(i=>new JunctionIslandGeometry(i,junction.Settings)).ToList();var central=result.Single(i=>i.Island.Id==junction.Roundabout.CentralIsland);var r=junction.Settings.Roundabout;
@@ -62,9 +89,9 @@ namespace TrafficSim.Network
                     }
                     right.Reverse();var polygon=left.Concat(right).ToArray();if(PlanarPolygons.Area(polygon)<0)Array.Reverse(polygon);list.Add(polygon);
                 }
-                AddRibbon(coreParts,0);AddRibbon(outerParts,entry?approach.LeftShoulder:approach.RightShoulder);
+                if(!r.FlushPorts){AddRibbon(coreParts,0);AddRibbon(outerParts,entry?approach.LeftShoulder:approach.RightShoulder);}
             }
-            if(junction.Settings.BoundaryDriven)
+            if(junction.Settings.BoundaryDriven&&!r.FlushPorts)
             {
                 foreach(var id in junction.Arms)
                 {
@@ -73,6 +100,12 @@ namespace TrafficSim.Network
                     int first=road.Lanes.ToList().FindIndex(l=>l.IsMotorLane),last=road.Lanes.ToList().FindLastIndex(l=>l.IsMotorLane);
                     coreParts.Add(Strip(a.Section.Boundaries[first],a.Section.Boundaries[last+1]));outerParts.Add(Strip(a.Section.Boundaries[0],a.Section.Boundaries.Last()));
                 }
+            }
+            if(r.FlushPorts)foreach(var id in junction.Arms)
+            {
+                var road=roads[id];var frame=new RoadEndpointEditing.EndFrame(road,RoadEnd.End);int first=road.Lanes.ToList().FindIndex(l=>l.IsMotorLane),last=road.Lanes.ToList().FindLastIndex(l=>l.IsMotorLane);
+                var cap=Rectangle(frame,frame.Section.Boundaries[first],frame.Section.Boundaries[last+1],2*(r.OuterRadius+r.Shoulder+1),origin);
+                coreParts.AddRange(PolygonBackend.Combine(new[]{cap},outerParts,PolygonOperation.Intersection));
             }
             var axes=junction.Movements.Where(m=>m.Enabled).Select(m=>paths[m.Id]).ToArray();
             for(int a=0;a<axes.Length;a++)for(int b=a+1;b<axes.Length;b++)
@@ -87,6 +120,11 @@ namespace TrafficSim.Network
             var core=PolygonBackend.Combine(coreParts,null,PolygonOperation.Union);var outer=PolygonBackend.Combine(outerParts,null,PolygonOperation.Union);
             if(core.Count(c=>PlanarPolygons.Area(c)>0)>1)core=PolygonBackend.CloseGaps(core,0.001);
             if(outer.Count(c=>PlanarPolygons.Area(c)>0)>1)outer=PolygonBackend.CloseGaps(outer,0.001);
+            if(junction.Settings.BoundaryDriven)
+            {
+                // Splitter islands are authored separately; derived connector gaps are paved over.
+                core=core.Where(c=>PlanarPolygons.Area(c)>0).ToArray();outer=outer.Where(c=>PlanarPolygons.Area(c)>0).ToArray();
+            }
             if(core.Count==0||outer.Count==0||core.Count(c=>PlanarPolygons.Area(c)>0)!=1||outer.Count(c=>PlanarPolygons.Area(c)>0)!=1)throw new ArgumentException("Wloty ronda nie łączą się z obwiednią w jeden obszar.");
             foreach(var island in islands)if(PolygonBackend.Combine(island.Contours,core,PolygonOperation.Difference).Sum(p=>Math.Abs(PlanarPolygons.Area(p)))>0.00001)throw new ArgumentException("Wyspa leży poza nawierzchnią ronda.");
             var circulation=new Dictionary<EntityId,AlignmentTable>();
@@ -103,7 +141,7 @@ namespace TrafficSim.Network
                 for(int lane=0;lane<r.LaneCount;lane++)
                 {
                     var alignment=curve.Alignment(origin,r.ApronWidth+r.LaneWidth*(lane+0.5),start,end);var laneAxis=AlignmentTable.Build(alignment,ElevationProfile.Constant(origin.Y),new GeometryToleranceProfile(0.02,0.5));circulation.Add(road.Lanes[lane].Id,laneAxis);
-                    if(!r.Shape.IsCircle)foreach(var sample in laneAxis.Samples){int i=Math.Min((int)sample.Parameter,alignment.Segments.Count-1);var d=CurveMath.Derivative(alignment.Segments[i],sample.Parameter-i);var dd=CurveMath.SecondDerivative(alignment.Segments[i],sample.Parameter-i);if(Math.Abs(d.X*dd.Z-d.Z*dd.X)/Math.Pow(d.HorizontalLength,3)>1/6.5)throw new ArgumentException("Pas obwiedni ma promień mniejszy niż 6,5 m.");}
+                    if(!r.Shape.IsCircle&&!junction.Settings.BoundaryDriven)foreach(var sample in laneAxis.Samples){int i=Math.Min((int)sample.Parameter,alignment.Segments.Count-1);var d=CurveMath.Derivative(alignment.Segments[i],sample.Parameter-i);var dd=CurveMath.SecondDerivative(alignment.Segments[i],sample.Parameter-i);if(Math.Abs(d.X*dd.Z-d.Z*dd.X)/Math.Pow(d.HorizontalLength,3)>1/6.5)throw new ArgumentException("Pas obwiedni ma promień mniejszy niż 6,5 m.");}
                     if(JunctionIslandRules.PathAccess(junction,laneAxis,islands,VehicleAccess.All)!=VehicleAccess.All)throw new ArgumentException("Wyspa przerywa pas obwiedniowy. Przesuń lub zmniejsz jej kontur.");
                 }
             }
@@ -114,7 +152,14 @@ namespace TrafficSim.Network
                 foreach(var frame in frames)
                 {
                     var p=Local(frame.Point);
-                    if(Math.Abs((a.X-p.X)*frame.Tangent.X+(a.Y-p.Y)*frame.Tangent.Z)<0.002&&Math.Abs((b.X-p.X)*frame.Tangent.X+(b.Y-p.Y)*frame.Tangent.Z)<0.002){opening=true;break;}
+                    if(r.FlushPorts)
+                    {
+                        int first=frame.Road.Lanes.ToList().FindIndex(l=>l.IsMotorLane),last=frame.Road.Lanes.ToList().FindLastIndex(l=>l.IsMotorLane);double left=frame.Section.Boundaries[first],right=frame.Section.Boundaries[last+1];
+                        double ax=(a.X-p.X)*frame.Right.X+(a.Y-p.Y)*frame.Right.Z,bx=(b.X-p.X)*frame.Right.X+(b.Y-p.Y)*frame.Right.Z;
+                        bool side=Math.Abs(ax-left)<.002&&Math.Abs(bx-left)<.002||Math.Abs(ax-right)<.002&&Math.Abs(bx-right)<.002;
+                        if(!side&&(a.X-p.X)*frame.Tangent.X+(a.Y-p.Y)*frame.Tangent.Z>=-.002&&(b.X-p.X)*frame.Tangent.X+(b.Y-p.Y)*frame.Tangent.Z>=-.002&&ax>=left-.002&&ax<=right+.002&&bx>=left-.002&&bx<=right+.002){opening=true;break;}
+                    }
+                    else if(Math.Abs((a.X-p.X)*frame.Tangent.X+(a.Y-p.Y)*frame.Tangent.Z)<0.002&&Math.Abs((b.X-p.X)*frame.Tangent.X+(b.Y-p.Y)*frame.Tangent.Z)<0.002){opening=true;break;}
                 }
                 if(!opening)lines.Add(new List<Point2d>{a,b});
             }

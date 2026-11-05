@@ -61,6 +61,28 @@ namespace TrafficSim.Network
             }
             return (low+high)/2;
         }
+        public double ParameterAtNormal(double angle)
+        {
+            double target=angle-rotation,low=target-Math.PI,high=target+Math.PI;
+            for(int i=0;i<38;i++)
+            {
+                double mid=(low+high)/2;var tangent=At(mid,0).derivative;double a=Math.Atan2(-tangent.X,tangent.Z)-rotation;
+                while(a-mid>Math.PI)a-=2*Math.PI;while(a-mid< -Math.PI)a+=2*Math.PI;
+                if(a<target)low=mid;else high=mid;
+            }
+            return(low+high)/2;
+        }
+        public (Point2d point,Vector3d normal) Mouth(double normalAngle,double width,double offset)
+        {
+            double middle=ParameterAtNormal(normalAngle),lo=0,hi=Math.PI/2;
+            double Span(double d){var a=At(middle-d,offset).point;var b=At(middle+d,offset).point;return Math.Sqrt((b.X-a.X)*(b.X-a.X)+(b.Y-a.Y)*(b.Y-a.Y));}
+            if(Span(hi)<width-.001)throw new ArgumentException("Przekrój wlotu nie mieści się na obwodzie.");
+            for(int i=0;i<36;i++){double d=(lo+hi)/2;if(Span(d)<width)lo=d;else hi=d;}
+            var left=At(middle-(lo+hi)/2,offset).point;var right=At(middle+(lo+hi)/2,offset).point;
+            var normal=new Vector3d(right.Y-left.Y,0,left.X-right.X).Normalized;var expected=At(middle,offset).derivative;
+            if(Vector3d.Dot(normal,new Vector3d(expected.Z,0,-expected.X))<0)normal=normal*-1;
+            return(new Point2d((left.X+right.X)/2,(left.Y+right.Y)/2),normal);
+        }
         public bool Contains(Point2d point,double offset)
         {double a=Math.Atan2(point.Y,point.X);var p=At(ParameterAtAngle(a,offset),offset).point;return point.X*point.X+point.Y*point.Y<p.X*p.X+p.Y*p.Y;}
         public ReferenceAlignment Alignment(WorldPoint centre,double offset,double from,double to)
@@ -85,14 +107,14 @@ namespace TrafficSim.Network
             var table=AlignmentTable.Build(Alignment(default,offset,0,2*Math.PI),tolerance:new GeometryToleranceProfile(0.001,0.4));return Array.AsReadOnly(table.Samples.Take(table.Samples.Count-1).Select(s=>new Point2d(s.Point.X,s.Point.Z)).ToArray());
         }
         internal IReadOnlyList<Point2d> IslandContour(double offset)=>Array.AsReadOnly(Enumerable.Range(0,128).Select(i=>At(i*2*Math.PI/128,offset).point).ToArray());
-        internal void Validate(double innermostOffset)
+        internal void Validate(double innermostOffset,double minimumRadius=6.5)
         {
             if(shape.IsCircle)return;
             for(int i=0;i<512;i++)
             {
                 var sample=At(i*2*Math.PI/512,0);double length=Math.Sqrt(sample.point.X*sample.point.X+sample.point.Y*sample.point.Y);
                 if(length<0.5||sample.curvature<=0.000001)throw new ArgumentException("Obwiednia wymaga gładkiego wypukłego kształtu bez wcięć; wyspa ma co najmniej 1 m szerokości.");
-                if(1/sample.curvature+innermostOffset<6.51)throw new ArgumentException("Za ciasny kształt obwiedni: promień najciaśniejszego pasa musi wynosić co najmniej 6,5 m. Powiększ wyspę lub pierścień, albo złagodź kształt.");
+                if(1/sample.curvature+innermostOffset<minimumRadius+.01)throw new ArgumentException("Za ciasny kształt obwiedni: promień najciaśniejszego pasa musi wynosić co najmniej 6,5 m. Powiększ wyspę lub pierścień, albo złagodź kształt.");
             }
         }
         internal void ValidateAxis(ReferenceAlignment actual,WorldPoint centre,double offset)

@@ -198,24 +198,78 @@ namespace TrafficSim.Network
             var plan=Build(isolated,settings);
             return new JunctionEditPlan(map,plan.Junction,plan.Upserts,plan.Deletes.Concat(detached),plan.Summary+" Rozłączono niedopasowane zewnętrzne połączenia przesuwanego wlotu.",plan.Geometries.ToDictionary(p=>p.Key,p=>p.Value),plan.Remapping);
         }
-        private static (JunctionSettings settings,WorldPoint centre) FitBoundaryRoundabout(WorldPoint centre,JunctionSettings settings)
+        private static (JunctionSettings settings,WorldPoint centre) FitBoundaryRoundabout(WorldPoint centre,JunctionSettings settings,JunctionSettings previous=null,int selected=-1)
         {
             var r=settings.Roundabout;double rotation=(settings.YawDegrees+r.Shape.Rotation)*Math.PI/180,ca=Math.Cos(rotation),sa=Math.Sin(rotation);
-            var portals=settings.Approaches.Select((a,i)=>settings.Portal(centre,i)).ToArray();
-            var local=portals.Select(p=>{var d=Vector3d.Between(centre,p);return new Point2d(ca*d.X+sa*d.Z,-sa*d.X+ca*d.Z);}).ToArray();
-            double setback=r.ApronWidth+r.LaneWidth*r.LaneCount+2.25;
-            double oldX=r.IslandRadius*r.Shape.AxisX+setback,oldZ=r.IslandRadius*r.Shape.AxisZ+setback;
-            double minX=local.Min(p=>p.X),maxX=local.Max(p=>p.X),minZ=local.Min(p=>p.Y),maxZ=local.Max(p=>p.Y);
-            if(minX>=-oldX*.15)minX=-oldX;if(maxX<=oldX*.15)maxX=oldX;if(minZ>=-oldZ*.15)minZ=-oldZ;if(maxZ<=oldZ*.15)maxZ=oldZ;
-            double x=(minX+maxX)/2,z=(minZ+maxZ)/2,rx=(maxX-minX)/2-setback,rz=(maxZ-minZ)/2-setback;
+            var portals=settings.Approaches.Select((a,i)=>settings.Portal(centre,i)).ToArray();var requested=selected>=0?portals[selected]:default;
+            double setback=r.ApronWidth+r.LaneWidth*r.LaneCount+(r.FlushPorts?0:2.25);double mouthHalf=settings.Approaches.Max(a=>(a.Incoming+a.Outgoing)*a.LaneWidth/2);
+            var oldCurve=new RoundaboutCurve(r.IslandRadius,r.Shape.With(rotation:0));var ox0=oldCurve.At(Math.PI,setback).point;var ox1=oldCurve.At(0,setback).point;var oz0=oldCurve.At(3*Math.PI/2,setback).point;var oz1=oldCurve.At(Math.PI/2,setback).point;
+            double minX=ox0.X,maxX=ox1.X,minZ=oz0.Y,maxZ=oz1.Y;
+            if(previous!=null)for(int i=0;i<portals.Length;i++)
+            {
+                var old=previous.Portal(centre,i);var delta=Vector3d.Between(old,portals[i]);double dx=ca*delta.X+sa*delta.Z,dz=-sa*delta.X+ca*delta.Z;
+                var before=Vector3d.Between(centre,old);double px=ca*before.X+sa*before.Z,pz=-sa*before.X+ca*before.Z;
+                if(px>1e-7||Math.Abs(px)<=1e-7&&dx>=0)maxX+=dx;else minX+=dx;
+                if(pz>1e-7||Math.Abs(pz)<=1e-7&&dz>=0)maxZ+=dz;else minZ+=dz;
+            }
+            if(r.FlushPorts)
+            {
+                var left=oldCurve.Mouth(Math.PI,mouthHalf*2,setback).point;var right=oldCurve.Mouth(0,mouthHalf*2,setback).point;var bottom=oldCurve.Mouth(3*Math.PI/2,mouthHalf*2,setback).point;var top=oldCurve.Mouth(Math.PI/2,mouthHalf*2,setback).point;
+                minX+=left.X-ox0.X;maxX+=right.X-ox1.X;minZ+=bottom.Y-oz0.Y;maxZ+=top.Y-oz1.Y;
+            }
+            double x=(minX+maxX)/2,z=(minZ+maxZ)/2,rx=(r.FlushPorts?Math.Sqrt((maxX-minX)*(maxX-minX)/4+mouthHalf*mouthHalf):(maxX-minX)/2)-setback,rz=(r.FlushPorts?Math.Sqrt((maxZ-minZ)*(maxZ-minZ)/4+mouthHalf*mouthHalf):(maxZ-minZ)/2)-setback;
             if(rx<.5||rz<.5)throw new ArgumentException("Wloty nachodzą na pasy obwiedni. Rozsuń je, aby pozostawić jezdnię wokół wyspy.");
-            double radius=Math.Sqrt(rx*rz);var shape=new RoundaboutShape(rx/radius,rz/radius,r.Shape.Rotation);var round=r.With(radius:radius,shape:shape);
+            rx=Math.Max(rx,rz/6);rz=Math.Max(rz,rx/6);double low=Math.Max(rx,rz)/3,high=2*Math.Min(rx,rz);
+            double radius=Math.Max(low,Math.Min(high,Math.Sqrt(rx*rz)));
+            double oldBx=Enumerable.Range(0,8).Sum(i=>(r.Shape.Radii[i]-1)*Math.Cos(3*i*Math.PI/4))/4,oldBz=-Enumerable.Range(0,8).Sum(i=>(r.Shape.Radii[i]-1)*Math.Sin(3*i*Math.PI/4))/4;
+            double bx=(oldBx*(ox1.X-ox0.X)/2+.08*(x-(ox0.X+ox1.X)/2))/Math.Max(1,(maxX-minX)/2),bz=(oldBz*(oz1.Y-oz0.Y)/2+.08*(z-(oz0.Y+oz1.Y)/2))/Math.Max(1,(maxZ-minZ)/2);
+            double magnitude=Math.Sqrt(bx*bx+bz*bz);if(magnitude>.04){bx*=.04/magnitude;bz*=.04/magnitude;}if(Math.Abs(bx)<1e-7)bx=0;if(Math.Abs(bz)<1e-7)bz=0;
+            double sx=Math.Max(.5,Math.Min(3,rx/radius)),sz=Math.Max(.5,Math.Min(3,rz/radius));if(Math.Abs(sx-1)<1e-8)sx=1;if(Math.Abs(sz-1)<1e-8)sz=1;
+            var shape=new RoundaboutShape(sx,sz,r.Shape.Rotation,Enumerable.Range(0,8).Select(i=>1+bx*Math.Cos(3*i*Math.PI/4)-bz*Math.Sin(3*i*Math.PI/4)));
+            x-=rx*(shape.Radial(0).r-shape.Radial(Math.PI).r)/2;z-=rz*(shape.Radial(Math.PI/2).r-shape.Radial(3*Math.PI/2).r)/2;
+            var round=r.With(radius:radius,shape:shape,automatic:true,access:VehicleAccess.All);
             var nextCentre=new WorldPoint(centre.X+ca*x-sa*z,centre.Y,centre.Z+sa*x+ca*z);double yaw=settings.YawDegrees*Math.PI/180,c=Math.Cos(yaw),sn=Math.Sin(yaw);
-            var approaches=settings.Approaches.Select((a,i)=>{var d=Vector3d.Between(nextCentre,portals[i]);double px=c*d.X+sn*d.Z,pz=-sn*d.X+c*d.Z;return a.With(offsetX:px-Math.Cos(a.AngleDegrees*Math.PI/180)*a.Distance,offsetZ:pz-Math.Sin(a.AngleDegrees*Math.PI/180)*a.Distance);});
-            return(settings.WithRoundabout(round).WithApproaches(approaches),nextCentre);
+            var curve=new RoundaboutCurve(radius,shape,settings.YawDegrees);double envelope=round.ApronWidth+round.LaneWidth*round.LaneCount+2.25;
+            var approaches=settings.Approaches.Select((a,i)=>
+            {
+                var d=Vector3d.Between(nextCentre,portals[i]);double px=c*d.X+sn*d.Z,pz=-sn*d.X+c*d.Z;
+                double Distance(double theta){var at=curve.At(theta,envelope).point;return (at.X-d.X)*(at.X-d.X)+(at.Y-d.Z)*(at.Y-d.Z);}
+                double step=Math.PI/64,best=Enumerable.Range(0,128).Select(k=>k*step).OrderBy(Distance).First(),lo=best-step,hi=best+step;
+                for(int k=0;k<24;k++){double l=lo+(hi-lo)/3,h=hi-(hi-lo)/3;if(Distance(l)<Distance(h))hi=h;else lo=l;}
+                double parameter=(lo+hi)/2;
+                bool held=previous!=null&&Vector3d.Between(previous.Portal(centre,i),portals[i]).Length<1e-6;
+                if(held&&curve.Contains(new Point2d(d.X,d.Z),round.ApronWidth+round.LaneWidth*round.LaneCount+.3))
+                {
+                    var edge=curve.At(parameter,envelope).point;portals[i]=new WorldPoint(nextCentre.X+edge.X,nextCentre.Y,nextCentre.Z+edge.Y);d=Vector3d.Between(nextCentre,portals[i]);px=c*d.X+sn*d.Z;pz=-sn*d.X+c*d.Z;
+                }
+                var tangent=curve.At(parameter,envelope).derivative;double angle=Math.Atan2(-tangent.X,tangent.Z)-yaw;
+                return a.With(angle:angle*180/Math.PI,offsetX:px-Math.Cos(angle)*a.Distance,offsetZ:pz-Math.Sin(angle)*a.Distance);
+            });
+            var fitted=settings.WithRoundabout(round).WithApproaches(approaches);
+            if(r.FlushPorts)
+            {
+                fitted=JunctionTemplates.FlushRoundabout(fitted,nextCentre);
+                if(selected>=0)
+                {
+                    var actual=fitted.Portal(nextCentre,selected);var delta=Vector3d.Between(actual,requested);nextCentre=delta.AddTo(nextCentre);
+                }
+            }
+            return(fitted,nextCentre);
+        }
+        public static JunctionEditPlan ReconfigureRoundabout(MapDocument map,Junction source,JunctionSettings settings,IReadOnlyList<EntityId> arms)
+        {
+            settings=settings.WithBoundaryDriven().WithRoundabout(settings.Roundabout.With(automatic:true,flush:true,access:VehicleAccess.All));
+            if(settings.Approaches.Count!=source.Arms.Count)settings=JunctionTemplates.RoundBoundary(settings);
+            else
+            {
+                double shift=settings.Roundabout.LaneWidth*settings.Roundabout.LaneCount-source.Settings.Roundabout.LaneWidth*source.Settings.Roundabout.LaneCount;
+                if(Math.Abs(shift)>1e-8)settings=settings.WithApproaches(settings.Approaches.Select(a=>a.With(offsetX:a.OffsetX+Math.Cos(a.AngleDegrees*Math.PI/180)*shift,offsetZ:a.OffsetZ+Math.Sin(a.AngleDegrees*Math.PI/180)*shift)));
+            }
+            return Rebuild(map,source,JunctionTemplates.FlushRoundabout(settings,source.Centre),arms);
         }
         public static JunctionEditPlan MoveApproach(MapDocument map,Junction source,int index,WorldPoint point,bool direction)
         {
+            if(source.Roundabout!=null&&!source.Settings.Roundabout.FlushPorts)return ReconfigureRoundabout(map,source,source.Settings.WithRoundabout(source.Settings.Roundabout.With(flush:true)),source.Arms);
             var basis=source.Settings.WithBoundaryDriven();var approach=basis.Approaches[index];var start=basis.Portal(source.Centre,index);double yaw=source.Settings.YawDegrees*Math.PI/180;
             double angle=approach.AngleDegrees*Math.PI/180;
             if(direction){var delta=Vector3d.Between(start,point);if(delta.HorizontalLength<1)throw new ArgumentException("Odsuń uchwyt kierunku od kotwicy wlotu.");angle=Math.Atan2(delta.Z,delta.X)-yaw;}else start=point;
@@ -223,7 +277,8 @@ namespace TrafficSim.Network
             var settings=basis.WithApproach(index,approach.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*approach.Distance,offsetZ:z-Math.Sin(angle)*approach.Distance));
             if(source.Roundabout!=null&&!direction)
             {
-                var fit=FitBoundaryRoundabout(source.Centre,settings);
+                if(Vector3d.Between(basis.Portal(source.Centre,index),point).Length<1e-6)return RebuildMovedApproach(map,source,index,settings);
+                var fit=FitBoundaryRoundabout(source.Centre,settings,basis,index);
                 return RebuildMovedApproach(map,source,index,fit.settings,fit.centre);
             }
             return RebuildMovedApproach(map,source,index,settings);

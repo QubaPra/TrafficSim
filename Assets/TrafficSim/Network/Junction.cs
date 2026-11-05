@@ -63,7 +63,7 @@ namespace TrafficSim.Network
             if(boundaryDriven)list=list.Select(a=>a.With(length:JunctionApproach.SocketLength)).ToArray();
             Approaches=Array.AsReadOnly(list);
 
-            Roundabout=roundabout;BoundaryDriven=boundaryDriven;
+            Roundabout=boundaryDriven?roundabout?.With(automatic:true):roundabout;BoundaryDriven=boundaryDriven;
         }
         public bool BoundaryDriven { get; }
         public double HalfWidth=>Approaches.Max(a=>(a.Incoming+a.Outgoing)*a.LaneWidth/2+Math.Max(a.LeftShoulder,a.RightShoulder));

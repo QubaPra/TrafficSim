@@ -306,3 +306,27 @@ Zgłoszony błąd konsoli zidentyfikowano jako InvalidOperationException generat
 
 38 testów BoundaryJunctionTests przechodzi. Nowe regresje obejmują obroty ±20°/±40°, przesunięcia boczne ±5 m, zachowanie wskazanej pozycji/kąta, nieruchome niepotrzebne wloty, historię oraz dopasowanie drogi sąsiada z zachowaniem jej dalszego końca. Nowe poprawki czekają na ocenę i nie są objęte checkpointem WIP.
 Korekta dokowania do granicy: AutomaticJunctions pomija końcówkę zgodną z istniejącym zewnętrznym zaczepem pasa (pozycja, styczna, przeciwne role i wspólny dostęp). Nie interpretuje jej jako dodawania nowego wlotu, choć leży na obrysie placu. 40 przypadków BoundaryJunctionTests i 12 AutomaticJunctionTests przechodzi; kompilacja i wejście/wyjście z Play Mode bez błędów/ostrzeżeń.
+
+
+### Automatyczne ronda sterowane wlotami — do oceny
+
+Poprzednie poprawki dokowania i asysty skrzyżowań zaakceptowano i zapisano w `fee9c87`. Nowy krok dotyczy rond: 3 wloty tworzą T (lewy/prawy/dolny), kolejne są rozmieszczane wokół obwiedni. Rozmiar wynika z przekrojów wlotów i liczby pasów obwiedni. Nie ma uchwytów kierunku wlotu, kształtu pierścienia ani ręcznej wyspy. Kierunki wyznacza normalna do najbliższego fragmentu obwiedni, a wyspa deformuje się wraz z nią.
+
+FitBoundaryRoundabout używa poprzedniego obrysu i przemieszczenia wlotu, zamiast obcinać koło do bounding boxa samych wlotów. Dzięki temu brak górnego wlotu w T nie spłaszcza łuku górnego. Przemieszczenie jednego boku wyznacza owal z łagodną asymetrią ośmiu wag C2, dając ciaśniejszą krzywiznę po wyciąganej stronie. Wloty bez potrzeby przesunięcia zachowują punkty, a te zasłonięte przez nową obwiednię są odsuwane na jej brzeg. Bardzo wydłużony kształt może też wymagać zwiększenia szerokości owalu.
+
+Punkty włączenia/wyłączenia wyznaczane są według normalnych i odległości mierzonej wzdłuż rzeczywistego łuku, nie stałej różnicy kąta polarnego. Łączniki dobierają gładkie uchwyty poza wyspą. Zachowano kontrolę przecięć, stycznych i obwiedni pojazdu; nowe automatyczne ronda nie mają dawnego arbitralnego minimum 6,5 m promienia. Starszy model zachowuje tę walidację. Zmiana liczby pasów przemieszcza wloty o zmianę grubości jezdni i atomowo dopasowuje przyłączone drogi. Zmiana liczby wlotów przebudowuje układ początkowy.
+
+Wyspa pozostaje pojedynczą widoczną wyspą. Techniczny asfaltowy margines wewnętrzny jest płaski, bez osobnej obwódki/koloru i dostępny wszystkim pojazdom; nie jest drugim ozdobnym pierścieniem. Nie tworzymy automatycznych trójkątnych wysepek: otwory wynikające ze złożenia łączników są wypełniane nawierzchnią. Regresja pomija jedynie mikroartefakty booleanów poniżej 0,001 m², zgodnie z precyzją geometrii. Format mapy pozostaje v21, kompilator v20; automatyczny kontrakt geometrii jest wyprowadzany z BoundaryDriven także podczas odczytu.
+
+Weryfikacja: 21 przypadków nowych rond (3–6 wlotów, 1–3 pasy, deformacja w jajo, mocniejsza krzywizna po wyciąganej stronie, trwałość, zmiana liczby wlotów i pasów, brak splitterów) oraz 40 regresji skrzyżowań/dokowania przechodzi. Zgodnie z preferencją użytkownika nie wykonywano ręcznych rozbudowanych scenariuszy w Play Mode; odbiór wyglądu i wygody przeciągania należy do użytkownika.
+
+
+### Obrys ronda bez szyjek — korekta po obrazie użytkownika
+
+Szyjki tworzyły powierzchnie rozpinane wzdłuż łączników, mimo krótkich technicznych odcinków. Nowy FlushPorts zapisuje otwarcia w samym obrysie: styk prostej drogi jest cięciwą, której końce zachowują pełną szerokość jezdni. RoundaboutCurve.Mouth wyznacza taką cięciwę na rzeczywistym owalu. Obrys powierzchni ogranicza się do głównej krzywej; nie dodaje wstęg wyjazdów. Asfalt przy otwarciach wypełnia przestrzeń do obrysu, dzięki czemu wlot nie zwęża się. Warstwa ronda zasłania oznakowanie nakładającej się końcówki drogi.
+
+JunctionRules i RoadClearance uznają tylko ograniczony obszar dopasowanego, współpłaszczyznowego styku za dozwolone połączenie. Wymagane są zgodna styczna, przeciwne role i rzeczywista zgodność zaczepów. Pozostałe przecięcia i konflikty wysokości pozostają błędami. Testy obejmują oba kierunki rysowania, drogi proste/kręte, pojedynczy pas oraz odrzucenie drogi poprzecznej i konfliktu wysokości.
+
+Format v22 zapisuje FlushPorts; kompilator v21 uwzględnia go w fingerprintcie. Stare pliki zachowują zapisany model podczas odczytu. Pierwsza edycja geometrii starszego ronda konwertuje je do nowych otwarć, usuwa szyjki i dostosowuje połączone drogi. Ten pierwszy gest jest przebudową; kolejne służą zwykłej deformacji. ID i historia pozostają zachowane.
+
+Weryfikacja: 34 przypadki nowych rond oraz 19 przypadków prześwitów przechodzą. Regresje granic/dokowania: 39 wcześniejszych przypadków przechodziło, a ostatni przypadek rozłączania sprawdzono ponownie po poprawce wyboru trzymanego wlotu (wszystkie 40 pokryte). Obejrzano rzeczywistą wygenerowaną miniaturę r-22: okrągły obrys bez wystających odcinków. Nie wykonywano rozbudowanych interakcji w Play Mode; deformacja wizualna pozostaje do odbioru przez użytkownika. Nowe zmiany nie są jeszcze commitowane.

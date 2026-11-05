@@ -75,14 +75,18 @@ namespace TrafficSim.Network
             var proposed=new List<(WorldPoint[] points,int[] triangles)> { (geometry.Vertices.ToArray(),geometry.Triangles.ToArray()) };
             foreach(var road in roads){var g=RoadGeometry.Build(road);proposed.Add((g.Vertices.Select(v=>v.Position).ToArray(),g.SurfaceTriangles.ToArray()));}
             spatial=spatial??new RoadSpatialIndex();spatial.Synchronize(map);var nearby=new HashSet<EntityId>();spatial.Index.Query(Bounds(junction,true),nearby);
+            var dockRoads=map.Entities.Values.OfType<Road>().ToDictionary(r=>r.Id);foreach(var road in roads)dockRoads[road.Id]=road;
             foreach(var existing in nearby.Where(id=>previous==null||!previous.OwnedRoads.Contains(id)).Select(id=>(Road)map.Entities[id]))
             {
                 var g=RoadGeometry.Build(existing);var points=g.Vertices.Select(v=>v.Position).ToArray();
-                if(proposed.Any(p=>JunctionGeometry.Overlap(p.points,p.triangles,points,g.SurfaceTriangles)))throw new ArgumentException("Skrzyżowanie nakłada się na istniejącą drogę. Wstaw je w wolnym miejscu i użyj zewnętrznych zaczepów.");
+                if(proposed.Any(p=>JunctionGeometry.Overlap(p.points,p.triangles,points,g.SurfaceTriangles,RoundaboutGeometry.DockingAreas(junction,dockRoads,existing))))throw new ArgumentException("Skrzyżowanie nakłada się na istniejącą drogę. Wstaw je w wolnym miejscu i użyj zewnętrznych zaczepów.");
             }
             var all=map.Entities.Values.OfType<Road>().ToDictionary(r=>r.Id);
             foreach(var existing in map.Entities.Values.OfType<Junction>().Where(j=>(previous==null||j.Id!=previous.Id)&&Bounds(j,false).Intersects(Bounds(junction,true))))
-            {var g=JunctionGeometry.Build(existing,all);if(proposed.Any(p=>JunctionGeometry.Overlap(p.points,p.triangles,g.Vertices,g.Triangles)))throw new ArgumentException("Skrzyżowania nakładają się na tej wysokości.");}
+            {
+                var g=JunctionGeometry.Build(existing,all);var windows=existing.Arms.SelectMany(id=>RoundaboutGeometry.DockingAreas(junction,dockRoads,dockRoads[id])).Concat(junction.Arms.SelectMany(id=>RoundaboutGeometry.DockingAreas(existing,dockRoads,dockRoads[id]))).ToArray();
+                if(proposed.Any(p=>JunctionGeometry.Overlap(p.points,p.triangles,g.Vertices,g.Triangles,windows)))throw new ArgumentException("Skrzyżowania nakładają się na tej wysokości.");
+            }
         }
         public static void ValidateRoadEdits(MapDocument map,IReadOnlyList<Road> updates)
         {
@@ -94,7 +98,7 @@ namespace TrafficSim.Network
                 var patch=JunctionGeometry.Build(junction,all);var surfaces=new List<(WorldPoint[] points,IReadOnlyList<int> triangles)>{(patch.Vertices.ToArray(),patch.Triangles)};
                 foreach(var arm in junction.Arms){var g=RoadGeometry.Build(all[arm]);surfaces.Add((g.Vertices.Select(v=>v.Position).ToArray(),g.SurfaceTriangles));}
                 foreach(var item in changed.Where(r=>!junction.Arms.Contains(r.road.Id)&&r.geometry.Bounds.Intersects(Bounds(junction,true))))
-                {var g=item.geometry;var points=g.Vertices.Select(v=>v.Position).ToArray();if(surfaces.Any(s=>JunctionGeometry.Overlap(points,g.SurfaceTriangles,s.points,s.triangles)))throw new ArgumentException("Droga przecina istniejący węzeł. Zakończ budowaną drogę wewnątrz placu lub użyj wolnego zewnętrznego zaczepu.");}
+                {var g=item.geometry;var points=g.Vertices.Select(v=>v.Position).ToArray();if(surfaces.Any(s=>JunctionGeometry.Overlap(points,g.SurfaceTriangles,s.points,s.triangles,RoundaboutGeometry.DockingAreas(junction,all,item.road))))throw new ArgumentException("Droga przecina istniejący węzeł. Zakończ budowaną drogę wewnątrz placu lub użyj wolnego zewnętrznego zaczepu.");}
             }
         }
     }

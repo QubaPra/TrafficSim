@@ -40,3 +40,10 @@ Do sprawdzenia ręcznie: skale i obrót własnego ronda, uchwyty z Alt przy wł�
 
 
 Końcowa kompilacja i bieżąca konsola: 0 błędów, 0 warningów. Play Mode wyłączony, scena bez niezapisanych zmian. E8.3b zaakceptowano do zapisania commitem.
+
+
+## Automatyczna edycja wlotami (korekta E12)
+
+Nowe BoundaryDriven używa RoundaboutSettings.AutomaticShape. Wyspa oraz kierunki wlotów są wyprowadzane z obwiedni i nie mają ręcznych uchwytów. Asymetryczne rozciąganie aktualizuje wagi istniejącego radialnego splajnu C2. Normalne wlotów i miejsca łączenia ścieżek uwzględniają metrykę owalu. Układ T ma trzy otwarcia i pełny łuk po stronie bez wlotu. Model nadal przechowuje rzeczywiste pasy obwiedni i lokalne ruchy, bez skrótów przez wyspę.
+
+Stary tryb pozostaje zgodny z zapisami. W automatycznym nie stosuje się preskryptywnego minimum promienia 6,5 m; pozostają dodatnia krzywizna, brak przecięć i kontrola przestrzeni pojazdu. Szczegóły bieżącego zakresu/testów: BUILD_UI_MIGRATION.md. Nie dodano trójkątnych wysepek ani programów świateł/symulacji.

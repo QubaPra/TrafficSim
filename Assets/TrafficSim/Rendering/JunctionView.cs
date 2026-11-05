@@ -26,7 +26,7 @@ namespace TrafficSim.Rendering
         {
             Junction=junction;Geometry=geometry;this.frame=frame;this.picker=picker;this.registered=registered;
             root=new GameObject(registered?"Skrzyżowanie":"Junction preview");root.transform.SetParent(parent,false);
-            Vector3 Local(WorldPoint p)=>new Vector3((float)(p.X-junction.Centre.X),(float)(p.Y-junction.Centre.Y+0.04),(float)(p.Z-junction.Centre.Z));
+            Vector3 Local(WorldPoint p)=>new Vector3((float)(p.X-junction.Centre.X),(float)(p.Y-junction.Centre.Y+(junction.Settings.Roundabout?.FlushPorts==true?0.05:0.04)),(float)(p.Z-junction.Centre.Z));
             var vertices=new List<Vector3>();var uv=new List<Vector2>();var colors=new List<Color>();var surface=new List<int>();var shoulder=new List<int>();var border=new List<int>();
             foreach(var region in geometry.Surfaces)
             {

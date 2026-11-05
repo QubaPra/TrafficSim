@@ -182,7 +182,11 @@ namespace TrafficSim.App
             try
             {
                 if(Mode==RoadToolMode.Select&&SelectedJunction!=null)
-                {return PublishJunctionEdit(JunctionEditing.Rebuild(app.Document,SelectedJunction,settings,armIds:SelectedJunction.Arms.Take(settings.Approaches.Count).Concat(Enumerable.Range(0,Math.Max(0,settings.Approaches.Count-SelectedJunction.Arms.Count)).Select(_=>EntityId.New())).ToArray()),"Zmień wloty i połączone drogi");}
+                {
+                    var source=SelectedJunction;var arms=source.Arms.Take(settings.Approaches.Count).Concat(Enumerable.Range(0,Math.Max(0,settings.Approaches.Count-source.Arms.Count)).Select(_=>EntityId.New())).ToArray();
+                    var plan=settings.BoundaryDriven&&source.Roundabout!=null?JunctionEditing.ReconfigureRoundabout(app.Document,source,settings,arms):JunctionEditing.Rebuild(app.Document,source,settings,armIds:arms);
+                    return PublishJunctionEdit(plan,"Zmień wloty i połączone drogi");
+                }
                 JunctionSettings=settings;junctionPoint=null;return true;
             }
             catch(Exception e)when(e is ArgumentException||e is InvalidOperationException){Status=e.Message;return false;}

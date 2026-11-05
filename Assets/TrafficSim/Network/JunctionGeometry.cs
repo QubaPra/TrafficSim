@@ -207,7 +207,7 @@ namespace TrafficSim.Network
         }
         public static IReadOnlyList<JunctionCornerShape> AutomaticCorners(Junction junction,IReadOnlyDictionary<EntityId,Road> roads)
         {var automatic=new Junction(junction.Id,junction.Centre,junction.Settings,junction.Arms,junction.Movements);return Boundary(automatic,roads,false).corners.AsReadOnly();}
-        internal static bool Overlap(IReadOnlyList<WorldPoint> a,IReadOnlyList<int> ai,IReadOnlyList<WorldPoint> b,IReadOnlyList<int> bi)
+        internal static bool Overlap(IReadOnlyList<WorldPoint> a,IReadOnlyList<int> ai,IReadOnlyList<WorldPoint> b,IReadOnlyList<int> bi,IReadOnlyList<IReadOnlyList<Point2d>> allowed=null)
         {
             if(a.Count==0||b.Count==0)return false;
             if(a.Max(p=>p.X)<b.Min(p=>p.X)||b.Max(p=>p.X)<a.Min(p=>p.X)||a.Max(p=>p.Z)<b.Min(p=>p.Z)||b.Max(p=>p.Z)<a.Min(p=>p.Z)||a.Max(p=>p.Y)<b.Min(p=>p.Y)-0.2||b.Max(p=>p.Y)<a.Min(p=>p.Y)-0.2)return false;
@@ -226,7 +226,13 @@ namespace TrafficSim.Network
                     double v=((q[1].X-q[0].X)*(p.Y-q[0].Y)-(q[1].Y-q[0].Y)*(p.X-q[0].X))/denominator;
                     return world[0].Y+u*(world[1].Y-world[0].Y)+v*(world[2].Y-world[0].Y);
                 }
-                var differences=overlap.Select(p=>Height(p,x,aa)-Height(p,y,bb)).ToArray();if(differences.Min()<=0.2&&differences.Max()>=-0.2)return true;
+                var differences=overlap.Select(p=>Height(p,x,aa)-Height(p,y,bb)).ToArray();
+                if(allowed!=null&&allowed.Count>0&&differences.All(d=>Math.Abs(d)<=.001))
+                {
+                    var masks=allowed.Select(poly=>(IReadOnlyList<Point2d>)poly.Select(p=>new Point2d(p.X-origin.X,p.Y-origin.Z)).ToArray());
+                    if(PolygonBackend.Combine(new[]{overlap},masks,PolygonOperation.Difference).Sum(poly=>Math.Abs(PlanarPolygons.Area(poly)))<=.01)continue;
+                }
+if(differences.Min()<=0.2&&differences.Max()>=-0.2)return true;
             }
             return false;
         }

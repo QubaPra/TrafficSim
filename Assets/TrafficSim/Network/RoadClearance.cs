@@ -90,20 +90,32 @@ namespace TrafficSim.Network
             var conflicts=new Dictionary<(EntityId,EntityId),RoadClearanceConflict>();
             void Keep(RoadClearanceConflict conflict)
             {if(conflict==null)return;var key=conflict.First.CompareTo(conflict.Second)<=0?(conflict.First,conflict.Second):(conflict.Second,conflict.First);if(!conflicts.TryGetValue(key,out var old)||conflict.Available-conflict.Required<old.Available-old.Required)conflicts[key]=conflict;}
+            IReadOnlyList<IReadOnlyList<Point2d>> Docking(Surface a,Surface b)
+            {
+                var windows=new List<IReadOnlyList<Point2d>>();
+                if(junctions.TryGetValue(a.Owner,out var first))
+                {
+                    if(junctions.TryGetValue(b.Owner,out var second)){foreach(var arm in second.Arms)windows.AddRange(RoundaboutGeometry.DockingAreas(first,roads,roads[arm]));foreach(var arm in first.Arms)windows.AddRange(RoundaboutGeometry.DockingAreas(second,roads,roads[arm]));}
+                    else if(roads.TryGetValue(b.Id,out var road))windows.AddRange(RoundaboutGeometry.DockingAreas(first,roads,road));
+                }
+                else if(junctions.TryGetValue(b.Owner,out var owner)&&roads.TryGetValue(a.Id,out var road))windows.AddRange(RoundaboutGeometry.DockingAreas(owner,roads,road));
+                return windows;
+            }
             for(int i=0;i<surfaces.Count;i++)
             {
                 var a=surfaces[i];bool active=all||changed.Contains(a.Owner)||changed.Contains(a.Id);if(a.Self&&active)Compare(a,a,true,Keep,cancellation);
                 var nearby=new HashSet<int>();index.Query(a.Envelope,nearby);
                 foreach(int k in nearby.Where(k=>k>i).OrderBy(k=>k))
-                {var b=surfaces[k];if(a.Owner==b.Owner||!active&&!changed.Contains(b.Owner)&&!changed.Contains(b.Id))continue;Compare(a,b,false,Keep,cancellation);}
+                {var b=surfaces[k];if(a.Owner==b.Owner||!active&&!changed.Contains(b.Owner)&&!changed.Contains(b.Id))continue;Compare(a,b,false,Keep,cancellation,()=>Docking(a,b));}
             }
             return Array.AsReadOnly(conflicts.Values.OrderBy(c=>c.First).ThenBy(c=>c.Second).ToArray());
         }
         public static void ValidateChanges(MapDocument map,IEnumerable<Road> updates,IEnumerable<Junction> junctions=null,IEnumerable<EntityId> deletes=null,CancellationToken cancellation=default,IReadOnlyDictionary<EntityId,RoadGeometry> prepared=null)
         {var conflict=Analyze(map,updates,junctions,deletes,cancellation,prepared).FirstOrDefault();if(conflict!=null)throw new ArgumentException(conflict.Message);}
         public static void ValidatePlan(JunctionEditPlan plan,CancellationToken cancellation=default)=>ValidateChanges(plan.Source,plan.Upserts.OfType<Road>(),plan.Upserts.OfType<Junction>(),plan.Deletes,cancellation);
-        private static void Compare(Surface a,Surface b,bool self,Action<RoadClearanceConflict> keep,CancellationToken cancellation)
+        private static void Compare(Surface a,Surface b,bool self,Action<RoadClearanceConflict> keep,CancellationToken cancellation,Func<IReadOnlyList<IReadOnlyList<Point2d>>> docking=null)
         {
+            IReadOnlyList<IReadOnlyList<Point2d>> windows=null;
             var nearby=new HashSet<int>();
             for(int i=0;i<a.Body.Triangles.Length;i++)
             {
@@ -115,6 +127,15 @@ namespace TrafficSim.Network
                     double Height(Point2d point,Point2d[] triangle,WorldPoint[] world)
                     {double dx=point.X-triangle[0].X,dz=point.Y-triangle[0].Y,ax=triangle[1].X-triangle[0].X,az=triangle[1].Y-triangle[0].Y,bx=triangle[2].X-triangle[0].X,bz=triangle[2].Y-triangle[0].Y,den=ax*bz-az*bx;if(Math.Abs(den)<1e-12)return world[0].Y;return world[0].Y+(dx*bz-dz*bx)/den*(world[1].Y-world[0].Y)+(ax*dz-az*dx)/den*(world[2].Y-world[0].Y);}
                     var samples=overlap.Select(point=>(point,ha:Height(point,p,x.Points),hb:Height(point,q,y.Points))).ToArray();double min=samples.Min(s=>s.ha-s.hb),max=samples.Max(s=>s.ha-s.hb);
+                    if(docking!=null&&min>=-.001&&max<=.001)
+                    {
+                        windows??=docking();
+                        if(windows.Count>0)
+                        {
+                            var masks=windows.Select(poly=>(IReadOnlyList<Point2d>)poly.Select(v=>new Point2d(v.X-origin.X,v.Y-origin.Z)).ToArray());
+                            if(PolygonBackend.Combine(new[]{overlap},masks,PolygonOperation.Difference).Sum(poly=>Math.Abs(PlanarPolygons.Area(poly)))<=.01)continue;
+                        }
+                    }
                     if(min<=0.001&&max>=-0.001){var s=samples.OrderBy(s=>Math.Abs(s.ha-s.hb)).First();keep(new RoadClearanceConflict(a.Owner,b.Owner,new WorldPoint(origin.X+s.point.X,(s.ha+s.hb)/2,origin.Z+s.point.Y),0,Math.Max(a.Profile.RequiredClearance,b.Profile.RequiredClearance),"SurfaceCollision"));continue;}
                     bool above=min>0;var worst=above?samples.OrderBy(s=>s.ha-s.hb).First():samples.OrderBy(s=>s.hb-s.ha).First();double free=(above?worst.ha-worst.hb:worst.hb-worst.ha)-(above?a.Profile.DeckThickness:b.Profile.DeckThickness),required=above?b.Profile.RequiredClearance:a.Profile.RequiredClearance;
                     if(free+0.001<required)keep(new RoadClearanceConflict(above?a.Owner:b.Owner,above?b.Owner:a.Owner,new WorldPoint(origin.X+worst.point.X,Math.Min(worst.ha,worst.hb),origin.Z+worst.point.Y),free,required,"RoadClearance"));

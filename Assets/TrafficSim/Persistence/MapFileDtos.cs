@@ -262,6 +262,7 @@ namespace TrafficSim.Persistence
     [DataContract]
     internal sealed class RoundaboutDto
     {
+        [DataMember(Name="flushPorts",IsRequired=false)] public bool FlushPorts;
         [DataMember(IsRequired=true)] public double IslandRadius;
         [DataMember(IsRequired=true)] public double LaneWidth;
         [DataMember(IsRequired=true)] public double ApronWidth;

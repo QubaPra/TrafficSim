@@ -50,17 +50,15 @@ namespace TrafficSim.Rendering
                     if((mode==JunctionControlMode.Approaches||mode==JunctionControlMode.Context))for(int i=0;i<junction.Arms.Count;i++)
                     {
                         var p=junction.Settings.BoundaryDriven?junction.Settings.Portal(junction.Centre,i):junction.Settings.Start(junction.Centre,i);Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.ApproachPosition,p,i));
-                        Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.ApproachDirection,(junction.Settings.Outward(i)*8).AddTo(p),i));
+                        if(junction.Roundabout==null)Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.ApproachDirection,(junction.Settings.Outward(i)*8).AddTo(p),i));
                     }
-                    if((mode==JunctionControlMode.Ring||mode==JunctionControlMode.Context)&&junction.Roundabout!=null)
-                    {var curve=new RoundaboutCurve(junction.Settings);for(int i=0;i<8;i++){var p=curve.At(i*Math.PI/4,0).point;Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.RingShape,new WorldPoint(junction.Centre.X+p.X,junction.Centre.Y+0.15,junction.Centre.Z+p.Y),segment:i));}}
                     if(mode==JunctionControlMode.Movement&&movement.HasValue)
                     {
                         var path=junction.Movements.FirstOrDefault(m=>m.Id==movement)?.Path;
                         if(path!=null)for(int i=0;i<path.Segments.Count;i++)
                         {var s=path.Segments[i];if(s.Kind==SegmentKind.CubicBezier){Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.PathControl,s.Control1,movement:movement.Value,segment:i,control:ControlKind.Control1));Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.PathControl,s.Control2,movement:movement.Value,segment:i,control:ControlKind.Control2));}if(i+1<path.Segments.Count)Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.PathControl,s.End,movement:movement.Value,segment:i,control:ControlKind.End));}
                     }
-                    if(mode==JunctionControlMode.Islands)foreach(var island in junction.Islands)
+                    if(mode==JunctionControlMode.Islands&&junction.Roundabout==null)foreach(var island in junction.Islands)
                     {
                         WorldPoint At(double x,double z){var p=junction.Settings.Transform(junction.Centre,x,z);return new WorldPoint(p.X,p.Y+(island.Kind==JunctionIslandKind.Painted?0:island.Height),p.Z);}
                         for(int i=0;i<island.Contour.Count;i++){var p=island.Contour[i];Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.IslandVertex,At(p.X,p.Y),segment:i,island:island.Id));}
