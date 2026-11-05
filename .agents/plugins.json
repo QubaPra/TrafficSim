@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "path": "~/.gemini/config/plugins",
+      "include_only": [
+        "unity",
+        "context7"
+      ]
+    }
+  ]
+}
+

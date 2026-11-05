@@ -1,0 +1,8 @@
+{
+  "name": "trafficsim-unity",
+  "displayName": "TrafficSim Unity MCP",
+  "version": "0.1.0",
+  "description": "Project-scoped Unity MCP server configuration pinned to the TrafficSim workspace. Disabled by default when the global 'unity' MCP server is active in ~/.gemini/config/mcp_config.json.",
+  "disabled": true
+}
+

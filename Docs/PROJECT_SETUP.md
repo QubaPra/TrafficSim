@@ -44,8 +44,8 @@ Stan konfiguracji: 2026-10-26, zakończona. Ten dokument opisuje przygotowanie �
 
 ## Git, LFS i pliki lokalne
 
-- `.codex/config.toml` jest śledzony i ma projektową konfigurację Unity MCP. Globalny stan pluginu pozostaje wyłączony.
-- `.agent-work/` jest ignorowany: podkatalogi scripts, reports, screenshots i tmp. Instrukcje agenta są w śledzonym `AGENTS.md`.
+- `.codex/config.toml` oraz `.agents/` (dla Antigravity IDE/CLI) są śledzone i mają projektową konfigurację Unity MCP oraz wtyczek.
+- `.agent-work/` jest ignorowany: podkatalogi scripts, reports, screenshots i tmp. Instrukcje agenta są w śledzonym `AGENTS.md` oraz `.agents/rules/antigravity.md`.
 - `Library`, `Temp`, `Logs`, `UserSettings`, wyniki testów i generowane pliki IDE są ignorowane. Pliki rozwiązania i `.csproj` mogą pozostać lokalnie, bo korzysta z nich VS Code; Unity odtwarza je automatycznie.
 - `.gitattributes` normalizuje tekst do LF. Sceny, prefaby, materiały, `.asset` i `.meta` pozostają tekstem, a grafika binarna, modele i media korzystają z LFS.
 - Reguły LFS obejmują również binarne pliki w embedded Core RP, ponieważ cały pakiet musi być odtwarzalny po sklonowaniu repozytorium.

@@ -1,20 +1,28 @@
-# Unity / Codex — konfiguracja i poprawka zgodności
+# Unity / Codex i Antigravity — konfiguracja i poprawka zgodności
 
-Sprawdzone 2026-10-26:
+Sprawdzone 2026-10-26 (zaktualizowane 2026-11-05 pod `agy-tests` i `6000.7.0b8`):
 
-- Unity Editor: `6000.7.0b5`.
-- Unity CLI: `1.0.0-beta.14`.
-- Oficjalny plugin Codex: `unity@unity-agent-plugin`, `0.1.8-beta`.
-- Unity Pipeline: `com.unity.pipeline@0.9.1-exp.1`.
-- URP i SRP Core: `17.7.0`.
+- Unity Editor: `6000.7.0b8` (`0bc2e945afca`, wcześniej `6000.7.0b5`).
+- Unity CLI: `1.0.0-beta.16`.
+- Oficjalny plugin agentowy (`unity@unity-agent-plugin` / Antigravity `unity`): `0.1.8-beta`.
+- Unity Pipeline: `com.unity.pipeline@0.10.0-exp.1` (wcześniej `0.9.1-exp.1`).
+- URP i SRP Core: `17.7.0` (`builtin` z edytora `6000.7.0b8`).
 
 ## Zasięg konfiguracji
 
 `.codex/config.toml` w tym projekcie włącza oficjalny serwer `unity` przez stdio, z argumentem `--project-path` wskazującym TrafficSim. Plugin jest włączony w konfiguracji projektu. W sprawdzonej konfiguracji użytkownika plugin i stary serwer `unityMCP` są wyłączone.
 
-Na wyraźne polecenie użytkownika serwer ma projektowe `default_tools_approval_mode = "approve"`: wszystkie jego narzędzia mają stałą zgodę w tym projekcie. Nie zmieniono globalnej polityki zgód ani ustawień innych serwerów. Nowa sesja Codex w zaufanym TrafficSim wczyta tę konfigurację.
+Dla Antigravity IDE / 2.0 / CLI (`agy`) katalog `.agents/` w repozytorium śledzi analogiczną konfigurację projektu:
 
-Plik projektu zawiera ścieżki właściwe dla tego komputera. Na innym komputerze trzeba dostosować ścieżkę do `unity.exe` oraz ścieżkę projektu. Sam zainstalowany plugin nie oznacza globalnego włączenia; ustawienia projektu wymagają zaufanego workspace w Codex.
+- `.agents/plugins.json` wskazuje wtyczki projektu (`unity` oraz `context7` z `~/.gemini/config/plugins`).
+- `.agents/mcp_config.json` oraz lokalna paczka `.agents/plugins/trafficsim-unity/` przechowują przypiętą konfigurację serwera `unity` (`unity.exe mcp --project-path <PATH_TO_TRAFFICSIM>`). Gdy serwer `unity` jest już aktywny w globalnym `~/.gemini/config/mcp_config.json`, lokalna paczka `trafficsim-unity` pozostaje domyślnie wyłączona (`"disabled": true`), aby uniknąć kolizji nazw serwerów MCP.
+- `.agents/rules/antigravity.md` opisuje reguły pracy w Antigravity (korzystanie z bezpośrednich narzędzi MCP `unity` oraz granice piaskownicy terminala Windows).
+- `.agents/skills/unity-pipeline/SKILL.md` oraz `.agents/skills/trafficsim-workflow/SKILL.md` dostarczają skille projektowe dla pracy z serwerem MCP/Pipeline oraz architekturą i procesem weryfikacji TrafficSim.
+- Rozmiar `AGENTS.md` utrzymujemy poniżej limitu 24 000 bajtów na plik reguł w Antigravity, aby końcowe sekcje (`## Efficient investigation and tool output` oraz `## Git and verification`) nie były obcinane.
+
+Na wyraźne polecenie użytkownika serwer w Codex ma projektowe `default_tools_approval_mode = "approve"`: wszystkie jego narzędzia mają stałą zgodę w tym projekcie. Nie zmieniono globalnej polityki zgód ani ustawień innych serwerów. Nowa sesja Codex lub Antigravity w zaufanym TrafficSim wczyta tę konfigurację.
+
+Pliki projektu zawierają ścieżki właściwe dla tego komputera. Na innym komputerze trzeba dostosować ścieżkę do `unity.exe` oraz ścieżkę projektu.
 
 ## Poprawka UUM-154795
 
@@ -31,7 +39,7 @@ Trwała poprawka projektu:
 
 Embedded package ma pierwszeństwo przed wersją dostarczoną z edytorem. Jego pełną zawartość, wraz z plikami `.meta` i licencją, należy przechowywać w repozytorium; dodaje około 61 MB. Samo zachowanie zmienionego asmdef bez pozostałych plików nie wystarcza.
 
-Po aktualizacji Unity/URP sprawdzić, czy nowy pakiet Core ma już poprawną referencję. Wtedy można zaplanować usunięcie lokalnej kopii przez Package Manager, ponowne rozwiązanie zależności i pełną rekompilację. Nie aktualizować URP zakładając, że embedded Core zaktualizuje się automatycznie.
+Po aktualizacji Unity do `6000.7.0b8` wbudowany pakiet `com.unity.render-pipelines.core@17.7.0` zawiera już w `Editor/CLI/Unity.RenderPipelines.Core.Editor.CLI.asmdef` referencję `Unity.Pipeline.Attributes` oraz nowe typy `IUpscaler` wymagane przez URP z `6000.7.0b8`. Zgodnie z powyższą procedurą usunięto lokalną kopię `Packages/com.unity.render-pipelines.core`, wykonano `package_resolve` i potwierdzono czystą kompilację (0 błędów, 0 ostrzeżeń) oraz rejestrację poleceń `render_graph`. W `BuildThumbnailCache.cs` uporządkowano też cykl życia `PreviewRenderUtility` i kontrolę `ShaderUtil.anythingCompiling`, eliminując ostrzeżenia `TextureImporter` przy odświeżaniu miniatur.
 
 Źródła:
 

@@ -40,7 +40,7 @@ namespace TrafficSim.BuildUi.Editor
         private static void BakeWhenReady()
         {
             queued = false;
-            if (EditorApplication.isCompiling || EditorApplication.isUpdating) { Queue(); return; }
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating || ShaderUtil.anythingCompiling) { Queue(); return; }
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             try { Bake(); } catch (Exception e) { Debug.LogException(e); }
         }
@@ -57,7 +57,18 @@ namespace TrafficSim.BuildUi.Editor
                 var marking = AssetDatabase.LoadAssetAtPath<Material>("Assets/TrafficSim/Materials/RoadMarkings.mat");
                 var handles = AssetDatabase.LoadAssetAtPath<Material>("Assets/TrafficSim/Materials/RoadHandles.mat");
                 if (!asphalt || !marking || !handles) throw new InvalidOperationException("Road thumbnail materials are missing.");
-                foreach (var name in Names) Render(name, asphalt, marking, handles);
+                var changed = new System.Collections.Generic.List<string>();
+                foreach (var name in Names)
+                {
+                    var target = Art + "thumb-" + name + ".png";
+                    var bytes = Render(name, asphalt, marking, handles);
+                    if (!File.Exists(target) || !File.ReadAllBytes(target).SequenceEqual(bytes))
+                    {
+                        File.WriteAllBytes(target, bytes);
+                        changed.Add(target);
+                    }
+                }
+                foreach (var target in changed) AssetDatabase.ImportAsset(target);
                 Directory.CreateDirectory(Path.GetDirectoryName(Stamp));
                 File.WriteAllText(Stamp, fingerprint);
                 return true;
@@ -86,7 +97,7 @@ namespace TrafficSim.BuildUi.Editor
             var road = profile.Apply(RoadAuthoring.Segment(EntityId.New(), name, axis, profile.Lanes, 0, 0));
             return new MapDocument(empty.Id, empty.Name, empty.Coordinates, new MapEntity[] { road });
         }
-        private static void Render(string name, Material asphalt, Material marking, Material handles)
+        private static byte[] Render(string name, Material asphalt, Material marking, Material handles)
         {
             var preview = new PreviewRenderUtility();
             RoadRenderWorld world = null;
@@ -128,9 +139,7 @@ namespace TrafficSim.BuildUi.Editor
                     pixels.SetPixels(colors);
                 }
                 pixels.Apply();
-                var target = Art + "thumb-" + name + ".png";
-                File.WriteAllBytes(target, pixels.EncodeToPNG());
-                AssetDatabase.ImportAsset(target, ImportAssetOptions.ForceSynchronousImport);
+                return pixels.EncodeToPNG();
             }
             finally
             {

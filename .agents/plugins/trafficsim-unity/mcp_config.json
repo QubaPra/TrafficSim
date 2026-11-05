@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "unity": {
+      "command": "<PATH_TO_UNITY_CLI>",
+      "args": [
+        "mcp",
+        "--project-path",
+        "<PATH_TO_TRAFFICSIM>"
+      ]
+    }
+  }
+}
+
