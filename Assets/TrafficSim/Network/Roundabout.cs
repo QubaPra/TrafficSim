@@ -31,23 +31,28 @@ namespace TrafficSim.Network
         public bool AutomaticShape { get; }
         public bool FlushPorts { get; }
         public RoundaboutTransitCorridor TransitCorridor { get; }
+        public bool SplitterIslands { get; }
+        public double SplitterWidth { get; }
+        public double SplitterLength { get; }
+        public JunctionIslandKind SplitterKind { get; }
+        public double ApproachDeflection { get; }
         public double LaneRadius=>IslandRadius+ApronWidth+LaneWidth*LaneCount/2;
         public double OuterRadius=>IslandRadius*Shape.MaximumScale+ApronWidth+LaneWidth*LaneCount;
         public double RadiusAt(int lane)=>IslandRadius+ApronWidth+LaneWidth*(lane+0.5);
-        public RoundaboutSettings(double islandRadius=8,double laneWidth=3.5,double apronWidth=1.5,double apronHeight=0.04,double shoulder=0.75,VehicleAccess apronAccess=VehicleAccess.Emergency|VehicleAccess.Heavy,int laneCount=1,RoundaboutShape shape=null,bool automaticShape=false,bool flushPorts=false,RoundaboutTransitCorridor transitCorridor=null)
+        public RoundaboutSettings(double islandRadius=8,double laneWidth=3.5,double apronWidth=1.5,double apronHeight=0.04,double shoulder=0.75,VehicleAccess apronAccess=VehicleAccess.Emergency|VehicleAccess.Heavy,int laneCount=1,RoundaboutShape shape=null,bool automaticShape=false,bool flushPorts=false,RoundaboutTransitCorridor transitCorridor=null,bool splitterIslands=false,double splitterWidth=2.5,double splitterLength=14.0,JunctionIslandKind splitterKind=JunctionIslandKind.Raised,double approachDeflection=0)
         {
-            foreach(double value in new[]{islandRadius,laneWidth,apronWidth,apronHeight,shoulder})Measurements.Finite(value,"roundabout");
-            if(islandRadius<0.5||islandRadius>100||laneWidth<3||laneWidth>5||apronWidth<0||apronWidth>5||apronHeight<0.02||apronHeight>0.15||shoulder<0||shoulder>3||(apronAccess&~VehicleAccess.All)!=0)throw new ArgumentException("Rondo: wyspa o promieniu 0,5–100 m, pas 3–5 m, pierścień 0–5 m, wysokość 0,02–0,15 m, pobocze 0–3 m.");
+            foreach(double value in new[]{islandRadius,laneWidth,apronWidth,apronHeight,shoulder,splitterWidth,splitterLength,approachDeflection})Measurements.Finite(value,"roundabout");
+            if(islandRadius<0.5||islandRadius>100||laneWidth<3||laneWidth>5||apronWidth<0||apronWidth>5||apronHeight<0.02||apronHeight>0.15||shoulder<0||shoulder>3||(apronAccess&~VehicleAccess.All)!=0||splitterWidth<0||splitterWidth>12||splitterLength<0||splitterLength>60||Math.Abs(approachDeflection)>60)throw new ArgumentException("Rondo: wyspa o promieniu 0,5–100 m, pas 3–5 m, pierścień 0–5 m, wysokość 0,02–0,15 m, pobocze 0–3 m, wysepki 0–12 m szer., 0–60 m dł., odgięcie ±60°.");
             if(!automaticShape&&islandRadius+apronWidth+laneWidth/2<6.5)throw new ArgumentException("Za ciasna obwiednia. Przy małej wyspie zwiększ przejezdny pierścień, aby zachować bezpieczny promień toru.");
             if(laneCount<1||laneCount>3)throw new ArgumentException("Obwiednia obsługuje 1–3 pasy.");
             IslandRadius=islandRadius;LaneWidth=laneWidth;ApronWidth=apronWidth;ApronHeight=apronHeight;Shoulder=shoulder;ApronAccess=apronAccess;LaneCount=laneCount;
-            Shape=shape??new RoundaboutShape();AutomaticShape=automaticShape;FlushPorts=flushPorts;TransitCorridor=transitCorridor??new RoundaboutTransitCorridor();new RoundaboutCurve(islandRadius,Shape).Validate(apronWidth+laneWidth/2,automaticShape?0:6.5);
+            Shape=shape??new RoundaboutShape();AutomaticShape=automaticShape;FlushPorts=flushPorts;TransitCorridor=transitCorridor??new RoundaboutTransitCorridor();SplitterIslands=splitterIslands;SplitterWidth=splitterWidth;SplitterLength=splitterLength;SplitterKind=splitterKind;ApproachDeflection=approachDeflection;new RoundaboutCurve(islandRadius,Shape).Validate(apronWidth+laneWidth/2,automaticShape?0:6.5);
         }
-        public RoundaboutSettings With(double? radius=null,double? width=null,double? apron=null,double? height=null,double? shoulder=null,VehicleAccess? access=null,int? lanes=null,RoundaboutShape shape=null,bool? automatic=null,bool? flush=null,RoundaboutTransitCorridor transitCorridor=null)
+        public RoundaboutSettings With(double? radius=null,double? width=null,double? apron=null,double? height=null,double? shoulder=null,VehicleAccess? access=null,int? lanes=null,RoundaboutShape shape=null,bool? automatic=null,bool? flush=null,RoundaboutTransitCorridor transitCorridor=null,bool? splitterIslands=null,double? splitterWidth=null,double? splitterLength=null,JunctionIslandKind? splitterKind=null,double? deflection=null)
         {
             double r=radius??IslandRadius,w=width??LaneWidth,a=apron??ApronWidth;
             if(!(automatic??AutomaticShape)&&!apron.HasValue&&(radius.HasValue||width.HasValue))a=Math.Max(a,6.5-r-w/2);
-            return new RoundaboutSettings(r,w,a,height??ApronHeight,shoulder??Shoulder,access??ApronAccess,lanes??LaneCount,shape??Shape,automatic??AutomaticShape,flush??FlushPorts,transitCorridor??TransitCorridor);
+            return new RoundaboutSettings(r,w,a,height??ApronHeight,shoulder??Shoulder,access??ApronAccess,lanes??LaneCount,shape??Shape,automatic??AutomaticShape,flush??FlushPorts,transitCorridor??TransitCorridor,splitterIslands??SplitterIslands,splitterWidth??SplitterWidth,splitterLength??SplitterLength,splitterKind??SplitterKind,deflection??ApproachDeflection);
         }
     }
     public sealed class RoundaboutSection
@@ -65,11 +70,13 @@ namespace TrafficSim.Network
         public IReadOnlyList<RoundaboutSection> Sections { get; }
         public IReadOnlyList<RoundaboutLaneChange> LaneChanges { get; }
         public IReadOnlyList<RoundaboutBypass> Bypasses { get; }
-        public RoundaboutLayout(EntityId central,EntityId apron,IEnumerable<RoundaboutSection> sections,IEnumerable<RoundaboutLaneChange> laneChanges=null,IEnumerable<RoundaboutBypass> bypasses=null)
+        public IReadOnlyList<EntityId> SplitterIslands { get; }
+        public RoundaboutLayout(EntityId central,EntityId apron,IEnumerable<RoundaboutSection> sections,IEnumerable<RoundaboutLaneChange> laneChanges=null,IEnumerable<RoundaboutBypass> bypasses=null,IEnumerable<EntityId> splitterIslands=null)
         {
             CentralIsland=central;Apron=apron;Sections=Array.AsReadOnly(sections.ToArray());
             if(central.IsEmpty||apron.IsEmpty||central==apron||Sections.Any(s=>s==null)||Sections.Select(s=>s.RoadId).Distinct().Count()!=Sections.Count||Sections.Select(s=>(s.ApproachId,s.Entry)).Distinct().Count()!=Sections.Count)throw new ArgumentException("Niepoprawny układ obwiedni ronda.");
             LaneChanges=Array.AsReadOnly((laneChanges??Array.Empty<RoundaboutLaneChange>()).ToArray());Bypasses=Array.AsReadOnly((bypasses??Array.Empty<RoundaboutBypass>()).ToArray());
+            SplitterIslands=Array.AsReadOnly((splitterIslands??Array.Empty<EntityId>()).ToArray());
             if(LaneChanges.Any(c=>c==null)||LaneChanges.Select(c=>c.Id).Distinct().Count()!=LaneChanges.Count||LaneChanges.Select(c=>(c.Road,c.From,c.To)).Distinct().Count()!=LaneChanges.Count||Bypasses.Any(b=>b==null)||Bypasses.Select(b=>b.Id).Distinct().Count()!=Bypasses.Count||Bypasses.Select(b=>b.FromApproach).Distinct().Count()!=Bypasses.Count)throw new ArgumentException("Powtórzone lub niepoprawne relacje ronda.");
         }
     }
@@ -109,7 +116,9 @@ namespace TrafficSim.Network
                 {
                     var candidate=new ReferenceAlignment(new[]{AlignmentSegment.Bezier(start,(incoming*(distance*tension.Item1)).AddTo(start),(outgoing*(-distance*tension.Item2)).AddTo(end),end)});
                     var axis=AlignmentTable.Build(candidate,tolerance:new GeometryToleranceProfile(.02,.5));
-                    if(JunctionIslandRules.PathAccess(junction,axis,obstacles,VehicleAccess.All)==VehicleAccess.All&&(boundary==null||axis.Samples.All(s=>PlanarPolygons.ContainsOrNear(boundary,new Point2d(s.Point.X-junction.Centre.X,s.Point.Z-junction.Centre.Z),.002))))return candidate;
+                    if(JunctionIslandRules.PathAccess(junction,axis,obstacles,VehicleAccess.All)==VehicleAccess.All
+                        &&(boundary==null||axis.Samples.All(s=>PlanarPolygons.ContainsOrNear(boundary,new Point2d(s.Point.X-junction.Centre.X,s.Point.Z-junction.Centre.Z),.002))))
+                        return candidate;
                 }
                 throw new ArgumentException("Nie mieści się płynny wjazd poza wyspą. Rozsuń sąsiednie wloty.");
             }
@@ -172,7 +181,16 @@ namespace TrafficSim.Network
             if(previous!=null&&previous.Roundabout==null)throw new ArgumentException("Konwersja istniejącego skrzyżowania w rondo należy do osobnej operacji.");
             var at=new WorldPoint(centre.X,settings.Height,centre.Z);var ids=armIds?.ToArray()??previous?.Arms.ToArray()??settings.Approaches.Select(_=>EntityId.New()).ToArray();
             if(ids.Length!=settings.Approaches.Count||ids.Distinct().Count()!=ids.Length)throw new ArgumentException("Niepoprawne wloty ronda.");
-            var parameters=settings.Roundabout;var curve=new RoundaboutCurve(settings);var roads=new List<Road>();var moves=new List<JunctionMovement>();var physical=JunctionGenerator.InheritedPhysical(source,previous);
+            var parameters=settings.Roundabout;
+            if(parameters.SplitterIslands)
+            {
+                var updatedApproaches=settings.Approaches.Select(a=>
+                    a.Incoming>0&&a.Outgoing>0&&a.SplitterWidth<=0.1
+                        ? a.With(splitterWidth:parameters.SplitterWidth,splitterLength:parameters.SplitterLength,splitterKind:parameters.SplitterKind,deflection:a.DeflectionDegrees!=0?a.DeflectionDegrees:parameters.ApproachDeflection)
+                        : a).ToArray();
+                settings=settings.WithApproaches(updatedApproaches);
+            }
+            var curve=new RoundaboutCurve(settings);var roads=new List<Road>();var moves=new List<JunctionMovement>();var physical=JunctionGenerator.InheritedPhysical(source,previous);
             var centralId=previous?.Roundabout.CentralIsland??EntityId.New();var apronId=previous?.Roundabout.Apron??EntityId.New();var islands=previous?.Islands.ToList()??new List<JunctionIsland>();
             var central=islands.SingleOrDefault(i=>i.Id==centralId);
             if(central==null){if(previous!=null)throw new ArgumentException("Rondo wymaga wyspy centralnej; nie można jej usunąć.");central=JunctionIsland.Create(JunctionIslandKind.Raised,JunctionIslandShape.Circle,parameters.IslandRadius*2);central=new JunctionIsland(centralId,central.Kind,parameters.Shape.IsCircle?central.Contour:new RoundaboutCurve(parameters.IslandRadius,parameters.Shape).IslandContour(0),0.15);islands.Add(central);}
@@ -184,10 +202,33 @@ namespace TrafficSim.Network
                     : central.Contour.Select(p=>old.Shape.Rebase(p,old.IslandRadius,parameters.Shape,parameters.IslandRadius));
                 central=central.With(contour:nextContour);islands[islands.FindIndex(i=>i.Id==centralId)]=central;
             }
+            var splitterIslandIds=new List<EntityId>();
+            if(previous?.Roundabout.SplitterIslands!=null)
+            {
+                var oldSet=previous.Roundabout.SplitterIslands.ToHashSet();
+                islands.RemoveAll(isl=>oldSet.Contains(isl.Id));
+            }
+            for(int armIndex=0;armIndex<settings.Approaches.Count;armIndex++)
+            {
+                var app=settings.Approaches[armIndex];
+                bool hasSplitter=app.HasSplitterIsland||(parameters.SplitterIslands&&app.Incoming>0&&app.Outgoing>0);
+                if(!hasSplitter)continue;
+                double sWidth=app.SplitterWidth>0.1?app.SplitterWidth:parameters.SplitterWidth;
+                double sLength=app.SplitterLength>0.1?app.SplitterLength:parameters.SplitterLength;
+                var sKind=app.SplitterWidth>0.1?app.SplitterKind:parameters.SplitterKind;
+                var p0=settings.Start(at,armIndex);var u=settings.Outward(armIndex);var rVec=new Vector3d(u.Z,0,-u.X);
+                var v0=(rVec*(-sWidth/2)).AddTo(p0);var v1=(u*sLength-rVec*0.2).AddTo(p0);var v2=(u*sLength+rVec*0.2).AddTo(p0);var v3=(rVec*(sWidth/2)).AddTo(p0);
+                Point2d LocalUnrotated(WorldPoint wp){double dx=wp.X-at.X,dz=wp.Z-at.Z,yawRad=-settings.YawDegrees*Math.PI/180;return new Point2d(Math.Cos(yawRad)*dx-Math.Sin(yawRad)*dz,Math.Sin(yawRad)*dx+Math.Cos(yawRad)*dz);}
+                var pts=new[]{LocalUnrotated(v0),LocalUnrotated(v1),LocalUnrotated(v2),LocalUnrotated(v3)};
+                if(PlanarPolygons.Area(pts)<0)Array.Reverse(pts);
+                var sId=previous?.Roundabout.SplitterIslands!=null&&splitterIslandIds.Count<previous.Roundabout.SplitterIslands.Count?previous.Roundabout.SplitterIslands[splitterIslandIds.Count]:EntityId.New();
+                var splitter=new JunctionIsland(sId,sKind,pts,sKind==JunctionIslandKind.Painted?0.04:0.15);
+                islands.Add(splitter);splitterIslandIds.Add(sId);
+            }
             var bypasses=(previous?.Roundabout.Bypasses??Array.Empty<RoundaboutBypass>()).Where(b=>ids.Contains(b.FromApproach)&&ids.Contains(b.ToApproach)).ToArray();
             var angles=settings.Approaches.Select((a,i)=>{var p=settings.Start(at,i);return(angle:(Math.Atan2(p.Z-at.Z,p.X-at.X)*180/Math.PI+360)%360,index:i);}).OrderBy(a=>a.angle).ToArray();var events=new List<(double angle,EntityId arm,bool entry)>();
             double ringMiddle=parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount/2;
-            var centres=angles.Select(v=>{var normal=settings.Outward(v.index);double value=curve.ParameterAtNormal(Math.Atan2(normal.Z,normal.X));return(value%(2*Math.PI)+2*Math.PI)%(2*Math.PI);}).ToArray();
+            var centres=angles.Select(v=>{var p=settings.Start(at,v.index);double value=curve.ParameterAtNormal(Math.Atan2(p.Z-at.Z,p.X-at.X));return(value%(2*Math.PI)+2*Math.PI)%(2*Math.PI);}).ToArray();
             double EventAngle(int n,bool entry)
             {
                 double before=(centres[n]-centres[(n+centres.Length-1)%centres.Length]+2*Math.PI)%(2*Math.PI),after=(centres[(n+1)%centres.Length]-centres[n]+2*Math.PI)%(2*Math.PI);
@@ -209,6 +250,7 @@ namespace TrafficSim.Network
                 if(Math.Min(before,after)<(settings.BoundaryDriven?.01:10))throw new ArgumentException("Wloty ronda są zbyt blisko kątowo.");double delta=Math.Min(connectorAngle,Math.Min(before,after)*0.47);
                 events.Add((settings.BoundaryDriven?EventAngle(n,false):((angles[n].angle-delta+360)%360)*Math.PI/180,ids[i],false));events.Add((settings.BoundaryDriven?EventAngle(n,true):((angles[n].angle+delta)%360)*Math.PI/180,ids[i],true));
                 var start=settings.Start(at,i);if(!parameters.FlushPorts&&curve.Contains(new Point2d(start.X-at.X,start.Z-at.Z),parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount+(settings.BoundaryDriven?.01:1.5)))throw new ArgumentException("Odsuń przekrój wlotu co najmniej 1,5 m od zewnętrznej krawędzi ronda.");
+                if(parameters.SplitterIslands&&a.Incoming>0&&a.Outgoing>0&&a.SplitterWidth<=0.1)a=a.With(splitterWidth:parameters.SplitterWidth,splitterLength:parameters.SplitterLength,splitterKind:parameters.SplitterKind);
                 var profile=a.Profile();profile=source.Entities.TryGetValue(ids[i],out var old)&&old is Road oldRoad?RoadProfiles.MatchToRoad(profile,oldRoad):profile.Instantiate();var p=new WorldPoint(start.X,0,start.Z);var q=(settings.Outward(i)*a.Length).AddTo(p);
                 roads.Add(JunctionGenerator.PreserveOwnedMetadata(source,profile.Apply(RoadAuthoring.Segment(ids[i],"Wlot ronda "+(i+1),AlignmentSegment.Line(p,q),profile.Lanes,settings.Height,settings.Height)).With(physical:physical)));
             }
@@ -225,7 +267,7 @@ namespace TrafficSim.Network
                 }
                 roads.Add(JunctionGenerator.PreserveOwnedMetadata(source,new Road(roadId,"Jezdnia obwiedniowa",alignment,profile.Lanes,ElevationProfile.Constant(settings.Height),leftMarking:BoundaryMarking.Solid,laneRelations:relations,physical:physical),false));sections.Add(new RoundaboutSection(roadId,e.arm,e.entry));
             }
-            var layout=new RoundaboutLayout(centralId,apronId,sections,changes,bypasses);var seed=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,Array.Empty<JunctionMovement>(),islands:islands,roundabout:layout,controls:JunctionTraffic.RoundaboutDefaults(previous,ids,roads));var obstacles=RoundaboutGeometry.Islands(seed);var boundary=parameters.FlushPorts?curve.Contour(parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount+parameters.Shoulder):null;
+            var layout=new RoundaboutLayout(centralId,apronId,sections,changes,bypasses,splitterIslandIds);var seed=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,Array.Empty<JunctionMovement>(),islands:islands,roundabout:layout,controls:JunctionTraffic.RoundaboutDefaults(previous,ids,roads));var obstacles=RoundaboutGeometry.Islands(seed);var connectorObstacles=obstacles.Where(obs=>!splitterIslandIds.Contains(obs.Island.Id)).ToArray();var boundary=parameters.FlushPorts?curve.Contour(parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount+parameters.Shoulder):null;
             for(int i=0;i<events.Count;i++)
             {
                 var e=events[i];var arm=roads.Single(r=>r.Id==e.arm);var ring=roads.Single(r=>r.Id==sections[e.entry?i:(i+events.Count-1)%events.Count].RoadId);var lanes=arm.Lanes.Where(l=>l.IsMotorLane&&l.Direction==(e.entry?LaneDirection.AgainstAlignment:LaneDirection.AlongAlignment)).ToArray();if(lanes.Length==0)continue;
@@ -245,9 +287,9 @@ namespace TrafficSim.Network
                     if(index<0||index>=ring.Lanes.Count)throw new ArgumentException("Zmiana usunęłaby ręcznie wybrane podpięcie pasa. Najpierw przywróć domyślne podpięcie.");
                     ringLane=ring.Lanes[index];from=e.entry?new LaneEndpoint(arm.Id,lane.Id,RoadEnd.Start):new LaneEndpoint(ring.Id,ringLane.Id,RoadEnd.End);to=e.entry?new LaneEndpoint(ring.Id,ringLane.Id,RoadEnd.Start):new LaneEndpoint(arm.Id,lane.Id,RoadEnd.Start);start=e.entry?af.Port(lane.Id):rf.Port(ringLane.Id);end=e.entry?rf.Port(ringLane.Id):af.Port(lane.Id);
                 }
-                if(old?.ManualPath==true)path=JunctionPathEditing.Retarget(old.Path,start,end,incoming,outgoing,previous,at,settings);else path=Connector(start,end,incoming,outgoing,seed,obstacles,e.entry,boundary);
+                if(old?.ManualPath==true)path=JunctionPathEditing.Retarget(old.Path,start,end,incoming,outgoing,previous,at,settings);else path=Connector(start,end,incoming,outgoing,seed,connectorObstacles,e.entry,boundary);
                 var move=new JunctionMovement(old?.Id??EntityId.New(),from,to,JunctionTurn.Right,path,!dedicated&&(old?.Enabled??true),old?.ManualConnection??false,old?.ManualPath??false);
-                if(resolveIslandConflicts&&move.Enabled&&JunctionIslandRules.PathAccess(seed,AlignmentTable.Build(path),obstacles,VehicleAccess.All)==VehicleAccess.None)move=move.WithEnabled(false);moves.Add(move);
+                if(resolveIslandConflicts&&move.Enabled&&JunctionIslandRules.PathAccess(seed,AlignmentTable.Build(path),connectorObstacles,VehicleAccess.All)==VehicleAccess.None)move=move.WithEnabled(false);moves.Add(move);
                 }
             }
             foreach(var bypass in bypasses)
@@ -255,7 +297,7 @@ namespace TrafficSim.Network
                 int index=Array.FindIndex(angles,a=>ids[a.index]==bypass.FromApproach);if(ids[angles[(index+1)%angles.Length].index]!=bypass.ToApproach)throw new ArgumentException("Pas omijający może prowadzić tylko do następnego wlotu przeciwnie do wskazówek zegara.");
                 var a=roads.Single(r=>r.Id==bypass.FromApproach);var b=roads.Single(r=>r.Id==bypass.ToApproach);var fromLane=a.Lanes.First(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment);var toLane=b.Lanes.Last(l=>l.IsMotorLane&&l.Direction==LaneDirection.AlongAlignment);
                 var af=new RoadEndpointEditing.EndFrame(a,RoadEnd.Start);var bf=new RoadEndpointEditing.EndFrame(b,RoadEnd.Start);var old=previous?.Movements.SingleOrDefault(m=>m.Id==bypass.Id);
-                var path=old?.ManualPath==true?JunctionPathEditing.Retarget(old.Path,af.Port(fromLane.Id),bf.Port(toLane.Id),af.Tangent*-1,bf.Tangent,previous,at,settings):BypassConnector(af.Port(fromLane.Id),bf.Port(toLane.Id),af.Tangent*-1,bf.Tangent,seed,obstacles);
+                var path=old?.ManualPath==true?JunctionPathEditing.Retarget(old.Path,af.Port(fromLane.Id),bf.Port(toLane.Id),af.Tangent*-1,bf.Tangent,previous,at,settings):BypassConnector(af.Port(fromLane.Id),bf.Port(toLane.Id),af.Tangent*-1,bf.Tangent,seed,connectorObstacles);
                 moves.Add(new JunctionMovement(bypass.Id,new LaneEndpoint(a.Id,fromLane.Id,RoadEnd.Start),new LaneEndpoint(b.Id,toLane.Id,RoadEnd.Start),JunctionTurn.Right,path,old?.Enabled??true,true,old?.ManualPath??false));
             }
             var junction=new Junction(seed.Id,at,settings,ids,moves,islands:islands,roundabout:layout,controls:seed.Controls);for(int i=0;i<ids.Length;i++)roads[i]=JunctionGenerator.Arrows(roads[i],moves);

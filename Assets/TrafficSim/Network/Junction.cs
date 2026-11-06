@@ -19,23 +19,40 @@ namespace TrafficSim.Network
         public double LaneWidth { get; }
         public double LeftShoulder { get; }
         public double RightShoulder { get; }
+        public double DeflectionDegrees { get; }
+        public double SplitterWidth { get; }
+        public double SplitterLength { get; }
+        public JunctionIslandKind SplitterKind { get; }
+        public bool HasSplitterIsland => (SplitterWidth > 0.1 && SplitterLength > 0.1) && Incoming > 0 && Outgoing > 0;
         public const double SocketLength=0.25;
-        public JunctionApproach(double angleDegrees,double distance=18,double length=SocketLength,int incoming=1,int outgoing=1,double laneWidth=3.5,double leftShoulder=0.75,double rightShoulder=0.75,double offsetX=0,double offsetZ=0)
+        public JunctionApproach(double angleDegrees,double distance=18,double length=SocketLength,int incoming=1,int outgoing=1,double laneWidth=3.5,double leftShoulder=0.75,double rightShoulder=0.75,double offsetX=0,double offsetZ=0,double deflectionDegrees=0,double splitterWidth=0,double splitterLength=0,JunctionIslandKind splitterKind=JunctionIslandKind.Raised)
         {
-            foreach(double v in new[]{angleDegrees,distance,length,laneWidth,leftShoulder,rightShoulder,offsetX,offsetZ})Measurements.Finite(v,"approach");
-            if(incoming<0||outgoing<0||incoming+outgoing<1||incoming>8||outgoing>8||laneWidth<2||laneWidth>5||leftShoulder<0||leftShoulder>5||rightShoulder<0||rightShoulder>5||distance<1||distance>200||length<SocketLength||length>500||Math.Abs(offsetX)>100||Math.Abs(offsetZ)>100)
-                throw new ArgumentException("Wlot: 0–8 pasów w kierunku, co najmniej jeden pas, szerokość 2–5 m, pobocze 0–5 m, odległość 1–200 m, przekrój przyłączeniowy 0,25–500 m.");
+            foreach(double v in new[]{angleDegrees,distance,length,laneWidth,leftShoulder,rightShoulder,offsetX,offsetZ,deflectionDegrees,splitterWidth,splitterLength})Measurements.Finite(v,"approach");
+            if(incoming<0||outgoing<0||incoming+outgoing<1||incoming>8||outgoing>8||laneWidth<2||laneWidth>5||leftShoulder<0||leftShoulder>5||rightShoulder<0||rightShoulder>5||distance<1||distance>200||length<SocketLength||length>500||Math.Abs(offsetX)>100||Math.Abs(offsetZ)>100||splitterWidth<0||splitterWidth>12||splitterLength<0||splitterLength>60||Math.Abs(deflectionDegrees)>60)
+                throw new ArgumentException("Wlot: 0–8 pasów w kierunku, co najmniej jeden pas, szerokość 2–5 m, pobocze 0–5 m, odległość 1–200 m, przekrój przyłączeniowy 0,25–500 m, wysepka 0–12 m szer., 0–60 m dł., odgięcie ±60°.");
             AngleDegrees=(angleDegrees%360+360)%360;Distance=distance;Length=length;Incoming=incoming;Outgoing=outgoing;LaneWidth=laneWidth;LeftShoulder=leftShoulder;RightShoulder=rightShoulder;OffsetX=offsetX;OffsetZ=offsetZ;
+            DeflectionDegrees=deflectionDegrees;SplitterWidth=splitterWidth;SplitterLength=splitterLength;SplitterKind=splitterKind;
             if(AngleDegrees>360-1e-9||AngleDegrees<1e-9)AngleDegrees=0;
         }
-        public JunctionApproach With(double? angle=null,double? distance=null,double? length=null,int? incoming=null,int? outgoing=null,double? width=null,double? left=null,double? right=null,double? offsetX=null,double? offsetZ=null)=>
-            new JunctionApproach(angle??AngleDegrees,distance??Distance,length??Length,incoming??Incoming,outgoing??Outgoing,width??LaneWidth,left??LeftShoulder,right??RightShoulder,offsetX??OffsetX,offsetZ??OffsetZ);
+        public JunctionApproach With(double? angle=null,double? distance=null,double? length=null,int? incoming=null,int? outgoing=null,double? width=null,double? left=null,double? right=null,double? offsetX=null,double? offsetZ=null,double? deflection=null,double? splitterWidth=null,double? splitterLength=null,JunctionIslandKind? splitterKind=null)=>
+            new JunctionApproach(angle??AngleDegrees,distance??Distance,length??Length,incoming??Incoming,outgoing??Outgoing,width??LaneWidth,left??LeftShoulder,right??RightShoulder,offsetX??OffsetX,offsetZ??OffsetZ,deflection??DeflectionDegrees,splitterWidth??SplitterWidth,splitterLength??SplitterLength,splitterKind??SplitterKind);
+        public JunctionApproach WithDeflection(double deflection)
+        {
+            double angleRad=AngleDegrees*Math.PI/180;
+            double px=Math.Cos(angleRad)*Distance+OffsetX,pz=Math.Sin(angleRad)*Distance+OffsetZ;
+            double radial=Math.Atan2(pz,px)*180/Math.PI;
+            double newAngle=((radial-deflection)%360+360)%360;
+            double newAngleRad=newAngle*Math.PI/180;
+            double newOffX=px-Math.Cos(newAngleRad)*Distance,newOffZ=pz-Math.Sin(newAngleRad)*Distance;
+            return With(angle:newAngle,offsetX:newOffX,offsetZ:newOffZ,deflection:deflection);
+        }
         public RoadProfileDefinition Profile()
         {
             var lanes=new List<Lane>();
-            void Add(LaneDirection direction,LaneKind kind,double width,BoundaryMarking marking)=>lanes.Add(new Lane(EntityId.New(),direction,new MeasuredValue(width,DataStatus.Default),kind,kind==LaneKind.Shoulder?VehicleAccess.None:VehicleAccess.All,marking,kind==LaneKind.Shoulder?LaneTurns.None:LaneTurns.Straight));
+            void Add(LaneDirection direction,LaneKind kind,double width,BoundaryMarking marking)=>lanes.Add(new Lane(EntityId.New(),direction,new MeasuredValue(width,DataStatus.Default),kind,kind==LaneKind.Shoulder||kind==LaneKind.Median?VehicleAccess.None:VehicleAccess.All,marking,kind==LaneKind.Shoulder||kind==LaneKind.Median?LaneTurns.None:LaneTurns.Straight));
             if(LeftShoulder>0)Add(LaneDirection.AgainstAlignment,LaneKind.Shoulder,LeftShoulder,BoundaryMarking.Solid);
-            for(int i=0;i<Incoming;i++)Add(LaneDirection.AgainstAlignment,LaneKind.Driving,LaneWidth,i==Incoming-1?(Outgoing>0?BoundaryMarking.DoubleSolid:BoundaryMarking.Solid):BoundaryMarking.Dashed);
+            for(int i=0;i<Incoming;i++)Add(LaneDirection.AgainstAlignment,LaneKind.Driving,LaneWidth,i==Incoming-1?(HasSplitterIsland?BoundaryMarking.Solid:(Outgoing>0?BoundaryMarking.DoubleSolid:BoundaryMarking.Solid)):BoundaryMarking.Dashed);
+            if(HasSplitterIsland)Add(LaneDirection.AlongAlignment,LaneKind.Median,SplitterWidth,BoundaryMarking.Solid);
             for(int i=0;i<Outgoing;i++)Add(LaneDirection.AlongAlignment,LaneKind.Driving,LaneWidth,i==Outgoing-1?BoundaryMarking.Solid:BoundaryMarking.Dashed);
             if(RightShoulder>0)Add(LaneDirection.AlongAlignment,LaneKind.Shoulder,RightShoulder,BoundaryMarking.Solid);
             return new RoadProfileDefinition("Wlot",lanes,RoadProfiles.DefaultChanges(lanes),CrossSectionAnchor.Centre,(RightShoulder-LeftShoulder)/2);

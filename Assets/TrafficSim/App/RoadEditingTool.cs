@@ -524,6 +524,8 @@ namespace TrafficSim.App
                         {if(exit==null)throw new ArgumentException("Najedź na niebieski zaczep pasa wyjeżdżającego.");return JunctionEditing.AddMovement(document,source,h.Lane,exit.Lane);}
                         return h.Kind==JunctionHandleKind.ApproachPosition||h.Kind==JunctionHandleKind.ApproachDirection?
                             JunctionEditing.MoveApproach(document,source,h.Approach,destination,h.Kind==JunctionHandleKind.ApproachDirection):
+                            h.Kind==JunctionHandleKind.SplitterApex?
+                            JunctionEditing.MoveSplitter(document,source,h.Approach,destination):
                             h.Kind==JunctionHandleKind.RingShape?JunctionEditing.MoveRoundaboutShapePoint(document,source,h.Segment,destination):
                             h.Kind==JunctionHandleKind.IslandVertex?JunctionEditing.MoveIslandVertex(document,source,h.Island,h.Segment,destination):
                             h.Kind==JunctionHandleKind.IslandCentre?JunctionEditing.MoveIsland(document,source,h.Island,destination):

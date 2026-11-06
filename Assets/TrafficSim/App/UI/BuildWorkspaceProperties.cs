@@ -43,6 +43,11 @@ namespace TrafficSim.App
             draft.TransitCorridor = round.TransitCorridor.Enabled;
             draft.TransitAngle = (float)round.TransitCorridor.AngleDegrees;
             draft.TransitWidth = (float)round.TransitCorridor.WidthMetres;
+            draft.SplitterIslands = round.SplitterIslands;
+            draft.SplitterWidth = (float)round.SplitterWidth;
+            draft.SplitterLength = (float)round.SplitterLength;
+            draft.SplitterKind = round.SplitterKind == JunctionIslandKind.Painted ? "painted" : "raised";
+            draft.ApproachDeflection = (float)round.ApproachDeflection;
         }
         private bool PublishJunction()
         {
@@ -76,7 +81,20 @@ namespace TrafficSim.App
 
                     var transit = new RoundaboutTransitCorridor(draft.TransitCorridor, draft.TransitAngle, draft.TransitWidth < 3 ? 7.0 : draft.TransitWidth);
                     double radius = Math.Max(0.5, draft.Diameter / 2);
-                    round = basis.Roundabout.With(radius: radius, lanes: draft.RingLanes, shape: shape, transitCorridor: transit);
+                    var sKind = draft.SplitterKind == "painted" ? JunctionIslandKind.Painted : JunctionIslandKind.Raised;
+                    round = basis.Roundabout.With(radius: radius, lanes: draft.RingLanes, shape: shape, transitCorridor: transit, splitterIslands: draft.SplitterIslands, splitterWidth: draft.SplitterWidth, splitterLength: draft.SplitterLength, splitterKind: sKind, deflection: draft.ApproachDeflection);
+                    if (draft.SplitterIslands)
+                    {
+                        approaches = approaches.Select(a =>
+                        {
+                            if (a.Incoming > 0 && a.Outgoing > 0)
+                            {
+                                a = a.With(splitterWidth: draft.SplitterWidth, splitterLength: draft.SplitterLength, splitterKind: sKind);
+                                if (Math.Abs(draft.ApproachDeflection) > 0.01) a = a.WithDeflection(draft.ApproachDeflection);
+                            }
+                            return a;
+                        }).ToArray();
+                    }
                 }
                 if(tool.Mode!=RoadToolMode.Select)
                 {
@@ -388,6 +406,19 @@ namespace TrafficSim.App
                 {
                     Number(transit, "Kąt korytarza", "draftTransitAngle", draft.TransitAngle, 0, 360, v => draft.TransitAngle = v, "°");
                     Number(transit, "Szerokość korytarza", "draftTransitWidth", draft.TransitWidth, 3, 20, v => draft.TransitWidth = v, "m");
+                }
+                var splitters = Section(parent, "Wysepki dzielne (wloty)");
+                Check(splitters, "Wysepki trójkątne", "draftSplitterIslands", draft.SplitterIslands, v => draft.SplitterIslands = v);
+                if (draft.SplitterIslands)
+                {
+                    Number(splitters, "Szerokość wysepki", "draftSplitterWidth", draft.SplitterWidth, 1.5f, 6.0f, v => draft.SplitterWidth = v, "m");
+                    Number(splitters, "Długość wysepki", "draftSplitterLength", draft.SplitterLength, 6.0f, 30.0f, v => draft.SplitterLength = v, "m");
+                    Choice(splitters, "Typ wysepki", "draftSplitterKind", draft.SplitterKind, new Dictionary<string, string>
+                    {
+                        { "raised", "Wyniesiona (krawężnik)" },
+                        { "painted", "Malowana (P-21)" }
+                    }, v => draft.SplitterKind = v);
+                    Number(splitters, "Odgięcie wlotu", "draftApproachDeflection", draft.ApproachDeflection, -30f, 30f, v => draft.ApproachDeflection = v, "°");
                 }
             }
             if (paths && tool?.Mode == RoadToolMode.Select && tool.SelectedJunction != null)

@@ -227,6 +227,10 @@ namespace TrafficSim.Persistence
         [DataMember(Name="rightShoulder",IsRequired=true)] public double Right;
         [DataMember(Name="offsetX",IsRequired=true)] public double OffsetX;
         [DataMember(Name="offsetZ",IsRequired=true)] public double OffsetZ;
+        [DataMember(Name="deflectionDegrees",EmitDefaultValue=false)] public double Deflection;
+        [DataMember(Name="splitterWidth",EmitDefaultValue=false)] public double SplitterWidth;
+        [DataMember(Name="splitterLength",EmitDefaultValue=false)] public double SplitterLength;
+        [DataMember(Name="splitterKind",EmitDefaultValue=false)] public string SplitterKind;
     }
     [DataContract]
     internal sealed class MovementDto
@@ -277,6 +281,12 @@ namespace TrafficSim.Persistence
         [DataMember] public RoundBypassDto[] Bypasses;
         [DataMember] public RoundShapeDto Shape;
         [DataMember(Name="transit",EmitDefaultValue=false)] public RoundTransitDto Transit;
+        [DataMember(Name="splitterIslands",EmitDefaultValue=false)] public bool SplitterIslands;
+        [DataMember(Name="splitterWidth",EmitDefaultValue=false)] public double SplitterWidth;
+        [DataMember(Name="splitterLength",EmitDefaultValue=false)] public double SplitterLength;
+        [DataMember(Name="splitterKind",EmitDefaultValue=false)] public string SplitterKind;
+        [DataMember(Name="approachDeflection",EmitDefaultValue=false)] public double ApproachDeflection;
+        [DataMember(Name="splitterIslandIds",EmitDefaultValue=false)] public string[] SplitterIslandsList;
     }
     [DataContract]
     internal sealed class RoundShapeDto

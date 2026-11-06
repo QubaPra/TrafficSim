@@ -274,13 +274,23 @@ namespace TrafficSim.Network
             double angle=approach.AngleDegrees*Math.PI/180;
             if(direction){var delta=Vector3d.Between(start,point);if(delta.HorizontalLength<1)throw new ArgumentException("Odsuń uchwyt kierunku od kotwicy wlotu.");angle=Math.Atan2(delta.Z,delta.X)-yaw;}else start=point;
             var d=Vector3d.Between(source.Centre,start);double x=Math.Cos(yaw)*d.X+Math.Sin(yaw)*d.Z,z=-Math.Sin(yaw)*d.X+Math.Cos(yaw)*d.Z;
-            var settings=basis.WithApproach(index,approach.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*approach.Distance,offsetZ:z-Math.Sin(angle)*approach.Distance));
+            double radialAngle=Math.Atan2(z,x)*180/Math.PI;double deflection=((angle*180/Math.PI-radialAngle)%360+540)%360-180;
+            var settings=basis.WithApproach(index,approach.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*approach.Distance,offsetZ:z-Math.Sin(angle)*approach.Distance,deflection:deflection));
             if(source.Roundabout!=null&&!direction)
             {
                 if(Vector3d.Between(basis.Portal(source.Centre,index),point).Length<1e-6)return RebuildMovedApproach(map,source,index,settings);
                 var fit=FitBoundaryRoundabout(source.Centre,settings,basis,index);
                 return RebuildMovedApproach(map,source,index,fit.settings,fit.centre);
             }
+            return RebuildMovedApproach(map,source,index,settings);
+        }
+        public static JunctionEditPlan MoveSplitter(MapDocument map,Junction source,int index,WorldPoint point)
+        {
+            var basis=source.Settings.WithBoundaryDriven();var approach=basis.Approaches[index];var start=basis.Portal(source.Centre,index);var u=basis.Outward(index);
+            var delta=Vector3d.Between(start,point);double len=Math.Max(4.0,Math.Min(40.0,Vector3d.Dot(delta,u)));
+            var normal=new Vector3d(u.Z,0,-u.X);double lat=Math.Abs(Vector3d.Dot(delta,normal));
+            double width=lat>0.8?Math.Max(1.5,Math.Min(8.0,lat*2)):(approach.SplitterWidth>0.1?approach.SplitterWidth:2.5);
+            var next=approach.With(splitterLength:len,splitterWidth:width);var settings=basis.WithApproach(index,next);
             return RebuildMovedApproach(map,source,index,settings);
         }
         public static JunctionEditPlan MoveCornerControl(MapDocument map,Junction source,EntityId from,EntityId to,bool first,WorldPoint point)

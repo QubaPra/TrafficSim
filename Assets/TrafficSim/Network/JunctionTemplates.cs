@@ -37,10 +37,19 @@ namespace TrafficSim.Network
         public static JunctionSettings RoundBoundary(JunctionSettings settings)
         {
             var old=settings.Roundabout??throw new ArgumentException("Brakuje obwiedni ronda.");int count=settings.Approaches.Count;
+            if(old.SplitterIslands)
+            {
+                settings=settings.WithApproaches(settings.Approaches.Select(a=>
+                    a.Incoming>0&&a.Outgoing>0&&a.SplitterWidth<=0.1
+                        ? a.With(splitterWidth:old.SplitterWidth,splitterLength:old.SplitterLength,splitterKind:old.SplitterKind,deflection:a.DeflectionDegrees!=0?a.DeflectionDegrees:old.ApproachDeflection)
+                        : a));
+            }
             var angles=count==3?new[]{180d,0,270}:count==4?new[]{180d,0,270,90}:Enumerable.Range(0,count).Select(i=>(180+i*360d/count)%360).ToArray();
             double apron=old.LaneWidth*.2,radius=Math.Max(.5,settings.HalfWidth*.75),offset=apron+old.LaneWidth*old.LaneCount;
-            double half=settings.Approaches.Max(a=>(a.Incoming+a.Outgoing)*a.LaneWidth/2);radius=Math.Max(radius,half/Math.Sin(Math.PI/(count==3?4:count))+.25-offset);
-            var round=new RoundaboutSettings(radius,old.LaneWidth,apron,.04,old.Shoulder,VehicleAccess.All,old.LaneCount,old.Shape,automaticShape:true,flushPorts:true,transitCorridor:old.TransitCorridor);
+            double half=settings.Approaches.Max(a=>((a.Incoming+a.Outgoing)*a.LaneWidth+(a.HasSplitterIsland?a.SplitterWidth:0))/2);
+            double minFactor=old.SplitterIslands||settings.Approaches.Any(a=>a.HasSplitterIsland)?0.62:1.0;
+            radius=Math.Max(old.IslandRadius,Math.Max(radius,half/Math.Sin(Math.PI/(count==3?4:count)*minFactor)+.25-offset));
+            var round=new RoundaboutSettings(radius,old.LaneWidth,apron,.04,old.Shoulder,VehicleAccess.All,old.LaneCount,old.Shape,automaticShape:true,flushPorts:true,transitCorridor:old.TransitCorridor,splitterIslands:old.SplitterIslands,splitterWidth:old.SplitterWidth,splitterLength:old.SplitterLength,splitterKind:old.SplitterKind,approachDeflection:old.ApproachDeflection);
             double reach=Math.Sqrt((radius+offset)*(radius+offset)-half*half);
             var available=angles.ToList();var approaches=settings.Approaches.Select(a=>{double angle=available.OrderBy(v=>Math.Abs((v-a.AngleDegrees+540)%360-180)).First();available.Remove(angle);return a.With(angle:angle,distance:reach,offsetX:0,offsetZ:0,length:JunctionApproach.SocketLength);}).ToArray();
             return FlushRoundabout(new JunctionSettings(settings.Radius,settings.ApproachLength,settings.LaneWidth,settings.LanesPerDirection,settings.YawDegrees,settings.Height,approaches,round,true),default);
@@ -50,8 +59,9 @@ namespace TrafficSim.Network
             var r=settings.Roundabout.With(automatic:true,flush:true);var curve=new RoundaboutCurve(r.IslandRadius,r.Shape,settings.YawDegrees);double yaw=settings.YawDegrees*Math.PI/180,c=Math.Cos(yaw),s=Math.Sin(yaw);
             var approaches=settings.Approaches.Select(a=>
             {
-                var mouth=curve.Mouth((a.AngleDegrees+settings.YawDegrees)*Math.PI/180,(a.Incoming+a.Outgoing)*a.LaneWidth,r.ApronWidth+r.LaneWidth*r.LaneCount);
-                double angle=Math.Atan2(mouth.normal.Z,mouth.normal.X)-yaw,x=c*mouth.point.X+s*mouth.point.Y,z=-s*mouth.point.X+c*mouth.point.Y;
+                double width=(a.Incoming+a.Outgoing)*a.LaneWidth+(a.HasSplitterIsland?a.SplitterWidth:0);
+                var mouth=curve.Mouth((a.AngleDegrees+settings.YawDegrees)*Math.PI/180,width,r.ApronWidth+r.LaneWidth*r.LaneCount);
+                double normalAngle=Math.Atan2(mouth.normal.Z,mouth.normal.X)-yaw,angle=normalAngle-(a.DeflectionDegrees*Math.PI/180),x=c*mouth.point.X+s*mouth.point.Y,z=-s*mouth.point.X+c*mouth.point.Y;
                 return a.With(angle:angle*180/Math.PI,offsetX:x-Math.Cos(angle)*a.Distance,offsetZ:z-Math.Sin(angle)*a.Distance);
             });
             return settings.WithRoundabout(r).WithApproaches(approaches);

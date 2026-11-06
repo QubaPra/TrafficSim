@@ -54,6 +54,10 @@ namespace TrafficSim.Network
             JunctionRules.ValidateReferences(junction,roads);var r=junction.Settings.Roundabout;var origin=junction.Centre;var islands=Islands(junction);
             var curve=new RoundaboutCurve(junction.Settings);double ringOffset=r.ApronWidth+r.LaneWidth*r.LaneCount;
             var coreParts=new List<IReadOnlyList<Point2d>>{curve.Contour(ringOffset)};var outerParts=new List<IReadOnlyList<Point2d>>{curve.Contour(ringOffset+r.Shoulder)};
+            foreach(var isl in islands.Where(i=>i.Island.Id!=junction.Roundabout.CentralIsland&&i.Island.Id!=junction.Roundabout.Apron))
+            {
+                coreParts.Add(isl.Contour);outerParts.Add(isl.Contour);
+            }
             var paths=new Dictionary<EntityId,AlignmentTable>();var masks=new Dictionary<EntityId,VehicleAccess>();var common=new Dictionary<EntityId,VehicleAccess>();
             Point2d Local(WorldPoint p)=>new Point2d(p.X-origin.X,p.Z-origin.Z);
             foreach(var movement in junction.Movements)
@@ -64,7 +68,8 @@ namespace TrafficSim.Network
                 var from=new RoadEndpointEditing.EndFrame(roads[movement.From.RoadId],movement.From.End);var to=new RoadEndpointEditing.EndFrame(roads[movement.To.RoadId],movement.To.End);bool entry=junction.Arms.Contains(movement.From.RoadId);bool bypass=junction.Roundabout.Bypasses.Any(b=>b.Id==movement.Id);
                 var approach=junction.Settings.Approaches[junction.Arms.ToList().IndexOf(entry?movement.From.RoadId:movement.To.RoadId)];
                 common[movement.Id]=from.Road.Lanes.Single(l=>l.Id==movement.From.LaneId).Access&to.Road.Lanes.Single(l=>l.Id==movement.To.LaneId).Access;
-                masks[movement.Id]=JunctionIslandRules.PathAccess(junction,table,islands,common[movement.Id]);
+                var movementObstacles=islands.Where(i=>!junction.Roundabout.SplitterIslands.Contains(i.Island.Id)).ToArray();
+                masks[movement.Id]=JunctionIslandRules.PathAccess(junction,table,movementObstacles,common[movement.Id]);
                 if(bypass&&table.Samples.Any(s=>curve.Contains(Local(s.Point),ringOffset+Math.Max(approach.LaneWidth,junction.Settings.Approaches[junction.Arms.ToList().IndexOf(movement.To.RoadId)].LaneWidth)/2+0.1)))throw new ArgumentException("Pas omijający musi pozostać poza całą obwiednią, także po ręcznej edycji.");
                 if(validatePaths)
                 {
@@ -142,7 +147,7 @@ namespace TrafficSim.Network
                 {
                     var alignment=curve.Alignment(origin,r.ApronWidth+r.LaneWidth*(lane+0.5),start,end);var laneAxis=AlignmentTable.Build(alignment,ElevationProfile.Constant(origin.Y),new GeometryToleranceProfile(0.02,0.5));circulation.Add(road.Lanes[lane].Id,laneAxis);
                     if(!r.Shape.IsCircle&&!junction.Settings.BoundaryDriven)foreach(var sample in laneAxis.Samples){int i=Math.Min((int)sample.Parameter,alignment.Segments.Count-1);var d=CurveMath.Derivative(alignment.Segments[i],sample.Parameter-i);var dd=CurveMath.SecondDerivative(alignment.Segments[i],sample.Parameter-i);if(Math.Abs(d.X*dd.Z-d.Z*dd.X)/Math.Pow(d.HorizontalLength,3)>1/6.5)throw new ArgumentException("Pas obwiedni ma promień mniejszy niż 6,5 m.");}
-                    if(JunctionIslandRules.PathAccess(junction,laneAxis,islands,VehicleAccess.All)!=VehicleAccess.All)throw new ArgumentException("Wyspa przerywa pas obwiedniowy. Przesuń lub zmniejsz jej kontur.");
+                    if(JunctionIslandRules.PathAccess(junction,laneAxis,islands.Where(i=>!junction.Roundabout.SplitterIslands.Contains(i.Island.Id)).ToArray(),VehicleAccess.All)!=VehicleAccess.All)throw new ArgumentException("Wyspa przerywa pas obwiedniowy. Przesuń lub zmniejsz jej kontur.");
                 }
             }
             var lines=new List<List<Point2d>>();var outline=core[0];var frames=junction.Arms.Select(id=>new RoadEndpointEditing.EndFrame(roads[id],junction.Settings.BoundaryDriven?RoadEnd.End:RoadEnd.Start)).ToArray();

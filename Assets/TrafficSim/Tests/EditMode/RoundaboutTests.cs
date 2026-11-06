@@ -177,5 +177,69 @@ namespace TrafficSim.Tests
             var map=Create(out var j);var ports=new RoadPorts(map.Entities.Values.OfType<Road>(),preferred:map.Entities.Values.OfType<LaneConnection>(),junctions:new[]{j});Assert.That(ports.Ports.Where(p=>j.Roundabout.Sections.Any(s=>s.RoadId==p.Endpoint.RoadId)).All(p=>p.IsInternal&&p.State==PortState.Connected),Is.True);
             string before=MapJson.Serialize(map);Assert.Throws<ArgumentException>(()=>JunctionEditing.Rebuild(map,j,j.Settings.WithApproach(0,j.Settings.Approaches[0].With(incoming:2))));Assert.Throws<ArgumentException>(()=>JunctionEditing.Rebuild(map,j,j.Settings.WithApproach(0,j.Settings.Approaches[0].With(distance:8))));Assert.That(MapJson.Serialize(map),Is.EqualTo(before));
         }
+        [Test]
+        public void SplitterIslandsGenerateValidContoursAndPunchHolesInCarriageway()
+        {
+            var baseSettings=JunctionTemplates.CreateBoundary(3);
+            var round=baseSettings.Roundabout.With(splitterIslands:true,splitterWidth:2.5,splitterLength:14.0,deflection:15.0);
+            var settings=JunctionTemplates.RoundBoundary(baseSettings.WithRoundabout(round));
+            var map=Create(out var j,settings);
+            Assert.That(j.Roundabout.SplitterIslands.Count,Is.EqualTo(settings.Approaches.Count));
+            Assert.That(j.Islands.Count,Is.GreaterThanOrEqualTo(1+settings.Approaches.Count));
+            var roads=j.OwnedRoads.ToDictionary(id=>id,id=>(Road)map.Entities[id]);
+            var geometry=JunctionGeometry.Build(j,roads);
+            Assert.That(geometry.Surfaces.Any(s=>s.Kind==JunctionSurfaceKind.RaisedIsland&&s.Contours.Count>0),Is.True);
+            Assert.That(NetworkCompiler.Compile(map).ErrorCount,Is.Zero);
+        }
+        [Test]
+        public void SplitterIslandsInsertMedianAndSupportPedestrianRefuge()
+        {
+            var baseSettings=JunctionTemplates.CreateBoundary(3);
+            var round=baseSettings.Roundabout.With(splitterIslands:true,splitterWidth:2.5,splitterLength:14.0,deflection:15.0);
+            var settings=JunctionTemplates.RoundBoundary(baseSettings.WithRoundabout(round));
+            var map=Create(out var j,settings);
+            var arm=(Road)map.Entities[j.Arms[0]];
+            Assert.That(arm.Lanes.Any(l=>l.Kind==LaneKind.Median&&l.WidthMetres.Value>=1.5),Is.True);
+            var frame=new RoadEndpointEditing.EndFrame(arm,RoadEnd.End);
+            var profile=RoadProfiles.Continuation(arm,false,frame.Axis.Length).Instantiate();
+            var accessRoad=profile.Apply(RoadAuthoring.Segment(EntityId.New(),"AccessWithRefuge",AlignmentSegment.Line(frame.Point,(frame.Tangent*50).AddTo(frame.Point)),profile.Lanes,0,0));
+            var crossing=new PedestrianCrossing(EntityId.New(),accessRoad.Id,25,4,true);
+            var combined=map.WithEntities(new MapEntity[]{accessRoad,crossing},2);
+            var analyzed=PedestrianCrossings.Analyze(combined);
+            Assert.That(analyzed.Count,Is.EqualTo(1));
+            Assert.That(analyzed[0].Crossing.Refuge,Is.True);
+        }
+        [Test]
+        public void MoveSplitterApexResizesSplitterIslandGraphically()
+        {
+            var baseSettings=JunctionTemplates.CreateBoundary(3);
+            var round=baseSettings.Roundabout.With(splitterIslands:true,splitterWidth:2.5,splitterLength:14.0,deflection:15.0);
+            var settings=JunctionTemplates.RoundBoundary(baseSettings.WithRoundabout(round));
+            var map=Create(out var j,settings);
+            var p0=j.Settings.Portal(j.Centre,1);
+            var u=j.Settings.Outward(1);
+            var target=(u*22.0).AddTo(p0);
+            var plan=JunctionEditing.MoveSplitter(map,j,1,target);
+            var next=plan.Apply(map,2);
+            var updated=plan.Junction;
+            Assert.That(updated.Settings.Approaches[1].SplitterLength,Is.EqualTo(22.0).Within(0.5));
+            Assert.That(NetworkCompiler.Compile(next).ErrorCount,Is.Zero);
+        }
+        [Test]
+        public void SerializationRoundtripPreservesSplitterIslandsAndDeflection()
+        {
+            var baseSettings=JunctionTemplates.CreateBoundary(3);
+            var round=baseSettings.Roundabout.With(splitterIslands:true,splitterWidth:2.5,splitterLength:14.0,deflection:15.0);
+            var settings=JunctionTemplates.RoundBoundary(baseSettings.WithRoundabout(round));
+            var map=Create(out var j,settings);
+            string json=MapJson.Serialize(map);
+            var deserialized=MapJson.Deserialize(json);
+            var deserializedRound=(Junction)deserialized.Entities[j.Id];
+            Assert.That(deserializedRound.Settings.Roundabout.SplitterIslands,Is.True);
+            Assert.That(deserializedRound.Settings.Roundabout.SplitterWidth,Is.EqualTo(2.5).Within(1e-5));
+            Assert.That(deserializedRound.Settings.Roundabout.ApproachDeflection,Is.EqualTo(15.0).Within(1e-5));
+            Assert.That(deserializedRound.Roundabout.SplitterIslands.Count,Is.EqualTo(settings.Approaches.Count));
+            Assert.That(NetworkCompiler.Compile(deserialized).Snapshot.Fingerprint,Is.EqualTo(NetworkCompiler.Compile(map).Snapshot.Fingerprint));
+        }
     }
 }

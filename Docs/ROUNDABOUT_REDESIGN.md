@@ -75,17 +75,19 @@ flowchart TD
 
 ## 3. Plan realizacji krok po kroku (R1–R5)
 
-### Krok R1 — Fundament `RoundaboutShape` / `RoundaboutSettings`, nowe kształty wyspy (`Circle`, `Oval`, `RoundedSquare`, `TurboStar`), rezerwacja pod tramwaj i szablony
+### Krok R1 — Fundament `RoundaboutShape` / `RoundaboutSettings`, nowe kształty wyspy (`Circle`, `Oval`, `RoundedSquare`, `TurboStar`), rezerwacja pod tramwaj i szablony [ZREALIZOWANE]
 - Rozszerzenie `RoundaboutShape` o jawny typ kształtu (`RoundaboutShapeKind`: `Circle`, `Oval`, `RoundedSquare`, `TurboStar`), parametr zaokrąglonego kwadratu (`Squareness`), parametry wyspy turbinowej (`TurboArms`: `2` lub `4`, `TurboStep`) oraz pomocnicze konstruktory fabryczne (`RoundaboutShape.Circle()`, `RoundaboutShape.Oval(...)`, `RoundaboutShape.RoundedSquare(...)`, `RoundaboutShape.TurboStar(...)`).
 - Dodanie w `RoundaboutSettings` opcjonalnej rezerwacji korytarza tramwajowego (`RoundaboutTransitCorridor`) oraz identyfikatora presetu/wariantu.
 - Dostosowanie `RoundaboutCurve`, `RoundaboutGeometry` i `RoundaboutGenerator` tak, aby wszystkie cztery kształty wyspy i obwiedni (w tym zaokrąglony kwadrat oraz 2- i 4-ramienna gwiazdka turbinowa) generowały spójną nawierzchnię, wyspę centralną, pierścień przejezdny (`Apron`) oraz oznakowanie poziome pasów.
 - Rozbudowa `JunctionTemplates` o presety rond (w tym rondo mini, 1-pasowe, 2-pasowe, owalne, zaokrąglony kwadrat, turbinowe 2-korytarzowe i turbinowe 4-ramienne „gwiazdka”).
 - Aktualizacja serializacji JSON (`MapFileDtos`, `MapJson`) oraz testów jednostkowych EditMode.
 
-### Krok R2 — Wloty pod kątem (deflekcja najazdu) i trójkątne wysepki dzielne przed obwiednią
+### Krok R2 — Wloty pod kątem (deflekcja najazdu) i trójkątne wysepki dzielne przed obwiednią [ZREALIZOWANE]
 - Rozszerzenie geometrii wlotów ronda o kąt odchylenia najazdu (`DeflectionDegrees`) oraz rozszerzenie kielichowe (*flare*) przed obwiednią, eliminujące wymuszony skręt o 90°.
-- Automatyczne generowanie trójkątnych wysepek dzielnych (`wysepka dzielna` — malowana lub wyniesiona) rozdzielających pasy wjazdowe i wyjazdowe tuż przed obwiednią, z miejscem na przejście dla pieszych (`D-6` / `P-10`).
-- Uchwyty graficzne na mapie do szybkiego odchylania kąta wlotu i zmiany długości wysepki trójkątnej.
+- Automatyczne generowanie trójkątnych wysepek dzielnych (`wysepka dzielna` — malowana lub wyniesiona w krawężnikach) rozdzielających pasy wjazdowe i wyjazdowe tuż przed obwiednią, z wycięciami nawierzchni oraz wstrzykiwaniem pasa dzielącego (`Median`), który automatycznie tworzy azyl pieszy na przejściu (`D-6` / `P-10`) przy szerokości $\ge 1.5$ m.
+- Uchwyt graficzny `SplitterApex` na wierzchołku wysepki dzielnej do szybkiego przeciągania długości i szerokości wysepki oraz uchwyt kierunkowy `ApproachDirection` do obracania wlotu pod kątem.
+- Pełna integracja z panelem właściwości inspektora (`BuildWorkspaceProperties.cs`), podglądem planu 2D (`BuildPlanPreviews.cs`) oraz serializacją mapy (`MapJson.cs`).
+- 100% testów jednostkowych EditMode (129/129 testów rond) oraz pełna weryfikacja w Play Mode w widoku 2D i 3D.
 
 ### Krok R3 — Ronda turbinowe i edycja pasów spiralnych (2-korytarzowe i 4-ramienna gwiazdka)
 - Generowanie spiralnych pasów i separatorów turbinowych (ciągłych/podwójnych linii oraz wyniesionych separatorów kierunkowych) dla wariantów 2-korytarzowych i 4-ramiennych („gwiazdka”).

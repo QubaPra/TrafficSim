@@ -217,11 +217,19 @@ namespace TrafficSim.App
             Circle(145, 99, Round ? RingOuter + 2 : Mathf.Clamp(draft.Radius * 2 + 25, 35, 75), C("#414c4e"));
             for (int arm = 0; arm < draft.Arms; arm++)
             {
-                var end = Radial(Angle(arm), 85); Line(C("#414c4e"), draft.Ports[arm] * 6 + 10, new Vector2(145, 99), end);
+                float ang = Angle(arm);
+                var end = Radial(ang, 85); Line(C("#414c4e"), draft.Ports[arm] * 6 + 10, new Vector2(145, 99), end);
                 bool selected = arm == draft.SelectedPort && !draft.RingSelected;
                 Circle(end.x, end.y, 10 + draft.Ports[arm], C(selected ? "#466e5c" : "#2c3a39"));
                 for (int lane = 0; lane < draft.Ports[arm]; lane++)
-                { float offset = (lane - (draft.Ports[arm] - 1) / 2f) * 6; Circle(end.x - Mathf.Sin(Angle(arm)) * offset, end.y + Mathf.Cos(Angle(arm)) * offset, 2, C("#d6dfcd")); }
+                { float offset = (lane - (draft.Ports[arm] - 1) / 2f) * 6; Circle(end.x - Mathf.Sin(ang) * offset, end.y + Mathf.Cos(ang) * offset, 2, C("#d6dfcd")); }
+                if (Round && draft.SplitterIslands && draft.Ports[arm] >= 2)
+                {
+                    var mouth = Radial(ang, RingOuter + 1);
+                    var apex = Radial(ang, RingOuter + 14);
+                    var perp = new Vector2(-Mathf.Sin(ang), Mathf.Cos(ang));
+                    Polygon(C(draft.SplitterKind == "painted" ? "#e6c875" : "#71856b"), new[] { mouth - perp * 3.5f, apex, mouth + perp * 3.5f });
+                }
             }
             if (Round)
             {
