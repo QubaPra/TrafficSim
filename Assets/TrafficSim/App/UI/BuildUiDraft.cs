@@ -36,6 +36,7 @@ namespace TrafficSim.App
         public float SplitterLength = 14.0f;
         public string SplitterKind = "raised";
         public float ApproachDeflection = 0;
+        public string RoundaboutControl = "signs";
         public string LeftMarking = "none";
         public float LeftLineWidth = .12f;
         public bool RingSelected, End, Pedestrian, ArrowPresent, ArrowOn, WithSignal;

@@ -51,6 +51,7 @@ namespace TrafficSim.App
             draft.SplitterLength = (float)round.SplitterLength;
             draft.SplitterKind = round.SplitterKind == JunctionIslandKind.Painted ? "painted" : "raised";
             draft.ApproachDeflection = (float)round.ApproachDeflection;
+            draft.RoundaboutControl = round.ControlMode == RoundaboutControlMode.Signals ? "signals" : round.ControlMode == RoundaboutControlMode.None ? "none" : "signs";
         }
         private bool PublishJunction()
         {
@@ -86,7 +87,8 @@ namespace TrafficSim.App
                     double radius = Math.Max(0.5, draft.Diameter / 2);
                     var sKind = draft.SplitterKind == "painted" ? JunctionIslandKind.Painted : JunctionIslandKind.Raised;
                     var tKind = draft.TurbineSeparatorKind == "painted" ? JunctionIslandKind.Painted : draft.TurbineSeparatorKind == "traversable" ? JunctionIslandKind.Traversable : JunctionIslandKind.Raised;
-                    round = basis.Roundabout.With(radius: radius, lanes: draft.RingLanes, shape: shape, transitCorridor: transit, splitterIslands: draft.SplitterIslands, splitterWidth: draft.SplitterWidth, splitterLength: draft.SplitterLength, splitterKind: sKind, deflection: draft.ApproachDeflection, turbineSeparators: draft.TurbineSeparators, turbineSeparatorKind: tKind);
+                    var controlMode = draft.RoundaboutControl == "signals" ? RoundaboutControlMode.Signals : draft.RoundaboutControl == "none" ? RoundaboutControlMode.None : RoundaboutControlMode.Signs;
+                    round = basis.Roundabout.With(radius: radius, lanes: draft.RingLanes, shape: shape, transitCorridor: transit, splitterIslands: draft.SplitterIslands, splitterWidth: draft.SplitterWidth, splitterLength: draft.SplitterLength, splitterKind: sKind, deflection: draft.ApproachDeflection, turbineSeparators: draft.TurbineSeparators, turbineSeparatorKind: tKind, controlMode: controlMode);
                     if (draft.SplitterIslands)
                     {
                         approaches = approaches.Select(a =>
@@ -435,6 +437,30 @@ namespace TrafficSim.App
                     }, v => draft.SplitterKind = v);
                     Number(splitters, "Odgięcie wlotu", "draftApproachDeflection", draft.ApproachDeflection, -30f, 30f, v => draft.ApproachDeflection = v, "°");
                 }
+                var controlSection = Section(parent, "Organizacja ruchu");
+                Choice(controlSection, "Sterowanie", "draftRoundaboutControl", draft.RoundaboutControl, new Dictionary<string, string>
+                {
+                    { "signs", "Znaki (A-7 + C-12)" },
+                    { "signals", "Światła (1 grupa)" },
+                    { "none", "Równorzędne (brak znaków)" }
+                }, v =>
+                {
+                    draft.RoundaboutControl = v;
+                    var mode = v == "signals" ? RoundaboutControlMode.Signals : v == "none" ? RoundaboutControlMode.None : RoundaboutControlMode.Signs;
+                    if (tool.Mode == RoadToolMode.Select && tool.SelectedJunction != null)
+                    {
+                        if (!tool.SetRoundaboutControlMode(mode))
+                        {
+                            bindingError = tool.Status;
+                            Render();
+                        }
+                        else
+                        {
+                            observedJunction = null;
+                            Tick();
+                        }
+                    }
+                });
             }
             if (paths && tool?.Mode == RoadToolMode.Select && tool.SelectedJunction != null)
             {

@@ -57,6 +57,87 @@ namespace TrafficSim.Network
             var r=source.Settings.Roundabout.With(turbineSeparators:separators,turbineSeparatorKind:kind);
             return Rebuild(map,source,source.Settings.WithRoundabout(r));
         }
+        public static JunctionEditPlan SetRoundaboutControlMode(MapDocument map,Junction source,RoundaboutControlMode mode)
+        {
+            if(source.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");
+            var r=source.Settings.Roundabout.With(controlMode:mode);
+            var updatedSettings=source.Settings.WithRoundabout(r);
+            var plan=Rebuild(map,source,updatedSettings);
+            var working=plan.Apply(map,map.Revision);
+            var junction=plan.Junction;
+            var upserts=new List<MapEntity>(plan.Upserts);
+            var deletes=new HashSet<EntityId>(plan.Deletes);
+            var existingHeads=map.Entities.Values.OfType<SignalHead>().Where(h=>h.Kind==SignalKind.Vehicle&&junction.Arms.Contains(h.Target)).ToList();
+
+            if(mode==RoundaboutControlMode.Signals)
+            {
+                var group=existingHeads.Select(h=>h.Group.HasValue&&map.Entities.TryGetValue(h.Group.Value,out var g)?g as SignalGroup:null).FirstOrDefault(g=>g!=null)
+                    ??map.Entities.Values.OfType<SignalGroup>().FirstOrDefault(g=>g.Kind==SignalKind.Vehicle&&g.Name.StartsWith("Sygnalizacja ronda"))
+                    ??new SignalGroup(EntityId.New(),"Sygnalizacja ronda",SignalKind.Vehicle,SignalAspect.Green);
+                if(!map.Entities.ContainsKey(group.Id)&&!upserts.Any(e=>e.Id==group.Id))upserts.Add(group);
+                var roads=working.Entities.Values.OfType<Road>().ToDictionary(rd=>rd.Id);
+                foreach(var armId in junction.Arms)
+                {
+                    if(!roads.TryGetValue(armId,out var road))continue;
+                    bool hasIncoming=road.Lanes.Any(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment);
+                    if(!hasIncoming)continue;
+                    var existingHead=existingHeads.FirstOrDefault(h=>h.Target==armId);
+                    if(existingHead!=null)
+                    {
+                        if(existingHead.Group!=group.Id)
+                        {
+                            var updatedHead=existingHead.With(group.Id,existingHead.Aspect);
+                            upserts.RemoveAll(e=>e.Id==updatedHead.Id);
+                            upserts.Add(updatedHead);
+                        }
+                    }
+                    else
+                    {
+                        var newHead=new SignalHead(EntityId.New(),SignalKind.Vehicle,armId,0,group.Id,SignalAspect.Green);
+                        upserts.Add(newHead);
+                    }
+                }
+            }
+            else
+            {
+                foreach(var head in existingHeads)
+                {
+                    deletes.Add(head.Id);
+                    upserts.RemoveAll(e=>e.Id==head.Id);
+                    if(head.Group.HasValue)
+                    {
+                        var groupId=head.Group.Value;
+                        bool usedElsewhere=map.Entities.Values.OfType<SignalHead>().Any(h=>h.Id!=head.Id&&!existingHeads.Any(eh=>eh.Id==h.Id)&&h.Group==groupId);
+                        if(!usedElsewhere)
+                        {
+                            deletes.Add(groupId);
+                            upserts.RemoveAll(e=>e.Id==groupId);
+                        }
+                    }
+                }
+                if(mode==RoundaboutControlMode.None)
+                {
+                    var rightHandControls=junction.Arms.Select(arm=>new JunctionControl(EntityId.New(),arm,null,JunctionPriority.RightHand)).ToArray();
+                    var updatedJunction=junction.WithControls(rightHandControls);
+                    upserts.RemoveAll(e=>e.Id==junction.Id);
+                    upserts.Add(updatedJunction);
+                    junction=updatedJunction;
+                }
+                else if(mode==RoundaboutControlMode.Signs)
+                {
+                    var roads=working.Entities.Values.OfType<Road>().ToDictionary(rd=>rd.Id);
+                    var yieldControls=junction.Arms.Where(arm=>roads.TryGetValue(arm,out var rd)&&rd.Lanes.Any(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment))
+                        .Select(arm=>junction.Controls.FirstOrDefault(c=>c.Approach==arm)??new JunctionControl(EntityId.New(),arm,null,JunctionPriority.Yield))
+                        .Select(c=>c.Priority!=JunctionPriority.Yield?new JunctionControl(c.Id,c.Approach,c.Lane,JunctionPriority.Yield,c.StopSetback,c.SignOffset):c)
+                        .ToArray();
+                    var updatedJunction=junction.WithControls(yieldControls);
+                    upserts.RemoveAll(e=>e.Id==junction.Id);
+                    upserts.Add(updatedJunction);
+                    junction=updatedJunction;
+                }
+            }
+            return new JunctionEditPlan(map,junction,upserts,deletes,$"Zmieniono organizację ruchu na rondzie: {mode}",plan.Geometries.ToDictionary(p=>p.Key,p=>p.Value),plan.Remapping);
+        }
         public static JunctionEditPlan MoveRoundaboutShapePoint(MapDocument map,Junction source,int index,WorldPoint point)
         {
             if(source.Roundabout==null||index<0||index>=8)throw new ArgumentException("Wybierz uchwyt obwiedni ronda.");var r=source.Settings.Roundabout;var shape=r.Shape;double a=(source.Settings.YawDegrees+shape.Rotation)*Math.PI/180,theta=index*Math.PI/4;var d=Vector3d.Between(source.Centre,point);

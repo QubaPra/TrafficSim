@@ -93,6 +93,11 @@ namespace TrafficSim.App
         public bool SetRoundaboutLaneChange(EntityId id,bool enabled)=>EditJunction(j=>JunctionEditing.SetRoundaboutLaneChange(app.Document,j,id,enabled),"Zmień blokadę zmiany pasa na obwiedni");
         public bool SetRoundaboutRingLane(EntityId id,int? lane)=>EditJunction(j=>JunctionEditing.SetRoundaboutRingLane(app.Document,j,id,lane),"Zmień jawne podpięcie pasa ronda");
         public bool SetRoundaboutBypass(EntityId approach,bool remove=false)=>EditJunction(j=>JunctionEditing.SetRoundaboutBypass(app.Document,j,approach,remove),remove?"Usuń pas omijający":"Dodaj wydzielony prawoskręt omijający");
+        public bool SetRoundaboutControlMode(RoundaboutControlMode mode)
+        {
+            if(Mode==RoadToolMode.JunctionT&&JunctionSettings.Roundabout!=null)return SetRoundaboutSettings(JunctionSettings.Roundabout.With(controlMode:mode));
+            return EditJunction(j=>JunctionEditing.SetRoundaboutControlMode(app.Document,j,mode),"Zmień organizację ruchu na rondzie");
+        }
         public bool ShowJunctionPaths { get=>rendering?.ShowJunctionPaths??true;set{if(rendering!=null)rendering.ShowJunctionPaths=value;} }
         public Junction SelectedJunction=>app!=null&&viewport.SelectionHit.HasValue&&app.Document.Entities.TryGetValue(viewport.SelectionHit.Value.OwnerId,out var e)?e as Junction:null;
         public bool JunctionGeometryLocked=>false;
@@ -226,8 +231,27 @@ namespace TrafficSim.App
         {
             if(!plan.Valid){Status=plan.Error;return false;}
             if(!ReferenceEquals(plan.Source,app.Document))throw new InvalidOperationException("Mapa zmieniła się. Ponów ustawienie T.");
-            var entities=RoadEdits(plan.Roads,Array.Empty<EntityId>(),plan.Junction).Concat(new[]{app.Document.Entities.ContainsKey(plan.Junction.Id)?EntityEdit.Update(plan.Junction):EntityEdit.Create(plan.Junction)}).ToArray();
-            Cancel();app.History.Execute(description,entities,app.Document.Revision);viewport.SelectRoads(new[]{plan.Junction.Id},plan.Junction.Id,plan.Junction.Centre,false);
+            var junction=plan.Junction;
+            if(junction.Roundabout!=null&&junction.Controls.Count==0&&junction.Settings.Roundabout.ControlMode==RoundaboutControlMode.Signs)
+            {
+                var yields=junction.Arms.Where(a=>plan.Roads.Any(r=>r.Id==a&&r.Lanes.Any(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment)))
+                    .Select(a=>new JunctionControl(EntityId.New(),a,null,JunctionPriority.Yield));
+                junction=junction.WithControls(yields);
+            }
+            var edits=RoadEdits(plan.Roads,Array.Empty<EntityId>(),junction).Concat(new[]{app.Document.Entities.ContainsKey(junction.Id)?EntityEdit.Update(junction):EntityEdit.Create(junction)}).ToList();
+            if(junction.Roundabout!=null&&junction.Settings.Roundabout.ControlMode==RoundaboutControlMode.Signals)
+            {
+                var group=new SignalGroup(EntityId.New(),"Sygnalizacja ronda",SignalKind.Vehicle,SignalAspect.Green);
+                edits.Add(EntityEdit.Create(group));
+                foreach(var arm in junction.Arms)
+                {
+                    var road=plan.Roads.FirstOrDefault(r=>r.Id==arm);
+                    if(road!=null&&road.Lanes.Any(l=>l.IsMotorLane&&l.Direction==LaneDirection.AgainstAlignment))
+                        edits.Add(EntityEdit.Create(new SignalHead(EntityId.New(),SignalKind.Vehicle,arm,0,group.Id,SignalAspect.Green)));
+                }
+            }
+            var entities=edits.ToArray();
+            Cancel();app.History.Execute(description,entities,app.Document.Revision);viewport.SelectRoads(new[]{junction.Id},junction.Id,junction.Centre,false);
             Status=plan.ChangeSummary??"Skrzyżowanie · zewnętrzne zaczepy służą do podłączania dróg. Ctrl+Z: cofnij.";return true;
         }
         public bool SplitSelected()

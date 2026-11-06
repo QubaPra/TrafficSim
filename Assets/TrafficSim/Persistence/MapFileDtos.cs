@@ -290,6 +290,7 @@ namespace TrafficSim.Persistence
         [DataMember(Name="turbineSeparators",EmitDefaultValue=false)] public bool TurbineSeparators;
         [DataMember(Name="turbineSeparatorKind",EmitDefaultValue=false)] public string TurbineSeparatorKind;
         [DataMember(Name="turbineSeparatorIds",EmitDefaultValue=false)] public string[] TurbineSeparatorIds;
+        [DataMember(Name="controlMode",EmitDefaultValue=false)] public string ControlMode;
     }
     [DataContract]
     internal sealed class RoundShapeDto

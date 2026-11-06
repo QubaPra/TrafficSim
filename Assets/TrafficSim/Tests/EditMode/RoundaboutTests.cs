@@ -317,5 +317,83 @@ namespace TrafficSim.Tests
             Assert.That(dj.Roundabout.TurbineSeparators.Count, Is.EqualTo(j.Roundabout.TurbineSeparators.Count));
             Assert.That(NetworkCompiler.Compile(deserialized).Snapshot.Fingerprint, Is.EqualTo(NetworkCompiler.Compile(map).Snapshot.Fingerprint));
         }
+        [Test]
+        public void ApproachLanesOnRoundaboutHaveRealisticPolishDirectionalArrows()
+        {
+            var settings = JunctionTemplates.Create(8); // Turbine with 2 lanes
+            var map = Create(out var j, settings);
+            var armRoad = (Road)map.Entities[j.Arms[0]];
+            var incoming = armRoad.Lanes.Where(l => l.IsMotorLane && l.Direction == LaneDirection.AgainstAlignment).ToList();
+            Assert.That(incoming.Count, Is.EqualTo(2));
+            // Rank 0 is outer/right: Straight | Right. Rank 1 is inner/left: Straight | Left
+            Assert.That(incoming[0].Turns, Is.EqualTo(LaneTurns.Straight | LaneTurns.Right));
+            Assert.That(incoming[1].Turns, Is.EqualTo(LaneTurns.Straight | LaneTurns.Left));
+        }
+        [Test]
+        public void SwitchingControlModeToSignalsCreatesSharedSignalGroupAndHeads()
+        {
+            var settings = JunctionTemplates.Create(7); // 2-lane roundabout
+            var map = Create(out var j, settings);
+            var plan = JunctionEditing.SetRoundaboutControlMode(map, j, RoundaboutControlMode.Signals);
+            var next = plan.Apply(map, 2);
+            var updated = plan.Junction;
+
+            Assert.That(updated.Settings.Roundabout.ControlMode, Is.EqualTo(RoundaboutControlMode.Signals));
+            var groups = next.Entities.Values.OfType<SignalGroup>().Where(g => g.Kind == SignalKind.Vehicle).ToList();
+            Assert.That(groups.Count, Is.EqualTo(1));
+            Assert.That(groups[0].Name, Does.StartWith("Sygnalizacja ronda"));
+
+            var heads = next.Entities.Values.OfType<SignalHead>().Where(h => h.Kind == SignalKind.Vehicle).ToList();
+            Assert.That(heads.Count, Is.EqualTo(updated.Arms.Count));
+            foreach (var head in heads)
+            {
+                Assert.That(head.Group, Is.EqualTo(groups[0].Id));
+                Assert.That(updated.Arms.Contains(head.Target), Is.True);
+            }
+
+            var compiledSignals = TrafficSignals.Resolve(next);
+            Assert.That(compiledSignals.Count, Is.EqualTo(heads.Count));
+            foreach (var sig in compiledSignals)
+            {
+                Assert.That(sig.Stops.Count, Is.GreaterThan(0));
+            }
+            Assert.That(NetworkCompiler.Compile(next).ErrorCount, Is.Zero);
+        }
+        [Test]
+        public void SwitchingControlModeToSignsRemovesSignalsAndRestoresYieldControls()
+        {
+            var settings = JunctionTemplates.Create(7);
+            var map = Create(out var j, settings);
+            var signalPlan = JunctionEditing.SetRoundaboutControlMode(map, j, RoundaboutControlMode.Signals);
+            var signalMap = signalPlan.Apply(map, 2);
+            Assert.That(signalMap.Entities.Values.OfType<SignalHead>().Any(), Is.True);
+
+            var signsPlan = JunctionEditing.SetRoundaboutControlMode(signalMap, signalPlan.Junction, RoundaboutControlMode.Signs);
+            var signsMap = signsPlan.Apply(signalMap, 3);
+            var restored = signsPlan.Junction;
+
+            Assert.That(restored.Settings.Roundabout.ControlMode, Is.EqualTo(RoundaboutControlMode.Signs));
+            Assert.That(signsMap.Entities.Values.OfType<SignalHead>().Any(h => h.Kind == SignalKind.Vehicle && restored.Arms.Contains(h.Target)), Is.False);
+            Assert.That(signsMap.Entities.Values.OfType<SignalGroup>().Any(g => g.Name.StartsWith("Sygnalizacja ronda")), Is.False);
+            Assert.That(restored.Controls.Count, Is.EqualTo(restored.Arms.Count));
+            Assert.That(restored.Controls.All(c => c.Priority == JunctionPriority.Yield), Is.True);
+            Assert.That(NetworkCompiler.Compile(signsMap).ErrorCount, Is.Zero);
+        }
+        [Test]
+        public void SerializationRoundtripPreservesRoundaboutControlMode()
+        {
+            var settings = JunctionTemplates.Create(7);
+            var map = Create(out var j, settings);
+            var plan = JunctionEditing.SetRoundaboutControlMode(map, j, RoundaboutControlMode.Signals);
+            var next = plan.Apply(map, 2);
+
+            string json = MapJson.Serialize(next);
+            var deserialized = MapJson.Deserialize(json);
+            var dj = (Junction)deserialized.Entities[j.Id];
+            Assert.That(dj.Settings.Roundabout.ControlMode, Is.EqualTo(RoundaboutControlMode.Signals));
+            Assert.That(deserialized.Entities.Values.OfType<SignalGroup>().Count(), Is.EqualTo(1));
+            Assert.That(deserialized.Entities.Values.OfType<SignalHead>().Count(), Is.EqualTo(dj.Arms.Count));
+            Assert.That(NetworkCompiler.Compile(deserialized).Snapshot.Fingerprint, Is.EqualTo(NetworkCompiler.Compile(next).Snapshot.Fingerprint));
+        }
     }
 }

@@ -97,9 +97,20 @@ flowchart TD
 - Aktualizacja serializacji JSON (`MapFileDtos`, `MapJson`) o `TurbineSeparators`, `TurbineSeparatorKind` oraz `TurbineSeparatorIds`.
 - 100% testów jednostkowych EditMode (nowe testy obrotu uchwytem `RotateTurbine`, 2- vs 4-ramiennej gwiazdki, separatorów wyspowych i serializacji) oraz pomyślna weryfikacja w Play Mode ze zrzutem ekranu `.agent-work/screenshots/roundabout_turbine.png`.
 
-### Krok R4 — Oznakowanie poziome, strzałki i przełącznik Znaki vs Światła (1 grupa `SignalGroup`)
-- Dopracowanie malowania pasów obwiedni, linii prowadzących `P-1e`, linii warunkowego zatrzymania `P-13` / `P-14` oraz strzałek kierunkowych na wlotach.
-- Jednoklikowy przełącznik organizacji ruchu na rondzie: `Znaki (A-7 + C-12)` vs `Światła (1 wspólna grupa SignalGroup dla całego ronda)` — automatyczne tworzenie/usuwanie głowic sygnalizatorów na rondzie i przypisywanie ich do jednej grupy.
+### Krok R4 — Oznakowanie poziome, strzałki i przełącznik Znaki vs Światła (1 grupa `SignalGroup`) [ZREALIZOWANE]
+- Usunięcie błędu logicznego w `JunctionTrafficLayer.cs` (`!circles.Contains(c.Junction)`), który wykluczał wloty rond z renderowania oznakowania pionowego i poziomego. Przywrócono renderowanie masztów ze znakami `A-7` + `C-12` oraz trójkątów warunkowego zatrzymania `P-13` na wlotach rond.
+- Realistyczne strzałki kierunkowe `P-8` na wlotach rond (`RoundaboutArrows` w `Roundabout.cs`):
+  - Wlot 1-pasowy: `Straight | Right` (`P-8d`).
+  - Wlot 2-pasowy: pas zewnętrzny/prawy `Straight | Right` (`P-8d`), pas wewnętrzny/lewy `Straight | Left` (`P-8e`).
+  - Wlot 3-pasowy: pas prawy `Right` (`P-8b`), środkowy `Straight` (`P-8a`), wewnętrzny/lewy `Straight | Left` (`P-8e`).
+  - Wydzielona łącznica/bypass: `Right` (`P-8b`).
+- Jednoklikowy przełącznik organizacji ruchu (`RoundaboutControlMode`: `Signs`, `Signals`, `None`):
+  - Tryb `Światła (1 grupa)` (`Signals`): automatyczne powiązanie wlotów z 1 wspólną grupą sygnalizacji `SignalGroup` ("Sygnalizacja ronda", `SignalKind.Vehicle`), wygenerowanie głowic sygnalizatorów `SignalHead` na wjazdach oraz poprzecznych prostokątów zatrzymania `P-14` (`SignalLayer`). Wykluczenie kolidujących znaków `A-7` + `C-12` na wlotach z sygnalizacją.
+  - Tryb `Znaki (A-7 + C-12)` (`Signs`): usunięcie sygnalizatorów i osieroconej grupy, przywrócenie reguł ustąpienia pierwszeństwa `Yield` ze znakami `A-7` + `C-12` oraz trójkątami `P-13`.
+  - Tryb `Równorzędne` (`None`): usunięcie sygnalizatorów oraz znaków pierwszeństwa (zasada prawej ręki / równorzędne).
+- Integracja z panelem właściwości inspektora (`BuildWorkspaceProperties.cs`) i draftem UI (`BuildUiDraft.cs`) w sekcji `Organizacja ruchu`.
+- Aktualizacja serializacji JSON (`RoundaboutDto.ControlMode` w `MapFileDtos.cs` i `MapJson.cs`).
+- 100% testów jednostkowych EditMode: 92/92 testów `RoundaboutTests` (w tym 4 nowe testy: `ApproachLanesOnRoundaboutHaveRealisticPolishDirectionalArrows`, `SwitchingControlModeToSignalsCreatesSharedSignalGroupAndHeads`, `SwitchingControlModeToSignsRemovesSignalsAndRestoresYieldControls`, `SerializationRoundtripPreservesRoundaboutControlMode`), 34/34 `AutomaticRoundaboutTests`, 19/19 `TrafficSignalTests`, 17/17 `JunctionTrafficTests` oraz pełna weryfikacja wizualna w Play Mode ze zrzutami ekranu `.agent-work/screenshots/roundabout_markings.png` i `.agent-work/screenshots/roundabout_signals.png`.
 
 ### Krok R5 — Integracja z graficznym UI (`BuildWorkspace`) i dopracowanie uchwytów na mapie
 - Rozbudowa panelu `buildRoundaboutProperties` oraz katalogu w `BuildWorkspaceNavigation` / `BuildWorkspaceProperties` o wizualny wybór szablonu i kształtu wyspy (`Koło`, `Owal`, `Zaokrąglony kwadrat`, `Turbina 2`, `Turbina 4 — gwiazdka`), przełącznik wysepek trójkątnych oraz przełącznik `Znaki / Światła`.
