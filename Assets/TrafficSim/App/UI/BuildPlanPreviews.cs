@@ -226,7 +226,53 @@ namespace TrafficSim.App
             if (Round)
             {
                 Circle(145, 99, RingOuter + 1, C(draft.RingSelected ? "#8cd4be" : "#94a49a"));
-                Circle(145, 99, RingOuter - 1, C("#414c4e")); Circle(145, 99, IslandRadius, C("#71856b"));
+                Circle(145, 99, RingOuter - 1, C("#414c4e"));
+                if (draft.ShapeKind == TrafficSim.Network.RoundaboutShapeKind.TurboStar)
+                {
+                    int arms = draft.TurboArms > 0 ? draft.TurboArms : 2;
+                    double step = draft.TurboStep > 0 ? draft.TurboStep : 0.28;
+                    var shape = TrafficSim.Network.RoundaboutShape.TurboStar(arms, step);
+                    var pts = new List<Vector2>();
+                    for (int i = 0; i < 96; i++)
+                    {
+                        double th = i * 2 * Math.PI / 96;
+                        double f = shape.IslandFactor(th);
+                        pts.Add(new Vector2(145 + Mathf.Cos((float)th) * (IslandRadius * (float)f), 99 + Mathf.Sin((float)th) * (IslandRadius * (float)f)));
+                    }
+                    Polygon(C("#71856b"), pts.ToArray());
+                }
+                else if (draft.ShapeKind == TrafficSim.Network.RoundaboutShapeKind.RoundedSquare)
+                {
+                    var shape = TrafficSim.Network.RoundaboutShape.RoundedSquare(draft.Squareness > 0 ? draft.Squareness : 0.85);
+                    var pts = new List<Vector2>();
+                    for (int i = 0; i < 96; i++)
+                    {
+                        double th = i * 2 * Math.PI / 96;
+                        double r = shape.Radial(th).r;
+                        pts.Add(new Vector2(145 + Mathf.Cos((float)th) * (IslandRadius * (float)r), 99 + Mathf.Sin((float)th) * (IslandRadius * (float)r)));
+                    }
+                    Polygon(C("#71856b"), pts.ToArray());
+                }
+                else if (draft.ShapeKind == TrafficSim.Network.RoundaboutShapeKind.Oval)
+                {
+                    var pts = new List<Vector2>();
+                    for (int i = 0; i < 96; i++)
+                    {
+                        double th = i * 2 * Math.PI / 96;
+                        pts.Add(new Vector2(145 + Mathf.Cos((float)th) * (IslandRadius * 1.35f), 99 + Mathf.Sin((float)th) * IslandRadius));
+                    }
+                    Polygon(C("#71856b"), pts.ToArray());
+                }
+                else
+                {
+                    Circle(145, 99, IslandRadius, C("#71856b"));
+                }
+                if (draft.TransitCorridor)
+                {
+                    float rad = draft.TransitAngle * Mathf.Deg2Rad;
+                    var dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+                    Line(C("#e6c875"), 2.5f, new Vector2(145, 99) - dir * RingOuter, new Vector2(145, 99) + dir * RingOuter);
+                }
                 for (int lane = 1; lane < draft.RingLanes; lane++)
                 {
                     float radius = RingInner + (RingOuter - RingInner) * lane / draft.RingLanes;

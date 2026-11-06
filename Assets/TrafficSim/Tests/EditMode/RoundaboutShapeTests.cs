@@ -83,5 +83,61 @@ namespace TrafficSim.Tests
             var map=Create(out var j,new RoundaboutShape(1.1,1),1);var plan=JunctionEditing.SetRoundaboutBypass(map,j,j.Arms[1]);var next=plan.Apply(map,2);var move=plan.Junction.Movements.Single(m=>m.Id==plan.Junction.Roundabout.Bypasses.Single().Id);var r=plan.Junction.Settings.Roundabout;var curve=new RoundaboutCurve(plan.Junction.Settings);
             Assert.That(AlignmentTable.Build(move.Path).Samples.All(s=>!curve.Contains(new Point2d(s.Point.X-j.Centre.X,s.Point.Z-j.Centre.Z),r.ApronWidth+r.LaneWidth*r.LaneCount+0.9)),Is.True);Assert.That(NetworkCompiler.Compile(next).ErrorCount,Is.Zero);
         }
+        [Test]
+        public void RoundedSquareProducesConvexCurvatureAndCompiles()
+        {
+            var shape=RoundaboutShape.RoundedSquare(0.85);Assert.That(shape.Squareness,Is.EqualTo(0.85));Assert.That(shape.TurboArms,Is.Zero);
+            var map=Create(out var j,shape,lanes:2);var result=NetworkCompiler.Compile(map);
+            Assert.That(result.ErrorCount,Is.Zero,result.Summary);Assert.That(j.Roundabout.CentralIsland.IsEmpty,Is.False);
+            var island=j.Islands.Single(i=>i.Id==j.Roundabout.CentralIsland);Assert.That(island.Contour.Count,Is.GreaterThan(16));
+        }
+        [TestCase(2)][TestCase(4)]
+        public void TurboStarShapesTwoAndFourCorridorsAndCompiles(int arms)
+        {
+            var shape=RoundaboutShape.TurboStar(arms,0.3);Assert.That(shape.TurboArms,Is.EqualTo(arms));Assert.That(shape.TurboStep,Is.EqualTo(0.3));
+            double f0=shape.IslandFactor(0),fStep=shape.IslandFactor(Math.PI/arms*0.99);
+            Assert.That(f0,Is.Not.EqualTo(fStep));
+            var map=Create(out var j,shape,lanes:2);var result=NetworkCompiler.Compile(map);
+            Assert.That(result.ErrorCount,Is.Zero,result.Summary);Assert.That(j.Roundabout.CentralIsland.IsEmpty,Is.False);
+        }
+        [Test]
+        public void NewRoundaboutTemplatesCompileCleanly()
+        {
+            for(int i=3;i<=10;i++)
+            {
+                var settings=JunctionTemplates.Create(i);
+                var map=MapDocument.Create("TemplateTest");
+                var plan=JunctionGenerator.Create(map,default,settings);
+                Assert.That(plan.Valid,Is.True,$"Template {JunctionTemplates.Names[i]} failed: {plan.Error}");
+                var fullMap=map.WithEntities(plan.Roads.Cast<MapEntity>().Append(plan.Junction).Concat(RoundaboutGenerator.Continuations(plan.Junction,plan.Roads.ToDictionary(r=>r.Id))),1);
+                var result=NetworkCompiler.Compile(fullMap);
+                Assert.That(result.ErrorCount,Is.Zero,$"Template {JunctionTemplates.Names[i]} compile errors: {result.Summary}");
+            }
+        }
+        [Test]
+        public void SerializationRoundtripPreservesTurboAndTransitFeatures()
+        {
+            var transit=new RoundaboutTransitCorridor(true,45,7.0);
+            var shape=RoundaboutShape.TurboStar(4,0.35,rotation:15,axisX:1.1,axisZ:0.9);
+            var r=new RoundaboutSettings(islandRadius:16,laneCount:2,shape:shape,transitCorridor:transit);
+            var settings=JunctionTemplates.Create(4).WithRoundabout(r);
+            settings=settings.WithApproaches(settings.Approaches.Select(a=>a.With(distance:r.OuterRadius+8)));
+            var map=MapDocument.Create("TransitTest");
+            var plan=JunctionGenerator.Create(map,default,settings);
+            Assert.That(plan.Valid,Is.True,plan.Error);
+            var fullMap=map.WithEntities(plan.Roads.Cast<MapEntity>().Append(plan.Junction).Concat(RoundaboutGenerator.Continuations(plan.Junction,plan.Roads.ToDictionary(r=>r.Id))),1);
+            string json=MapJson.Serialize(fullMap);
+            var restored=MapJson.Deserialize(json);
+            var j=restored.Entities.Values.OfType<Junction>().Single();
+            var restoredR=j.Settings.Roundabout;
+            Assert.That(restoredR.TransitCorridor,Is.Not.Null);
+            Assert.That(restoredR.TransitCorridor.Enabled,Is.True);
+            Assert.That(restoredR.TransitCorridor.AngleDegrees,Is.EqualTo(45).Within(1e-6));
+            Assert.That(restoredR.TransitCorridor.WidthMetres,Is.EqualTo(7.0).Within(1e-6));
+            Assert.That(restoredR.Shape.Squareness,Is.EqualTo(shape.Squareness).Within(1e-6));
+            Assert.That(restoredR.Shape.TurboArms,Is.EqualTo(4));
+            Assert.That(restoredR.Shape.TurboStep,Is.EqualTo(0.35).Within(1e-6));
+            Assert.That(NetworkCompiler.Compile(restored).ErrorCount,Is.Zero);
+        }
     }
 }

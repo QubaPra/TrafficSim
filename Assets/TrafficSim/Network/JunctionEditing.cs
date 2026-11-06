@@ -225,7 +225,7 @@ namespace TrafficSim.Network
             double bx=(oldBx*(ox1.X-ox0.X)/2+.08*(x-(ox0.X+ox1.X)/2))/Math.Max(1,(maxX-minX)/2),bz=(oldBz*(oz1.Y-oz0.Y)/2+.08*(z-(oz0.Y+oz1.Y)/2))/Math.Max(1,(maxZ-minZ)/2);
             double magnitude=Math.Sqrt(bx*bx+bz*bz);if(magnitude>.04){bx*=.04/magnitude;bz*=.04/magnitude;}if(Math.Abs(bx)<1e-7)bx=0;if(Math.Abs(bz)<1e-7)bz=0;
             double sx=Math.Max(.5,Math.Min(3,rx/radius)),sz=Math.Max(.5,Math.Min(3,rz/radius));if(Math.Abs(sx-1)<1e-8)sx=1;if(Math.Abs(sz-1)<1e-8)sz=1;
-            var shape=new RoundaboutShape(sx,sz,r.Shape.Rotation,Enumerable.Range(0,8).Select(i=>1+bx*Math.Cos(3*i*Math.PI/4)-bz*Math.Sin(3*i*Math.PI/4)));
+            var shape=new RoundaboutShape(sx,sz,r.Shape.Rotation,Enumerable.Range(0,8).Select(i=>1+bx*Math.Cos(3*i*Math.PI/4)-bz*Math.Sin(3*i*Math.PI/4)),r.Shape.Squareness,r.Shape.TurboArms,r.Shape.TurboStep);
             x-=rx*(shape.Radial(0).r-shape.Radial(Math.PI).r)/2;z-=rz*(shape.Radial(Math.PI/2).r-shape.Radial(3*Math.PI/2).r)/2;
             var round=r.With(radius:radius,shape:shape,automatic:true,access:VehicleAccess.All);
             var nextCentre=new WorldPoint(centre.X+ca*x-sa*z,centre.Y,centre.Z+sa*x+ca*z);double yaw=settings.YawDegrees*Math.PI/180,c=Math.Cos(yaw),sn=Math.Sin(yaw);

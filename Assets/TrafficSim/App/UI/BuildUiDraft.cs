@@ -20,6 +20,14 @@ namespace TrafficSim.App
         public string Id, Page, Sign, Signal = "red", Group = "";
         public float Height, Diameter = 20, Radius = 8, CrossingWidth = 4, StripeWidth = .5f, Speed = 50, Weight = 1;
         public int Arms, RingLanes = 1, SelectedPart, SelectedPort, SelectedRoute, SelectedBoundary = -1;
+        public int TemplateIndex = -1;
+        public TrafficSim.Network.RoundaboutShapeKind ShapeKind = TrafficSim.Network.RoundaboutShapeKind.Circle;
+        public float Squareness = 0;
+        public int TurboArms = 0;
+        public float TurboStep = 0.28f;
+        public bool TransitCorridor = false;
+        public float TransitAngle = 0;
+        public float TransitWidth = 7.0f;
         public string LeftMarking = "none";
         public float LeftLineWidth = .12f;
         public bool RingSelected, End, Pedestrian, ArrowPresent, ArrowOn, WithSignal;
@@ -32,10 +40,18 @@ namespace TrafficSim.App
             copy.Parts = Parts.Select(p => p.Copy()).ToList(); copy.Ports = new List<int>(Ports); copy.Blocked = new HashSet<string>(Blocked);
             return copy;
         }
-        public static BuildUiDraft Create(string id, string page, string sign, int forward, int backward, int arms)
+        public static BuildUiDraft Create(string id, string page, string sign, int forward, int backward, int arms, int templateIndex = -1)
         {
-            var value = new BuildUiDraft { Id = id, Page = page, Sign = sign, Arms = arms, Pedestrian = id == "pedestrian-signal", RingLanes = forward > 0 ? forward : 1 };
+            var value = new BuildUiDraft { Id = id, Page = page, Sign = sign, Arms = arms, Pedestrian = id == "pedestrian-signal", RingLanes = forward > 0 ? forward : 1, TemplateIndex = templateIndex };
             for (int i = 0; i < arms; i++) value.Ports.Add(forward + backward);
+            if (id == "r-mini") { value.RingLanes = 1; value.Diameter = 3; value.ShapeKind = TrafficSim.Network.RoundaboutShapeKind.Circle; }
+            else if (id == "r-oval") { value.RingLanes = 1; value.Diameter = 20; value.ShapeKind = TrafficSim.Network.RoundaboutShapeKind.Oval; }
+            else if (id == "r-square") { value.RingLanes = 1; value.Diameter = 20; value.ShapeKind = TrafficSim.Network.RoundaboutShapeKind.RoundedSquare; value.Squareness = 0.85f; }
+            else if (id == "r-turbo2") { value.RingLanes = 2; value.Diameter = 28; value.ShapeKind = TrafficSim.Network.RoundaboutShapeKind.TurboStar; value.TurboArms = 2; value.TurboStep = 0.28f; }
+            else if (id == "r-turbo4") { value.RingLanes = 2; value.Diameter = 28; value.ShapeKind = TrafficSim.Network.RoundaboutShapeKind.TurboStar; value.TurboArms = 4; value.TurboStep = 0.28f; }
+            else if (id == "r-33") { value.RingLanes = 3; value.Diameter = 36; value.ShapeKind = TrafficSim.Network.RoundaboutShapeKind.RoundedSquare; value.Squareness = 0.55f; }
+            else if (id == "r-11") { value.RingLanes = 1; value.Diameter = 16; value.ShapeKind = TrafficSim.Network.RoundaboutShapeKind.Circle; }
+            else if (id == "r-22") { value.RingLanes = 2; value.Diameter = 16; value.ShapeKind = TrafficSim.Network.RoundaboutShapeKind.Circle; }
             if (page == "segments")
             {
                 value.Parts.Add(new Part { Kind = "shoulder", Width = .75f });

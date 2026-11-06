@@ -6,7 +6,19 @@ namespace TrafficSim.Network
     /// <summary>Initial values for the same editable junction model, never separate node types.</summary>
     public static class JunctionTemplates
     {
-        public static readonly string[] Names={"T · trzy wloty","X · cztery wloty","Wjazd lokalny","Rondo · jeden pas","Rondo · dwa pasy"};
+        public static readonly string[] Names={
+            "T · trzy wloty",
+            "X · cztery wloty",
+            "Wjazd lokalny",
+            "Rondo · jeden pas",
+            "Rondo · dwa pasy",
+            "Rondo · mini",
+            "Rondo · owalne",
+            "Rondo · zaokrąglony kwadrat",
+            "Rondo · turbinowe (2 kierunki)",
+            "Rondo · turbinowe gwiazdka (4 kierunki)",
+            "Rondo · rozbudowane (3 pasy)"
+        };
         public static JunctionSettings RegularBoundary(JunctionSettings settings)
         {
             if(settings.Roundabout!=null)throw new ArgumentException("Układ wielokąta dotyczy zwykłego skrzyżowania.");
@@ -28,7 +40,7 @@ namespace TrafficSim.Network
             var angles=count==3?new[]{180d,0,270}:count==4?new[]{180d,0,270,90}:Enumerable.Range(0,count).Select(i=>(180+i*360d/count)%360).ToArray();
             double apron=old.LaneWidth*.2,radius=Math.Max(.5,settings.HalfWidth*.75),offset=apron+old.LaneWidth*old.LaneCount;
             double half=settings.Approaches.Max(a=>(a.Incoming+a.Outgoing)*a.LaneWidth/2);radius=Math.Max(radius,half/Math.Sin(Math.PI/(count==3?4:count))+.25-offset);
-            var round=new RoundaboutSettings(radius,old.LaneWidth,apron,.04,old.Shoulder,VehicleAccess.All,old.LaneCount,automaticShape:true,flushPorts:true);
+            var round=new RoundaboutSettings(radius,old.LaneWidth,apron,.04,old.Shoulder,VehicleAccess.All,old.LaneCount,old.Shape,automaticShape:true,flushPorts:true,transitCorridor:old.TransitCorridor);
             double reach=Math.Sqrt((radius+offset)*(radius+offset)-half*half);
             var available=angles.ToList();var approaches=settings.Approaches.Select(a=>{double angle=available.OrderBy(v=>Math.Abs((v-a.AngleDegrees+540)%360-180)).First();available.Remove(angle);return a.With(angle:angle,distance:reach,offsetX:0,offsetZ:0,length:JunctionApproach.SocketLength);}).ToArray();
             return FlushRoundabout(new JunctionSettings(settings.Radius,settings.ApproachLength,settings.LaneWidth,settings.LanesPerDirection,settings.YawDegrees,settings.Height,approaches,round,true),default);
@@ -53,8 +65,21 @@ namespace TrafficSim.Network
         public static JunctionSettings Create(int index,JunctionSettings basis=null)
         {
             if(index<0||index>=Names.Length)throw new ArgumentOutOfRangeException(nameof(index));basis??=new JunctionSettings();
-            var angles=index==1||index>=3?new[]{180.0,0,270,90}:new[]{180.0,0,270};var round=index>=3?(basis.Roundabout??new RoundaboutSettings()).With(lanes:index==4?2:1):null;int lanes=index==4?2:1;
-            return basis.WithRoundabout(round).WithApproaches(angles.Select((angle,i)=>new JunctionApproach(angle,distance:round==null?13:round.OuterRadius+2,incoming:lanes,outgoing:lanes,laneWidth:index==2&&i==2?2.75:3.5)));
+            var angles=index==1||index>=3?new[]{180.0,0,270,90}:new[]{180.0,0,270};
+            RoundaboutSettings round=null;
+            if(index==3||index==4)round=(basis.Roundabout??new RoundaboutSettings()).With(lanes:index==4?2:1);
+            else if(index==5)round=new RoundaboutSettings(islandRadius:1.5,apronWidth:3.5,apronAccess:VehicleAccess.All,laneCount:1,shape:RoundaboutShape.Circle());
+            else if(index==6)round=new RoundaboutSettings(islandRadius:10,laneCount:1,shape:RoundaboutShape.Oval(1.35,1));
+            else if(index==7)round=new RoundaboutSettings(islandRadius:10,laneCount:1,shape:RoundaboutShape.RoundedSquare(0.85));
+            else if(index==8)round=new RoundaboutSettings(islandRadius:14,laneCount:2,shape:RoundaboutShape.TurboStar(2,0.28));
+            else if(index==9)round=new RoundaboutSettings(islandRadius:14,laneCount:2,shape:RoundaboutShape.TurboStar(4,0.28));
+            else if(index==10)round=new RoundaboutSettings(islandRadius:18,laneCount:3,shape:RoundaboutShape.RoundedSquare(0.55));
+            return basis.WithRoundabout(round).WithApproaches(angles.Select((angle,i)=>
+            {
+                int lanes=index==4||index==8||index==9?2:index==10?3:1;
+                double dist=round==null?13:index<=4?round.OuterRadius+2:round.OuterRadius+4.5;
+                return new JunctionApproach(angle,distance:dist,incoming:lanes,outgoing:lanes,laneWidth:index==2&&i==2?2.75:3.5);
+            }));
         }
     }
 }

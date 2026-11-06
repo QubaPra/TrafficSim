@@ -103,6 +103,12 @@ Label { margin: 0; padding: 0; }
 .thumb-x-22 { background-image: url("Art/thumb-x-22.png"); }
 .thumb-r-11 { background-image: url("Art/thumb-r-11.png"); }
 .thumb-r-22 { background-image: url("Art/thumb-r-22.png"); }
+.thumb-r-mini { background-image: url("Art/thumb-r-mini.png"); }
+.thumb-r-oval { background-image: url("Art/thumb-r-oval.png"); }
+.thumb-r-square { background-image: url("Art/thumb-r-square.png"); }
+.thumb-r-turbo2 { background-image: url("Art/thumb-r-turbo2.png"); }
+.thumb-r-turbo4 { background-image: url("Art/thumb-r-turbo4.png"); }
+.thumb-r-33 { background-image: url("Art/thumb-r-33.png"); }
 .thumb-built-up { background-image: url("Art/thumb-built-up.png"); }
 .thumb-expressway { background-image: url("Art/thumb-expressway.png"); }
 .thumb-motorway { background-image: url("Art/thumb-motorway.png"); }

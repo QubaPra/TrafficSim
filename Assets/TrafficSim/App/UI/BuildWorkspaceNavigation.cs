@@ -13,9 +13,9 @@ namespace TrafficSim.App
         private sealed class Template
         {
             public readonly string Id, Page, Title, Panel, Sign;
-            public readonly int Forward, Backward, Arms;
-            public Template(string id, string page, string title, string panel, int forward = 0, int backward = 0, int arms = 0, string sign = null)
-            { Id = id; Page = page; Title = title; Panel = panel; Forward = forward; Backward = backward; Arms = arms; Sign = sign; }
+            public readonly int Forward, Backward, Arms, TemplateIndex;
+            public Template(string id, string page, string title, string panel, int forward = 0, int backward = 0, int arms = 0, string sign = null, int templateIndex = -1)
+            { Id = id; Page = page; Title = title; Panel = panel; Forward = forward; Backward = backward; Arms = arms; Sign = sign; TemplateIndex = templateIndex; }
         }
         private static readonly Template[] Templates =
         {
@@ -26,11 +26,17 @@ namespace TrafficSim.App
             new Template("four", "segments", "Droga 2 + 2", "buildRoadProperties", 2, 2),
             new Template("merge-in", "segments", "Droga 1->2", "buildRoadProperties", 2),
             new Template("merge-out", "segments", "Droga 2->1", "buildRoadProperties", 2),
-            new Template("t-11", "junctions", "Skrzyżowanie 1 + 1 × 3T", "buildJunctionProperties", 1, 1, 3),
-            new Template("x-11", "junctions", "Skrzyżowanie 1 + 1 × 4T", "buildJunctionProperties", 1, 1, 4),
-            new Template("x-22", "junctions", "Skrzyżowanie 2 + 2 × 4T", "buildJunctionProperties", 2, 2, 4),
-            new Template("r-11", "junctions", "Rondo 1 + 1 × 4R", "buildRoundaboutProperties", 1, 1, 4),
-            new Template("r-22", "junctions", "Rondo 2 + 2 × 4R", "buildRoundaboutProperties", 2, 2, 4),
+            new Template("t-11", "junctions", "Skrzyżowanie 1 + 1 × 3T", "buildJunctionProperties", 1, 1, 3, templateIndex: 0),
+            new Template("x-11", "junctions", "Skrzyżowanie 1 + 1 × 4T", "buildJunctionProperties", 1, 1, 4, templateIndex: 1),
+            new Template("x-22", "junctions", "Skrzyżowanie 2 + 2 × 4T", "buildJunctionProperties", 2, 2, 4, templateIndex: 1),
+            new Template("r-11", "junctions", "Rondo · jeden pas", "buildRoundaboutProperties", 1, 1, 4, templateIndex: 3),
+            new Template("r-22", "junctions", "Rondo · dwa pasy", "buildRoundaboutProperties", 2, 2, 4, templateIndex: 4),
+            new Template("r-mini", "junctions", "Rondo · mini", "buildRoundaboutProperties", 1, 1, 4, templateIndex: 5),
+            new Template("r-oval", "junctions", "Rondo · owalne", "buildRoundaboutProperties", 1, 1, 4, templateIndex: 6),
+            new Template("r-square", "junctions", "Rondo · zaokrąglony kwadrat", "buildRoundaboutProperties", 1, 1, 4, templateIndex: 7),
+            new Template("r-turbo2", "junctions", "Rondo · turbinowe (2 kierunki)", "buildRoundaboutProperties", 2, 2, 4, templateIndex: 8),
+            new Template("r-turbo4", "junctions", "Rondo · turbinowe gwiazdka (4 kierunki)", "buildRoundaboutProperties", 2, 2, 4, templateIndex: 9),
+            new Template("r-33", "junctions", "Rondo · rozbudowane (3 pasy)", "buildRoundaboutProperties", 3, 3, 4, templateIndex: 10),
             new Template("built-up", "signs", "Obszar zabudowany · D-42", "buildSignProperties", sign: "D-42"),
             new Template("expressway", "signs", "Droga ekspresowa · D-7", "buildSignProperties", sign: "D-7"),
             new Template("motorway", "signs", "Autostrada · D-9", "buildSignProperties", sign: "D-9"),
@@ -142,7 +148,7 @@ namespace TrafficSim.App
             foreach (var template in Templates) Active("template-" + template.Id, activeBuild == template.Id);
             root.Q<Label>(className: "build-object-title").text = entry.Title;
             Visible(entry.Panel, true);
-            properties.Show(entry.Id, entry.Page, entry.Panel, entry.Sign, entry.Forward, entry.Backward, entry.Arms);
+            properties.Show(entry.Id, entry.Page, entry.Panel, entry.Sign, entry.Forward, entry.Backward, entry.Arms, entry.TemplateIndex);
         }
         public void Tick()
         {

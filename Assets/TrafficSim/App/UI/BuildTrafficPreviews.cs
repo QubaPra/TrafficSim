@@ -30,6 +30,13 @@ namespace TrafficSim.App
         }
         protected void Circle(float x, float y, float radius, Color color)
         { Painter.fillColor = color; Painter.BeginPath(); Painter.Arc(P(x, y), radius * Mathf.Min(sx, sy), Angle.Degrees(0), Angle.Degrees(360)); Painter.Fill(); }
+        protected void Polygon(Color color, params Vector2[] points)
+        {
+            if (points == null || points.Length < 3) return;
+            Painter.fillColor = color; Painter.BeginPath(); Painter.MoveTo(P(points[0].x, points[0].y));
+            for (int i = 1; i < points.Length; i++) Painter.LineTo(P(points[i].x, points[i].y));
+            Painter.ClosePath(); Painter.Fill();
+        }
         protected void Line(Color color, float width, params Vector2[] points)
         {
             Painter.strokeColor = color; Painter.lineWidth = width * Mathf.Min(sx, sy);

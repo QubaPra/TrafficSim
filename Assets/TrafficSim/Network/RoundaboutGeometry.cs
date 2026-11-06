@@ -165,6 +165,21 @@ namespace TrafficSim.Network
             }
             for(int lane=1;lane<r.LaneCount;lane++)
             {
+                if(r.Shape.TurboArms>0)
+                {
+                    int arms=r.Shape.TurboArms;double sector=2*Math.PI/arms;
+                    for(int arm=0;arm<arms;arm++)
+                    {
+                        double start=arm*sector,span=sector*0.85;
+                        lines.Add(Enumerable.Range(0,17).Select(k=>{double u=k/32.0;return curve.At(start+span*u,r.ApronWidth+(lane-1+u)*r.LaneWidth).point;}).ToList());
+                        for(int dash=4;dash<8;dash++)
+                        {
+                            double u0=dash/8.0,u1=(dash+0.55)/8.0;
+                            lines.Add(Enumerable.Range(0,5).Select(k=>{double u=u0+(u1-u0)*k/4.0;return curve.At(start+span*u,r.ApronWidth+(lane-1+u)*r.LaneWidth).point;}).ToList());
+                        }
+                    }
+                    continue;
+                }
                 if(!r.Shape.IsCircle)
                 {
                     var axis=AlignmentTable.Build(curve.Alignment(default,r.ApronWidth+lane*r.LaneWidth,0,2*Math.PI),tolerance:new GeometryToleranceProfile(0.01,0.4));

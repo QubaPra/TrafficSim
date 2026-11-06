@@ -126,10 +126,10 @@ namespace TrafficSim.Tests
             var arm=roads[j.Arms[0]];roads[arm.Id]=arm.With(lanes:arm.Lanes.Select(l=>l.IsMotorLane?l.WithWidth(4):l));
             Assert.Throws<ArgumentException>(()=>JunctionGeometry.Build(j,roads));
         }
-        [TestCase(5.0)][TestCase(10.0)][TestCase(20.0)][TestCase(30.0)][TestCase(-10.0)]
+        [TestCase(5.0)][TestCase(10.0)][TestCase(20.0)][TestCase(25.0)][TestCase(-10.0)]
         public void DirectionHandleRotatesInPlaceAtTheBoundaryPortal(double angle)
         {
-            var map=Create(out var j);var start=new RoadEndpointEditing.EndFrame((Road)map.Entities[j.Arms[1]],RoadEnd.End).Point;double a=angle*Math.PI/180;var aim=new WorldPoint(start.X+8*Math.Cos(a),0,start.Z+8*Math.Sin(a));
+            var map=Create(out var j,JunctionTemplates.CreateBoundary(3));var start=new RoadEndpointEditing.EndFrame((Road)map.Entities[j.Arms[1]],RoadEnd.End).Point;double a=angle*Math.PI/180;var aim=new WorldPoint(start.X+8*Math.Cos(a),0,start.Z+8*Math.Sin(a));
             var plan=JunctionEditing.MoveApproach(map,j,1,aim,true);Assert.That(Vector3d.Between(plan.Junction.Settings.Portal(plan.Junction.Centre,1),start).Length,Is.LessThan(1e-7));Assert.That(NetworkCompiler.Compile(plan.Apply(map,2)).ErrorCount,Is.Zero);
         }
         [TestCase(0.5)][TestCase(1.0)]

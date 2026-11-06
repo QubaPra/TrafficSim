@@ -276,6 +276,7 @@ namespace TrafficSim.Persistence
         [DataMember] public RoundLaneChangeDto[] Changes;
         [DataMember] public RoundBypassDto[] Bypasses;
         [DataMember] public RoundShapeDto Shape;
+        [DataMember(Name="transit",EmitDefaultValue=false)] public RoundTransitDto Transit;
     }
     [DataContract]
     internal sealed class RoundShapeDto
@@ -284,6 +285,16 @@ namespace TrafficSim.Persistence
         [DataMember(IsRequired=true)] public double Z;
         [DataMember(IsRequired=true)] public double Rotation;
         [DataMember(IsRequired=true)] public double[] Radii;
+        [DataMember(Name="squareness",EmitDefaultValue=false)] public double Squareness;
+        [DataMember(Name="turboArms",EmitDefaultValue=false)] public int TurboArms;
+        [DataMember(Name="turboStep",EmitDefaultValue=false)] public double TurboStep;
+    }
+    [DataContract]
+    internal sealed class RoundTransitDto
+    {
+        [DataMember(Name="enabled",IsRequired=true)] public bool Enabled;
+        [DataMember(Name="angle",IsRequired=true)] public double Angle;
+        [DataMember(Name="width",IsRequired=true)] public double Width;
     }
     [DataContract]
     internal sealed class RingSectionDto

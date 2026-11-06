@@ -6,6 +6,18 @@ using TrafficSim.Geometry;
 
 namespace TrafficSim.Network
 {
+    public sealed class RoundaboutTransitCorridor
+    {
+        public bool Enabled { get; }
+        public double AngleDegrees { get; }
+        public double WidthMetres { get; }
+        public RoundaboutTransitCorridor(bool enabled=false,double angleDegrees=0,double widthMetres=7)
+        {
+            if(Measurements.Finite(widthMetres,"transitWidth")<3||widthMetres>20)throw new ArgumentException("Korytarz tramwajowy wymaga szerokości 3–20 m.");
+            Enabled=enabled;AngleDegrees=(Measurements.Finite(angleDegrees,"transitAngle")%360+360)%360;WidthMetres=widthMetres;
+        }
+        public RoundaboutTransitCorridor With(bool? enabled=null,double? angle=null,double? width=null)=>new RoundaboutTransitCorridor(enabled??Enabled,angle??AngleDegrees,width??WidthMetres);
+    }
     public sealed class RoundaboutSettings
     {
         public double IslandRadius { get; }
@@ -18,23 +30,24 @@ namespace TrafficSim.Network
         public RoundaboutShape Shape { get; }
         public bool AutomaticShape { get; }
         public bool FlushPorts { get; }
+        public RoundaboutTransitCorridor TransitCorridor { get; }
         public double LaneRadius=>IslandRadius+ApronWidth+LaneWidth*LaneCount/2;
         public double OuterRadius=>IslandRadius*Shape.MaximumScale+ApronWidth+LaneWidth*LaneCount;
         public double RadiusAt(int lane)=>IslandRadius+ApronWidth+LaneWidth*(lane+0.5);
-        public RoundaboutSettings(double islandRadius=8,double laneWidth=3.5,double apronWidth=1.5,double apronHeight=0.04,double shoulder=0.75,VehicleAccess apronAccess=VehicleAccess.Emergency|VehicleAccess.Heavy,int laneCount=1,RoundaboutShape shape=null,bool automaticShape=false,bool flushPorts=false)
+        public RoundaboutSettings(double islandRadius=8,double laneWidth=3.5,double apronWidth=1.5,double apronHeight=0.04,double shoulder=0.75,VehicleAccess apronAccess=VehicleAccess.Emergency|VehicleAccess.Heavy,int laneCount=1,RoundaboutShape shape=null,bool automaticShape=false,bool flushPorts=false,RoundaboutTransitCorridor transitCorridor=null)
         {
             foreach(double value in new[]{islandRadius,laneWidth,apronWidth,apronHeight,shoulder})Measurements.Finite(value,"roundabout");
             if(islandRadius<0.5||islandRadius>100||laneWidth<3||laneWidth>5||apronWidth<0||apronWidth>5||apronHeight<0.02||apronHeight>0.15||shoulder<0||shoulder>3||(apronAccess&~VehicleAccess.All)!=0)throw new ArgumentException("Rondo: wyspa o promieniu 0,5–100 m, pas 3–5 m, pierścień 0–5 m, wysokość 0,02–0,15 m, pobocze 0–3 m.");
             if(!automaticShape&&islandRadius+apronWidth+laneWidth/2<6.5)throw new ArgumentException("Za ciasna obwiednia. Przy małej wyspie zwiększ przejezdny pierścień, aby zachować bezpieczny promień toru.");
             if(laneCount<1||laneCount>3)throw new ArgumentException("Obwiednia obsługuje 1–3 pasy.");
             IslandRadius=islandRadius;LaneWidth=laneWidth;ApronWidth=apronWidth;ApronHeight=apronHeight;Shoulder=shoulder;ApronAccess=apronAccess;LaneCount=laneCount;
-            Shape=shape??new RoundaboutShape();AutomaticShape=automaticShape;FlushPorts=flushPorts;new RoundaboutCurve(islandRadius,Shape).Validate(apronWidth+laneWidth/2,automaticShape?0:6.5);
+            Shape=shape??new RoundaboutShape();AutomaticShape=automaticShape;FlushPorts=flushPorts;TransitCorridor=transitCorridor??new RoundaboutTransitCorridor();new RoundaboutCurve(islandRadius,Shape).Validate(apronWidth+laneWidth/2,automaticShape?0:6.5);
         }
-        public RoundaboutSettings With(double? radius=null,double? width=null,double? apron=null,double? height=null,double? shoulder=null,VehicleAccess? access=null,int? lanes=null,RoundaboutShape shape=null,bool? automatic=null,bool? flush=null)
+        public RoundaboutSettings With(double? radius=null,double? width=null,double? apron=null,double? height=null,double? shoulder=null,VehicleAccess? access=null,int? lanes=null,RoundaboutShape shape=null,bool? automatic=null,bool? flush=null,RoundaboutTransitCorridor transitCorridor=null)
         {
             double r=radius??IslandRadius,w=width??LaneWidth,a=apron??ApronWidth;
             if(!(automatic??AutomaticShape)&&!apron.HasValue&&(radius.HasValue||width.HasValue))a=Math.Max(a,6.5-r-w/2);
-            return new RoundaboutSettings(r,w,a,height??ApronHeight,shoulder??Shoulder,access??ApronAccess,lanes??LaneCount,shape??Shape,automatic??AutomaticShape,flush??FlushPorts);
+            return new RoundaboutSettings(r,w,a,height??ApronHeight,shoulder??Shoulder,access??ApronAccess,lanes??LaneCount,shape??Shape,automatic??AutomaticShape,flush??FlushPorts,transitCorridor??TransitCorridor);
         }
     }
     public sealed class RoundaboutSection
@@ -92,7 +105,7 @@ namespace TrafficSim.Network
             {
                 double distance=Vector3d.Between(start,end).HorizontalLength;
                 if(distance<.001)throw new ArgumentException("Zaczepy łącznika ronda pokrywają się.");
-                foreach(var tension in new[]{(.45,.45),(.2,.45),(.1,.45),(.45,.2),(.6,.6),(.2,.7),(.7,.2),(.1,.7),(.7,.1)})
+                foreach(var tension in new[]{(.45,.45),(.2,.45),(.1,.45),(.45,.2),(.6,.6),(.2,.7),(.7,.2),(.1,.7),(.7,.1),(.05,.45),(.05,.3),(.05,.2),(.05,.1),(.02,.3),(.02,.2),(.02,.1),(.1,.2),(.1,.1)})
                 {
                     var candidate=new ReferenceAlignment(new[]{AlignmentSegment.Bezier(start,(incoming*(distance*tension.Item1)).AddTo(start),(outgoing*(-distance*tension.Item2)).AddTo(end),end)});
                     var axis=AlignmentTable.Build(candidate,tolerance:new GeometryToleranceProfile(.02,.5));
@@ -163,7 +176,14 @@ namespace TrafficSim.Network
             var centralId=previous?.Roundabout.CentralIsland??EntityId.New();var apronId=previous?.Roundabout.Apron??EntityId.New();var islands=previous?.Islands.ToList()??new List<JunctionIsland>();
             var central=islands.SingleOrDefault(i=>i.Id==centralId);
             if(central==null){if(previous!=null)throw new ArgumentException("Rondo wymaga wyspy centralnej; nie można jej usunąć.");central=JunctionIsland.Create(JunctionIslandKind.Raised,JunctionIslandShape.Circle,parameters.IslandRadius*2);central=new JunctionIsland(centralId,central.Kind,parameters.Shape.IsCircle?central.Contour:new RoundaboutCurve(parameters.IslandRadius,parameters.Shape).IslandContour(0),0.15);islands.Add(central);}
-            else if(Math.Abs(previous.Settings.Roundabout.IslandRadius-parameters.IslandRadius)>1e-9||!ReferenceEquals(previous.Settings.Roundabout.Shape,parameters.Shape)){var old=previous.Settings.Roundabout;central=central.With(contour:central.Contour.Select(p=>old.Shape.Rebase(p,old.IslandRadius,parameters.Shape,parameters.IslandRadius)));islands[islands.FindIndex(i=>i.Id==centralId)]=central;}
+            else if(Math.Abs(previous.Settings.Roundabout.IslandRadius-parameters.IslandRadius)>1e-9||!ReferenceEquals(previous.Settings.Roundabout.Shape,parameters.Shape))
+            {
+                var old=previous.Settings.Roundabout;
+                var nextContour=old.Shape.TurboArms!=parameters.Shape.TurboArms||Math.Abs(old.Shape.Squareness-parameters.Shape.Squareness)>1e-9
+                    ? (parameters.Shape.IsCircle?JunctionIsland.Create(JunctionIslandKind.Raised,JunctionIslandShape.Circle,parameters.IslandRadius*2).Contour:new RoundaboutCurve(parameters.IslandRadius,parameters.Shape).IslandContour(0))
+                    : central.Contour.Select(p=>old.Shape.Rebase(p,old.IslandRadius,parameters.Shape,parameters.IslandRadius));
+                central=central.With(contour:nextContour);islands[islands.FindIndex(i=>i.Id==centralId)]=central;
+            }
             var bypasses=(previous?.Roundabout.Bypasses??Array.Empty<RoundaboutBypass>()).Where(b=>ids.Contains(b.FromApproach)&&ids.Contains(b.ToApproach)).ToArray();
             var angles=settings.Approaches.Select((a,i)=>{var p=settings.Start(at,i);return(angle:(Math.Atan2(p.Z-at.Z,p.X-at.X)*180/Math.PI+360)%360,index:i);}).OrderBy(a=>a.angle).ToArray();var events=new List<(double angle,EntityId arm,bool entry)>();
             double ringMiddle=parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount/2;

@@ -23,9 +23,26 @@ namespace TrafficSim.App
         public void BeginJunctionBuild()
         {
             tool.SetMode(RoadToolMode.JunctionT);
-            tool.SetJunctionTemplate(draft.Id == "t-11" ? 0 : draft.Id.StartsWith("r-") ? (draft.RingLanes > 1 ? 4 : 3) : 1);
+            int templateIndex = draft.TemplateIndex >= 0
+                ? draft.TemplateIndex
+                : draft.Id == "t-11" ? 0 : draft.Id.StartsWith("r-") ? (draft.RingLanes > 1 ? 4 : 3) : 1;
+            tool.SetJunctionTemplate(templateIndex);
             if (tool.JunctionSettings.Roundabout == null) draft.Radius = (float)tool.JunctionSettings.Approaches.Average(a=>a.Distance);
+            else LoadRoundaboutFromSettings(tool.JunctionSettings.Roundabout);
             observedJunction = null; PublishJunction();
+        }
+        private void LoadRoundaboutFromSettings(RoundaboutSettings round)
+        {
+            if (round == null) return;
+            draft.Diameter = (float)(round.IslandRadius * 2);
+            draft.RingLanes = round.LaneCount;
+            draft.ShapeKind = round.Shape.Kind;
+            draft.Squareness = (float)round.Shape.Squareness;
+            draft.TurboArms = round.Shape.TurboArms;
+            draft.TurboStep = (float)round.Shape.TurboStep;
+            draft.TransitCorridor = round.TransitCorridor.Enabled;
+            draft.TransitAngle = (float)round.TransitCorridor.AngleDegrees;
+            draft.TransitWidth = (float)round.TransitCorridor.WidthMetres;
         }
         private bool PublishJunction()
         {
@@ -44,7 +61,23 @@ namespace TrafficSim.App
                     values.Add(new JunctionApproach(angle,distance:distance));
                 }
                 var approaches=values.Select((a,i)=>a.Incoming+a.Outgoing==draft.Ports[i]?a:a.With(incoming:draft.Ports[i]/2,outgoing:(draft.Ports[i]+1)/2)).ToArray();
-                var round=basis.Roundabout?.With(lanes:draft.RingLanes);
+                RoundaboutSettings round = null;
+                if (basis.Roundabout != null)
+                {
+                    RoundaboutShape shape;
+                    if (draft.ShapeKind == RoundaboutShapeKind.TurboStar)
+                        shape = RoundaboutShape.TurboStar(draft.TurboArms == 0 ? 2 : draft.TurboArms, draft.TurboStep <= 0 ? 0.28 : draft.TurboStep);
+                    else if (draft.ShapeKind == RoundaboutShapeKind.RoundedSquare)
+                        shape = RoundaboutShape.RoundedSquare(draft.Squareness <= 0 ? 0.85 : draft.Squareness);
+                    else if (draft.ShapeKind == RoundaboutShapeKind.Oval)
+                        shape = RoundaboutShape.Oval(1.35, 1);
+                    else
+                        shape = RoundaboutShape.Circle();
+
+                    var transit = new RoundaboutTransitCorridor(draft.TransitCorridor, draft.TransitAngle, draft.TransitWidth < 3 ? 7.0 : draft.TransitWidth);
+                    double radius = Math.Max(0.5, draft.Diameter / 2);
+                    round = basis.Roundabout.With(radius: radius, lanes: draft.RingLanes, shape: shape, transitCorridor: transit);
+                }
                 if(tool.Mode!=RoadToolMode.Select)
                 {
                     double reach=round==null?approaches.Max(a=>(a.Incoming+a.Outgoing)*a.LaneWidth/2+Math.Max(a.LeftShoulder,a.RightShoulder)):round.OuterRadius+2.25;
@@ -61,7 +94,10 @@ namespace TrafficSim.App
         {
             tool.JunctionControlsMode=TrafficSim.Rendering.JunctionControlMode.Context;
             draft = draft.Copy(); draft.Arms = j.Arms.Count; draft.Ports = j.Settings.Approaches.Select(a=>a.Incoming+a.Outgoing).ToList(); draft.Radius=(float)j.Settings.Approaches.Average(a=>a.Distance);
-            if (j.Settings.Roundabout != null) { draft.Diameter=(float)(j.Settings.Roundabout.IslandRadius*2); draft.RingLanes=j.Settings.Roundabout.LaneCount; }
+            if (j.Settings.Roundabout != null)
+            {
+                LoadRoundaboutFromSettings(j.Settings.Roundabout);
+            }
             draft.Id = j.Roundabout == null ? "selected-junction" : "r-selected";
             var nextPanel = j.Roundabout == null ? "buildJunctionProperties" : "buildRoundaboutProperties";
             if(panelName != nextPanel)root.Q<ScrollView>(panelName)?.Clear();
@@ -171,9 +207,9 @@ namespace TrafficSim.App
             if (e.keyCode != KeyCode.Z && e.keyCode != KeyCode.Y) return;
             History(e.keyCode == KeyCode.Y || e.shiftKey); e.StopImmediatePropagation();
         }
-        public void Show(string id, string page, string panel, string sign, int forward, int backward, int arms)
+        public void Show(string id, string page, string panel, string sign, int forward, int backward, int arms, int templateIndex = -1)
         {
-            if (!drafts.TryGetValue(id, out draft)) { draft = BuildUiDraft.Create(id, page, sign, forward, backward, arms); drafts.Add(id, draft); }
+            if (!drafts.TryGetValue(id, out draft)) { draft = BuildUiDraft.Create(id, page, sign, forward, backward, arms, templateIndex); drafts.Add(id, draft); }
             if (panelName != null && panelName != panel) root.Q<ScrollView>(panelName).Clear();
             panelName = panel; observedRoad = null; observedJunction = null; Render();
         }
@@ -314,6 +350,46 @@ namespace TrafficSim.App
             }
             var geometry = Section(parent, context == "island" ? "Wyspa ronda" : context == "corner" ? "Narożnik — uchwyty na mapie" : "Geometria");
             Number(geometry, "Liczba wlotów", "draftArms", draft.Arms, 3, 16, v => { draft.Arms = (int)v; while (draft.Ports.Count < draft.Arms) draft.Ports.Add(2); while (draft.Ports.Count > draft.Arms) draft.Ports.RemoveAt(draft.Ports.Count - 1); }, integer: true);
+            if (round)
+            {
+                var island = Section(parent, "Wyspa ronda");
+                Number(island, "Średnica wyspy", "draftDiameter", draft.Diameter, 1, 100, v => draft.Diameter = v, "m");
+                var shapeOptions = new Dictionary<string, string>
+                {
+                    { "circle", "Koło" },
+                    { "oval", "Owal" },
+                    { "square", "Zaokrąglony kwadrat" },
+                    { "turbo2", "Turbinowa (2 ramiona)" },
+                    { "turbo4", "Turbinowa (4 ramiona)" }
+                };
+                string currentShape = draft.ShapeKind == RoundaboutShapeKind.TurboStar
+                    ? (draft.TurboArms == 4 ? "turbo4" : "turbo2")
+                    : draft.ShapeKind == RoundaboutShapeKind.RoundedSquare ? "square"
+                    : draft.ShapeKind == RoundaboutShapeKind.Oval ? "oval" : "circle";
+                Choice(island, "Kształt wyspy", "draftShapeKind", currentShape, shapeOptions, v =>
+                {
+                    if (v == "circle") { draft.ShapeKind = RoundaboutShapeKind.Circle; draft.TurboArms = 0; draft.Squareness = 0; }
+                    else if (v == "oval") { draft.ShapeKind = RoundaboutShapeKind.Oval; draft.TurboArms = 0; draft.Squareness = 0; }
+                    else if (v == "square") { draft.ShapeKind = RoundaboutShapeKind.RoundedSquare; draft.TurboArms = 0; if (draft.Squareness <= 0) draft.Squareness = 0.85f; }
+                    else if (v == "turbo2") { draft.ShapeKind = RoundaboutShapeKind.TurboStar; draft.TurboArms = 2; draft.Squareness = 0; if (draft.TurboStep <= 0) draft.TurboStep = 0.28f; }
+                    else if (v == "turbo4") { draft.ShapeKind = RoundaboutShapeKind.TurboStar; draft.TurboArms = 4; draft.Squareness = 0; if (draft.TurboStep <= 0) draft.TurboStep = 0.28f; }
+                });
+                if (draft.ShapeKind == RoundaboutShapeKind.RoundedSquare)
+                {
+                    Number(island, "Współczynnik kwadratu", "draftSquareness", draft.Squareness, 0.1f, 1.0f, v => draft.Squareness = v);
+                }
+                else if (draft.ShapeKind == RoundaboutShapeKind.TurboStar)
+                {
+                    Number(island, "Uskok turbiny", "draftTurboStep", draft.TurboStep, 0.05f, 0.45f, v => draft.TurboStep = v);
+                }
+                var transit = Section(parent, "Korytarz tramwajowy (rezerwacja)");
+                Check(transit, "Rezerwacja korytarza", "draftTransitCorridor", draft.TransitCorridor, v => draft.TransitCorridor = v);
+                if (draft.TransitCorridor)
+                {
+                    Number(transit, "Kąt korytarza", "draftTransitAngle", draft.TransitAngle, 0, 360, v => draft.TransitAngle = v, "°");
+                    Number(transit, "Szerokość korytarza", "draftTransitWidth", draft.TransitWidth, 3, 20, v => draft.TransitWidth = v, "m");
+                }
+            }
             if (paths && tool?.Mode == RoadToolMode.Select && tool.SelectedJunction != null)
             {
                 var j = tool.SelectedJunction;

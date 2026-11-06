@@ -141,11 +141,35 @@
                     </ui:Button>
                     <ui:Button name="template-r-11" class="build-card " focusable="false">
                         <ui:VisualElement class="build-thumbnail thumb-r-11" picking-mode="Ignore" />
-                        <ui:Label text="1 + 1 × 4R" class="build-card-label" />
+                        <ui:Label text="Rondo 1 pas" class="build-card-label" />
                     </ui:Button>
                     <ui:Button name="template-r-22" class="build-card " focusable="false">
                         <ui:VisualElement class="build-thumbnail thumb-r-22" picking-mode="Ignore" />
-                        <ui:Label text="2 + 2 × 4R" class="build-card-label" />
+                        <ui:Label text="Rondo 2 pasy" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-r-mini" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-r-mini" picking-mode="Ignore" />
+                        <ui:Label text="Rondo mini" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-r-oval" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-r-oval" picking-mode="Ignore" />
+                        <ui:Label text="Rondo owalne" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-r-square" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-r-square" picking-mode="Ignore" />
+                        <ui:Label text="Zaokr. kwadrat" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-r-turbo2" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-r-turbo2" picking-mode="Ignore" />
+                        <ui:Label text="Turbinowe 2K" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-r-turbo4" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-r-turbo4" picking-mode="Ignore" />
+                        <ui:Label text="Turbinowe 4K" class="build-card-label" />
+                    </ui:Button>
+                    <ui:Button name="template-r-33" class="build-card " focusable="false">
+                        <ui:VisualElement class="build-thumbnail thumb-r-33" picking-mode="Ignore" />
+                        <ui:Label text="Rondo 3 pasy" class="build-card-label" />
                     </ui:Button>
                 </ui:VisualElement>
             </ui:ScrollView>
