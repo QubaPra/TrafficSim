@@ -81,8 +81,8 @@ namespace TrafficSim.Network
             else if(index==5)round=new RoundaboutSettings(islandRadius:1.5,apronWidth:3.5,apronAccess:VehicleAccess.All,laneCount:1,shape:RoundaboutShape.Circle());
             else if(index==6)round=new RoundaboutSettings(islandRadius:10,laneCount:1,shape:RoundaboutShape.Oval(1.35,1));
             else if(index==7)round=new RoundaboutSettings(islandRadius:10,laneCount:1,shape:RoundaboutShape.RoundedSquare(0.85));
-            else if(index==8)round=new RoundaboutSettings(islandRadius:14,laneCount:2,shape:RoundaboutShape.TurboStar(2,0.28));
-            else if(index==9)round=new RoundaboutSettings(islandRadius:14,laneCount:2,shape:RoundaboutShape.TurboStar(4,0.28));
+            else if(index==8)round=new RoundaboutSettings(islandRadius:14,laneCount:2,shape:RoundaboutShape.TurboStar(2,0.28),turbineSeparators:true);
+            else if(index==9)round=new RoundaboutSettings(islandRadius:14,laneCount:2,shape:RoundaboutShape.TurboStar(4,0.28),turbineSeparators:true);
             else if(index==10)round=new RoundaboutSettings(islandRadius:18,laneCount:3,shape:RoundaboutShape.RoundedSquare(0.55));
             return basis.WithRoundabout(round).WithApproaches(angles.Select((angle,i)=>
             {

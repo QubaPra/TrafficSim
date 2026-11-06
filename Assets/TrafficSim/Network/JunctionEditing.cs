@@ -35,6 +35,28 @@ namespace TrafficSim.Network
                 return Rebuild(map,source,settings.WithApproaches(approaches));
             }
         }
+        public static JunctionEditPlan RotateTurbine(MapDocument map,Junction source,WorldPoint point)
+        {
+            if(source.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");
+            var r=source.Settings.Roundabout;var shape=r.Shape;
+            if(shape.TurboArms==0)throw new ArgumentException("Rondo nie jest turbinowe.");
+            double targetAngle=(Math.Atan2(point.Z-source.Centre.Z,point.X-source.Centre.X)*180/Math.PI+360)%360;
+            double newRotation=((targetAngle-source.Settings.YawDegrees)%360+360)%360;
+            return SetRoundaboutShape(map,source,shape.With(rotation:newRotation));
+        }
+        public static JunctionEditPlan SetTurbineArms(MapDocument map,Junction source,int arms)
+        {
+            if(source.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");
+            var r=source.Settings.Roundabout;var shape=r.Shape;
+            if(arms!=0&&arms!=2&&arms!=4)throw new ArgumentException("Obsługiwane są 0, 2 lub 4 ramiona turbiny.");
+            return SetRoundaboutShape(map,source,shape.With(turboArms:arms));
+        }
+        public static JunctionEditPlan SetTurbineSeparators(MapDocument map,Junction source,bool separators,JunctionIslandKind? kind=null)
+        {
+            if(source.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");
+            var r=source.Settings.Roundabout.With(turbineSeparators:separators,turbineSeparatorKind:kind);
+            return Rebuild(map,source,source.Settings.WithRoundabout(r));
+        }
         public static JunctionEditPlan MoveRoundaboutShapePoint(MapDocument map,Junction source,int index,WorldPoint point)
         {
             if(source.Roundabout==null||index<0||index>=8)throw new ArgumentException("Wybierz uchwyt obwiedni ronda.");var r=source.Settings.Roundabout;var shape=r.Shape;double a=(source.Settings.YawDegrees+shape.Rotation)*Math.PI/180,theta=index*Math.PI/4;var d=Vector3d.Between(source.Centre,point);

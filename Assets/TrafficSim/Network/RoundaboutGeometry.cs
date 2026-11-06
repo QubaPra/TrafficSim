@@ -68,7 +68,7 @@ namespace TrafficSim.Network
                 var from=new RoadEndpointEditing.EndFrame(roads[movement.From.RoadId],movement.From.End);var to=new RoadEndpointEditing.EndFrame(roads[movement.To.RoadId],movement.To.End);bool entry=junction.Arms.Contains(movement.From.RoadId);bool bypass=junction.Roundabout.Bypasses.Any(b=>b.Id==movement.Id);
                 var approach=junction.Settings.Approaches[junction.Arms.ToList().IndexOf(entry?movement.From.RoadId:movement.To.RoadId)];
                 common[movement.Id]=from.Road.Lanes.Single(l=>l.Id==movement.From.LaneId).Access&to.Road.Lanes.Single(l=>l.Id==movement.To.LaneId).Access;
-                var movementObstacles=islands.Where(i=>!junction.Roundabout.SplitterIslands.Contains(i.Island.Id)).ToArray();
+                var movementObstacles=islands.Where(i=>!junction.Roundabout.SplitterIslands.Contains(i.Island.Id)&&!junction.Roundabout.TurbineSeparators.Contains(i.Island.Id)).ToArray();
                 masks[movement.Id]=JunctionIslandRules.PathAccess(junction,table,movementObstacles,common[movement.Id]);
                 if(bypass&&table.Samples.Any(s=>curve.Contains(Local(s.Point),ringOffset+Math.Max(approach.LaneWidth,junction.Settings.Approaches[junction.Arms.ToList().IndexOf(movement.To.RoadId)].LaneWidth)/2+0.1)))throw new ArgumentException("Pas omijający musi pozostać poza całą obwiednią, także po ręcznej edycji.");
                 if(validatePaths)
@@ -147,7 +147,7 @@ namespace TrafficSim.Network
                 {
                     var alignment=curve.Alignment(origin,r.ApronWidth+r.LaneWidth*(lane+0.5),start,end);var laneAxis=AlignmentTable.Build(alignment,ElevationProfile.Constant(origin.Y),new GeometryToleranceProfile(0.02,0.5));circulation.Add(road.Lanes[lane].Id,laneAxis);
                     if(!r.Shape.IsCircle&&!junction.Settings.BoundaryDriven)foreach(var sample in laneAxis.Samples){int i=Math.Min((int)sample.Parameter,alignment.Segments.Count-1);var d=CurveMath.Derivative(alignment.Segments[i],sample.Parameter-i);var dd=CurveMath.SecondDerivative(alignment.Segments[i],sample.Parameter-i);if(Math.Abs(d.X*dd.Z-d.Z*dd.X)/Math.Pow(d.HorizontalLength,3)>1/6.5)throw new ArgumentException("Pas obwiedni ma promień mniejszy niż 6,5 m.");}
-                    if(JunctionIslandRules.PathAccess(junction,laneAxis,islands.Where(i=>!junction.Roundabout.SplitterIslands.Contains(i.Island.Id)).ToArray(),VehicleAccess.All)!=VehicleAccess.All)throw new ArgumentException("Wyspa przerywa pas obwiedniowy. Przesuń lub zmniejsz jej kontur.");
+                    if(JunctionIslandRules.PathAccess(junction,laneAxis,islands.Where(i=>!junction.Roundabout.SplitterIslands.Contains(i.Island.Id)&&!junction.Roundabout.TurbineSeparators.Contains(i.Island.Id)).ToArray(),VehicleAccess.All)!=VehicleAccess.All)throw new ArgumentException("Wyspa przerywa pas obwiedniowy. Przesuń lub zmniejsz jej kontur.");
                 }
             }
             var lines=new List<List<Point2d>>();var outline=core[0];var frames=junction.Arms.Select(id=>new RoadEndpointEditing.EndFrame(roads[id],junction.Settings.BoundaryDriven?RoadEnd.End:RoadEnd.Start)).ToArray();
@@ -176,11 +176,14 @@ namespace TrafficSim.Network
                     for(int arm=0;arm<arms;arm++)
                     {
                         double start=arm*sector,span=sector*0.85;
-                        lines.Add(Enumerable.Range(0,17).Select(k=>{double u=k/32.0;return curve.At(start+span*u,r.ApronWidth+(lane-1+u)*r.LaneWidth).point;}).ToList());
-                        for(int dash=4;dash<8;dash++)
+                        if(r.TurbineSeparators)
                         {
-                            double u0=dash/8.0,u1=(dash+0.55)/8.0;
-                            lines.Add(Enumerable.Range(0,5).Select(k=>{double u=u0+(u1-u0)*k/4.0;return curve.At(start+span*u,r.ApronWidth+(lane-1+u)*r.LaneWidth).point;}).ToList());
+                            lines.Add(Enumerable.Range(0,33).Select(k=>{double u=0.04+0.90*(k/32.0);return curve.At(start+span*u,r.ApronWidth+(lane-1+u)*r.LaneWidth).point;}).ToList());
+                        }
+                        else
+                        {
+                            lines.Add(Enumerable.Range(0,33).Select(k=>{double u=0.04+0.90*(k/32.0);return curve.At(start+span*u,r.ApronWidth+(lane-1+u)*r.LaneWidth-0.06).point;}).ToList());
+                            lines.Add(Enumerable.Range(0,33).Select(k=>{double u=0.04+0.90*(k/32.0);return curve.At(start+span*u,r.ApronWidth+(lane-1+u)*r.LaneWidth+0.06).point;}).ToList());
                         }
                     }
                     continue;

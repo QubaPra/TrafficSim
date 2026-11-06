@@ -89,9 +89,13 @@ flowchart TD
 - Pełna integracja z panelem właściwości inspektora (`BuildWorkspaceProperties.cs`), podglądem planu 2D (`BuildPlanPreviews.cs`) oraz serializacją mapy (`MapJson.cs`).
 - 100% testów jednostkowych EditMode (129/129 testów rond) oraz pełna weryfikacja w Play Mode w widoku 2D i 3D.
 
-### Krok R3 — Ronda turbinowe i edycja pasów spiralnych (2-korytarzowe i 4-ramienna gwiazdka)
-- Generowanie spiralnych pasów i separatorów turbinowych (ciągłych/podwójnych linii oraz wyniesionych separatorów kierunkowych) dla wariantów 2-korytarzowych i 4-ramiennych („gwiazdka”).
-- Możliwość obracania układu turbiny uchwytem na mapie oraz przełączania liczby pasów/ramion turbinowych (2 vs 4) i wydzielonych prawoskrętów.
+### Krok R3 — Ronda turbinowe i edycja pasów spiralnych (2-korytarzowe i 4-ramienna gwiazdka) [ZREALIZOWANE]
+- Generowanie spiralnych pasów i separatorów turbinowych (ciągłych/podwójnych linii P-2b oraz fizycznych wyniesionych/trawersowalnych separatorów krawężnikowych) dla wariantów 2-korytarzowych i 4-ramiennych („gwiazdka”), wykluczających przeplatanie się strumieni na obwiedni (automatyczne wyłączenie relacji zmiany pasa na obwiedni `rule.Enabled = false`).
+- Dedykowany interaktywny uchwyt `TurbineOrientation` (koralowy/pomarańczowy znacznik na wyspie centralnej) do płynnego obracania kąta turbiny względem wlotów myszą bezpośrednio na mapie.
+- Pełna integracja z panelem właściwości inspektora (`BuildWorkspaceProperties.cs`): wybór liczby ramion turbiny (2 vs 4), suwak/pole kąta obrotu turbiny (`0°–360°`), uskok turbiny (`0.05–0.45`) oraz przełącznik separatorów turbinowych (fizyczne krawężniki wyniesione, trawersowalne lub malowane podwójne linie P-2b).
+- Dynamiczny podgląd 2D planu (`BuildPlanPreviews.cs`) z obracaną wyspą turbinową i zaznaczonymi spiralnymi korytarzami pasów.
+- Aktualizacja serializacji JSON (`MapFileDtos`, `MapJson`) o `TurbineSeparators`, `TurbineSeparatorKind` oraz `TurbineSeparatorIds`.
+- 100% testów jednostkowych EditMode (nowe testy obrotu uchwytem `RotateTurbine`, 2- vs 4-ramiennej gwiazdki, separatorów wyspowych i serializacji) oraz pomyślna weryfikacja w Play Mode ze zrzutem ekranu `.agent-work/screenshots/roundabout_turbine.png`.
 
 ### Krok R4 — Oznakowanie poziome, strzałki i przełącznik Znaki vs Światła (1 grupa `SignalGroup`)
 - Dopracowanie malowania pasów obwiedni, linii prowadzących `P-1e`, linii warunkowego zatrzymania `P-13` / `P-14` oraz strzałek kierunkowych na wlotach.

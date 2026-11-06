@@ -25,6 +25,9 @@ namespace TrafficSim.App
         public float Squareness = 0;
         public int TurboArms = 0;
         public float TurboStep = 0.28f;
+        public float TurboRotation = 0;
+        public bool TurbineSeparators = true;
+        public string TurbineSeparatorKind = "raised";
         public bool TransitCorridor = false;
         public float TransitAngle = 0;
         public float TransitWidth = 7.0f;

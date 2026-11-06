@@ -40,6 +40,9 @@ namespace TrafficSim.App
             draft.Squareness = (float)round.Shape.Squareness;
             draft.TurboArms = round.Shape.TurboArms;
             draft.TurboStep = (float)round.Shape.TurboStep;
+            draft.TurboRotation = (float)round.Shape.Rotation;
+            draft.TurbineSeparators = round.TurbineSeparators;
+            draft.TurbineSeparatorKind = round.TurbineSeparatorKind == JunctionIslandKind.Painted ? "painted" : round.TurbineSeparatorKind == JunctionIslandKind.Traversable ? "traversable" : "raised";
             draft.TransitCorridor = round.TransitCorridor.Enabled;
             draft.TransitAngle = (float)round.TransitCorridor.AngleDegrees;
             draft.TransitWidth = (float)round.TransitCorridor.WidthMetres;
@@ -71,7 +74,7 @@ namespace TrafficSim.App
                 {
                     RoundaboutShape shape;
                     if (draft.ShapeKind == RoundaboutShapeKind.TurboStar)
-                        shape = RoundaboutShape.TurboStar(draft.TurboArms == 0 ? 2 : draft.TurboArms, draft.TurboStep <= 0 ? 0.28 : draft.TurboStep);
+                        shape = RoundaboutShape.TurboStar(draft.TurboArms == 0 ? 2 : draft.TurboArms, draft.TurboStep <= 0 ? 0.28 : draft.TurboStep, rotation: draft.TurboRotation);
                     else if (draft.ShapeKind == RoundaboutShapeKind.RoundedSquare)
                         shape = RoundaboutShape.RoundedSquare(draft.Squareness <= 0 ? 0.85 : draft.Squareness);
                     else if (draft.ShapeKind == RoundaboutShapeKind.Oval)
@@ -82,7 +85,8 @@ namespace TrafficSim.App
                     var transit = new RoundaboutTransitCorridor(draft.TransitCorridor, draft.TransitAngle, draft.TransitWidth < 3 ? 7.0 : draft.TransitWidth);
                     double radius = Math.Max(0.5, draft.Diameter / 2);
                     var sKind = draft.SplitterKind == "painted" ? JunctionIslandKind.Painted : JunctionIslandKind.Raised;
-                    round = basis.Roundabout.With(radius: radius, lanes: draft.RingLanes, shape: shape, transitCorridor: transit, splitterIslands: draft.SplitterIslands, splitterWidth: draft.SplitterWidth, splitterLength: draft.SplitterLength, splitterKind: sKind, deflection: draft.ApproachDeflection);
+                    var tKind = draft.TurbineSeparatorKind == "painted" ? JunctionIslandKind.Painted : draft.TurbineSeparatorKind == "traversable" ? JunctionIslandKind.Traversable : JunctionIslandKind.Raised;
+                    round = basis.Roundabout.With(radius: radius, lanes: draft.RingLanes, shape: shape, transitCorridor: transit, splitterIslands: draft.SplitterIslands, splitterWidth: draft.SplitterWidth, splitterLength: draft.SplitterLength, splitterKind: sKind, deflection: draft.ApproachDeflection, turbineSeparators: draft.TurbineSeparators, turbineSeparatorKind: tKind);
                     if (draft.SplitterIslands)
                     {
                         approaches = approaches.Select(a =>
@@ -398,7 +402,18 @@ namespace TrafficSim.App
                 }
                 else if (draft.ShapeKind == RoundaboutShapeKind.TurboStar)
                 {
+                    Number(island, "Kąt obrotu turbiny", "draftTurboRotation", draft.TurboRotation, 0, 360, v => draft.TurboRotation = v, "°");
                     Number(island, "Uskok turbiny", "draftTurboStep", draft.TurboStep, 0.05f, 0.45f, v => draft.TurboStep = v);
+                    Check(island, "Separatory pasów", "draftTurbineSeparators", draft.TurbineSeparators, v => draft.TurbineSeparators = v);
+                    if (draft.TurbineSeparators)
+                    {
+                        Choice(island, "Typ separatora", "draftTurbineSeparatorKind", draft.TurbineSeparatorKind, new Dictionary<string, string>
+                        {
+                            { "raised", "Wyniesione (krawężnik)" },
+                            { "traversable", "Najazdowe (trawersowalne)" },
+                            { "painted", "Malowane (P-2b)" }
+                        }, v => draft.TurbineSeparatorKind = v);
+                    }
                 }
                 var transit = Section(parent, "Korytarz tramwajowy (rezerwacja)");
                 Check(transit, "Rezerwacja korytarza", "draftTransitCorridor", draft.TransitCorridor, v => draft.TransitCorridor = v);

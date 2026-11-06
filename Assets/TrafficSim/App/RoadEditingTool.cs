@@ -526,6 +526,8 @@ namespace TrafficSim.App
                             JunctionEditing.MoveApproach(document,source,h.Approach,destination,h.Kind==JunctionHandleKind.ApproachDirection):
                             h.Kind==JunctionHandleKind.SplitterApex?
                             JunctionEditing.MoveSplitter(document,source,h.Approach,destination):
+                            h.Kind==JunctionHandleKind.TurbineOrientation?
+                            JunctionEditing.RotateTurbine(document,source,destination):
                             h.Kind==JunctionHandleKind.RingShape?JunctionEditing.MoveRoundaboutShapePoint(document,source,h.Segment,destination):
                             h.Kind==JunctionHandleKind.IslandVertex?JunctionEditing.MoveIslandVertex(document,source,h.Island,h.Segment,destination):
                             h.Kind==JunctionHandleKind.IslandCentre?JunctionEditing.MoveIsland(document,source,h.Island,destination):

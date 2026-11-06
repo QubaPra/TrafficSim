@@ -11,7 +11,7 @@ using EntityId=TrafficSim.Core.EntityId;
 namespace TrafficSim.Rendering
 {
     public enum JunctionControlMode { Approaches, Corners, Movement, Islands, Ring, Context }
-    public enum JunctionHandleKind { ApproachPosition, ApproachDirection, CornerFirst, CornerSecond, PathControl, LaneEntry, LaneExit, IslandVertex, IslandCentre, RingShape, SplitterApex }
+    public enum JunctionHandleKind { ApproachPosition, ApproachDirection, CornerFirst, CornerSecond, PathControl, LaneEntry, LaneExit, IslandVertex, IslandCentre, RingShape, SplitterApex, TurbineOrientation }
     public sealed class JunctionEditHandle
     {
         public EntityId Id { get; }=EntityId.New();
@@ -58,6 +58,12 @@ namespace TrafficSim.Rendering
                             Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.SplitterApex,(junction.Settings.Outward(i)*len).AddTo(p),i));
                         }
                     }
+                    if((mode==JunctionControlMode.Approaches||mode==JunctionControlMode.Context)&&junction.Settings.Roundabout?.Shape.TurboArms>0)
+                    {
+                        double angleRad=(junction.Settings.Roundabout.Shape.Rotation+junction.Settings.YawDegrees)*Math.PI/180;
+                        double dist=junction.Settings.Roundabout.IslandRadius*0.75;
+                        Add(new JunctionEditHandle(junction.Id,JunctionHandleKind.TurbineOrientation,new WorldPoint(junction.Centre.X+Math.Cos(angleRad)*dist,junction.Centre.Y,junction.Centre.Z+Math.Sin(angleRad)*dist)));
+                    }
                     if(mode==JunctionControlMode.Movement&&movement.HasValue)
                     {
                         var path=junction.Movements.FirstOrDefault(m=>m.Id==movement)?.Path;
@@ -93,7 +99,7 @@ namespace TrafficSim.Rendering
         private void Add(JunctionEditHandle h)
         {
             var go=new GameObject(h.Kind.ToString());go.transform.SetParent(root,false);go.AddComponent<MeshFilter>().sharedMesh=mesh;var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            var color=h.Kind==JunctionHandleKind.LaneEntry?new Color(0.3f,1,0.7f):h.Kind==JunctionHandleKind.LaneExit?new Color(0.4f,0.8f,1):h.Kind==JunctionHandleKind.SplitterApex?new Color(0.2f,0.9f,0.85f):mode==JunctionControlMode.Corners?new Color(0.4f,1,0.5f):mode==JunctionControlMode.Movement?new Color(1,0.5f,0.85f):new Color(1,0.75f,0.3f);var block=new MaterialPropertyBlock();block.SetColor("_BaseColor",color);r.SetPropertyBlock(block);h.View=go;handles.Add(h);
+            var color=h.Kind==JunctionHandleKind.LaneEntry?new Color(0.3f,1,0.7f):h.Kind==JunctionHandleKind.LaneExit?new Color(0.4f,0.8f,1):h.Kind==JunctionHandleKind.SplitterApex?new Color(0.2f,0.9f,0.85f):h.Kind==JunctionHandleKind.TurbineOrientation?new Color(1f,0.45f,0.15f):mode==JunctionControlMode.Corners?new Color(0.4f,1,0.5f):mode==JunctionControlMode.Movement?new Color(1,0.5f,0.85f):new Color(1,0.75f,0.3f);var block=new MaterialPropertyBlock();block.SetColor("_BaseColor",color);r.SetPropertyBlock(block);h.View=go;handles.Add(h);
         }
         private void Clear(){foreach(var h in handles){picker.Remove(h.Id);if(h.View){if(Application.isPlaying)UnityEngine.Object.Destroy(h.View);else UnityEngine.Object.DestroyImmediate(h.View);}}handles.Clear();}
         public void Dispose()=>Clear();

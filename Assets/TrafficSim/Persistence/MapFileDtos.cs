@@ -287,6 +287,9 @@ namespace TrafficSim.Persistence
         [DataMember(Name="splitterKind",EmitDefaultValue=false)] public string SplitterKind;
         [DataMember(Name="approachDeflection",EmitDefaultValue=false)] public double ApproachDeflection;
         [DataMember(Name="splitterIslandIds",EmitDefaultValue=false)] public string[] SplitterIslandsList;
+        [DataMember(Name="turbineSeparators",EmitDefaultValue=false)] public bool TurbineSeparators;
+        [DataMember(Name="turbineSeparatorKind",EmitDefaultValue=false)] public string TurbineSeparatorKind;
+        [DataMember(Name="turbineSeparatorIds",EmitDefaultValue=false)] public string[] TurbineSeparatorIds;
     }
     [DataContract]
     internal sealed class RoundShapeDto

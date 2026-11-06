@@ -241,5 +241,81 @@ namespace TrafficSim.Tests
             Assert.That(deserializedRound.Roundabout.SplitterIslands.Count,Is.EqualTo(settings.Approaches.Count));
             Assert.That(NetworkCompiler.Compile(deserialized).Snapshot.Fingerprint,Is.EqualTo(NetworkCompiler.Compile(map).Snapshot.Fingerprint));
         }
+        [TestCase(8, 2)]
+        [TestCase(9, 4)]
+        public void TurbinePresetsBuildValidLayoutWithDisabledCirculationLaneChanges(int presetIndex, int expectedArms)
+        {
+            var settings = JunctionTemplates.Create(presetIndex);
+            var map = Create(out var j, settings);
+            Assert.That(j.Settings.Roundabout.Shape.Kind, Is.EqualTo(RoundaboutShapeKind.TurboStar));
+            Assert.That(j.Settings.Roundabout.Shape.TurboArms, Is.EqualTo(expectedArms));
+            Assert.That(j.Roundabout.LaneChanges.All(c => !c.Enabled), Is.True, "Turbine circulation lanes must prohibit lane changes");
+            Assert.That(NetworkCompiler.Compile(map).ErrorCount, Is.Zero);
+        }
+        [Test]
+        public void TurbineSeparatorsGenerateCurbsAndAreExcludedFromObstacleChecks()
+        {
+            var settings = JunctionTemplates.Create(9);
+            var map = Create(out var j, settings);
+            Assert.That(j.Settings.Roundabout.TurbineSeparators, Is.True);
+            Assert.That(j.Roundabout.TurbineSeparators.Count, Is.EqualTo(4 * (j.Settings.Roundabout.LaneCount - 1)));
+            foreach (var sepId in j.Roundabout.TurbineSeparators)
+            {
+                var island = j.Islands.Single(i => i.Id == sepId);
+                Assert.That(island.Kind, Is.EqualTo(JunctionIslandKind.Raised));
+                Assert.That(island.Contour.Count, Is.GreaterThan(10));
+            }
+            var roads = map.Entities.Values.OfType<Road>().ToDictionary(r => r.Id);
+            var geom = JunctionGeometry.Build(j, roads);
+            Assert.That(geom, Is.Not.Null);
+            Assert.That(NetworkCompiler.Compile(map).ErrorCount, Is.Zero);
+        }
+        [TestCase(45.0)]
+        [TestCase(90.0)]
+        [TestCase(135.0)]
+        public void RotateTurbineRotatesTurbineOrientationAndRebuildsAtomically(double targetAngleDeg)
+        {
+            var settings = JunctionTemplates.Create(8);
+            var map = Create(out var j, settings);
+            double rad = targetAngleDeg * Math.PI / 180;
+            var targetPoint = new WorldPoint(j.Centre.X + 20 * Math.Cos(rad), 0, j.Centre.Z + 20 * Math.Sin(rad));
+            var plan = JunctionEditing.RotateTurbine(map, j, targetPoint);
+            var next = plan.Apply(map, 2);
+            var updated = plan.Junction;
+            Assert.That(updated.Settings.Roundabout.Shape.Rotation, Is.EqualTo(targetAngleDeg).Within(0.5));
+            Assert.That(NetworkCompiler.Compile(next).ErrorCount, Is.Zero);
+        }
+        [Test]
+        public void SwitchingTurbineArmsBetweenTwoAndFourPreservesValidGeometry()
+        {
+            var settings = JunctionTemplates.Create(8);
+            var map = Create(out var j, settings);
+            Assert.That(j.Settings.Roundabout.Shape.TurboArms, Is.EqualTo(2));
+            var plan4 = JunctionEditing.SetTurbineArms(map, j, 4);
+            var map4 = plan4.Apply(map, 2);
+            Assert.That(plan4.Junction.Settings.Roundabout.Shape.TurboArms, Is.EqualTo(4));
+            Assert.That(NetworkCompiler.Compile(map4).ErrorCount, Is.Zero);
+
+            var plan2 = JunctionEditing.SetTurbineArms(map4, plan4.Junction, 2);
+            var map2 = plan2.Apply(map4, 3);
+            Assert.That(plan2.Junction.Settings.Roundabout.Shape.TurboArms, Is.EqualTo(2));
+            Assert.That(NetworkCompiler.Compile(map2).ErrorCount, Is.Zero);
+        }
+        [Test]
+        public void SerializationRoundtripPreservesTurbineSettingsAndSeparators()
+        {
+            var settings = JunctionTemplates.Create(9);
+            var map = Create(out var j, settings);
+            string json = MapJson.Serialize(map);
+            var deserialized = MapJson.Deserialize(json);
+            var dj = (Junction)deserialized.Entities[j.Id];
+            Assert.That(dj.Settings.Roundabout.Shape.Kind, Is.EqualTo(RoundaboutShapeKind.TurboStar));
+            Assert.That(dj.Settings.Roundabout.Shape.TurboArms, Is.EqualTo(4));
+            Assert.That(dj.Settings.Roundabout.Shape.TurboStep, Is.EqualTo(0.28).Within(1e-5));
+            Assert.That(dj.Settings.Roundabout.TurbineSeparators, Is.True);
+            Assert.That(dj.Settings.Roundabout.TurbineSeparatorKind, Is.EqualTo(JunctionIslandKind.Raised));
+            Assert.That(dj.Roundabout.TurbineSeparators.Count, Is.EqualTo(j.Roundabout.TurbineSeparators.Count));
+            Assert.That(NetworkCompiler.Compile(deserialized).Snapshot.Fingerprint, Is.EqualTo(NetworkCompiler.Compile(map).Snapshot.Fingerprint));
+        }
     }
 }

@@ -240,11 +240,12 @@ namespace TrafficSim.App
                     int arms = draft.TurboArms > 0 ? draft.TurboArms : 2;
                     double step = draft.TurboStep > 0 ? draft.TurboStep : 0.28;
                     var shape = TrafficSim.Network.RoundaboutShape.TurboStar(arms, step);
+                    float rotRad = draft.TurboRotation * Mathf.Deg2Rad;
                     var pts = new List<Vector2>();
                     for (int i = 0; i < 96; i++)
                     {
                         double th = i * 2 * Math.PI / 96;
-                        double f = shape.IslandFactor(th);
+                        double f = shape.IslandFactor(th - rotRad);
                         pts.Add(new Vector2(145 + Mathf.Cos((float)th) * (IslandRadius * (float)f), 99 + Mathf.Sin((float)th) * (IslandRadius * (float)f)));
                     }
                     Polygon(C("#71856b"), pts.ToArray());
@@ -281,10 +282,37 @@ namespace TrafficSim.App
                     var dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
                     Line(C("#e6c875"), 2.5f, new Vector2(145, 99) - dir * RingOuter, new Vector2(145, 99) + dir * RingOuter);
                 }
-                for (int lane = 1; lane < draft.RingLanes; lane++)
+                if (draft.ShapeKind == TrafficSim.Network.RoundaboutShapeKind.TurboStar)
                 {
-                    float radius = RingInner + (RingOuter - RingInner) * lane / draft.RingLanes;
-                    for (int i = 0; i < 120; i++) if (i % 6 < 2) Line(C("#d1d9cf"), .7f, Radial(i * Mathf.PI / 60, radius), Radial((i + 1) * Mathf.PI / 60, radius));
+                    int arms = draft.TurboArms > 0 ? draft.TurboArms : 2;
+                    float sector = 2 * Mathf.PI / arms;
+                    float span = sector * 0.85f;
+                    float rotRad = draft.TurboRotation * Mathf.Deg2Rad;
+                    for (int lane = 1; lane < draft.RingLanes; lane++)
+                    {
+                        for (int arm = 0; arm < arms; arm++)
+                        {
+                            float start = arm * sector + rotRad;
+                            var spiralPts = new List<Vector2>();
+                            for (int k = 0; k <= 24; k++)
+                            {
+                                float u = 0.05f + 0.85f * (k / 24f);
+                                float th = start + span * u;
+                                float r = RingInner + (RingOuter - RingInner) * (lane - 1 + u) / draft.RingLanes;
+                                spiralPts.Add(new Vector2(145 + Mathf.Cos(th) * r, 99 + Mathf.Sin(th) * r));
+                            }
+                            var col = draft.TurbineSeparators ? C("#e6a15c") : C("#d1d9cf");
+                            Line(col, draft.TurbineSeparators ? 2.0f : 1.2f, spiralPts.ToArray());
+                        }
+                    }
+                }
+                else
+                {
+                    for (int lane = 1; lane < draft.RingLanes; lane++)
+                    {
+                        float radius = RingInner + (RingOuter - RingInner) * lane / draft.RingLanes;
+                        for (int i = 0; i < 120; i++) if (i % 6 < 2) Line(C("#d1d9cf"), .7f, Radial(i * Mathf.PI / 60, radius), Radial((i + 1) * Mathf.PI / 60, radius));
+                    }
                 }
             }
             var all = draft.Routes(); draft.SelectedRoute = Mathf.Clamp(draft.SelectedRoute, 0, all.Count - 1); int source = all[draft.SelectedRoute].From;
