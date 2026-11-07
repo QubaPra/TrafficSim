@@ -379,6 +379,14 @@ namespace TrafficSim.Tests
             Assert.That(restored.Controls.All(c => c.Priority == JunctionPriority.Yield), Is.True);
             Assert.That(NetworkCompiler.Compile(signsMap).ErrorCount, Is.Zero);
         }
+        [TestCase(8,2)][TestCase(9,4)]
+        public void BoundaryTemplatesKeepTurbineSeparatorsAndControlMode(int index,int arms)
+        {
+            var settings = JunctionTemplates.CreateBoundary(index);
+            Assert.That(settings.Roundabout.Shape.TurboArms, Is.EqualTo(arms));
+            Assert.That(settings.Roundabout.TurbineSeparators, Is.True);
+            Assert.That(settings.Roundabout.ControlMode, Is.EqualTo(RoundaboutControlMode.Signs));
+        }
         [Test]
         public void SerializationRoundtripPreservesRoundaboutControlMode()
         {

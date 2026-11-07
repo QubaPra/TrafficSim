@@ -112,7 +112,10 @@ flowchart TD
 - Aktualizacja serializacji JSON (`RoundaboutDto.ControlMode` w `MapFileDtos.cs` i `MapJson.cs`).
 - 100% testów jednostkowych EditMode: 92/92 testów `RoundaboutTests` (w tym 4 nowe testy: `ApproachLanesOnRoundaboutHaveRealisticPolishDirectionalArrows`, `SwitchingControlModeToSignalsCreatesSharedSignalGroupAndHeads`, `SwitchingControlModeToSignsRemovesSignalsAndRestoresYieldControls`, `SerializationRoundtripPreservesRoundaboutControlMode`), 34/34 `AutomaticRoundaboutTests`, 19/19 `TrafficSignalTests`, 17/17 `JunctionTrafficTests` oraz pełna weryfikacja wizualna w Play Mode ze zrzutami ekranu `.agent-work/screenshots/roundabout_markings.png` i `.agent-work/screenshots/roundabout_signals.png`.
 
-### Krok R5 — Integracja z graficznym UI (`BuildWorkspace`) i dopracowanie uchwytów na mapie
+### Krok R5 — Integracja z graficznym UI (`BuildWorkspace`) i dopracowanie uchwytów na mapie [ZREALIZOWANE]
+- Galeria `Skrzyżowania` zawiera 8 szablonów rond z miniaturami (1 pas, 2 pasy, mini, owalne, zaokrąglony kwadrat, turbinowe 2K, turbinowe 4K, 3 pasy); panel `buildRoundaboutProperties` udostępnia kształt wyspy, obrót/uskok turbiny, separatory, rezerwację korytarza tramwajowego, wysepki trójkątne z odgięciem wlotu oraz sekcję `Organizacja ruchu` (Znaki / Światła 1 grupa / Równorzędne). Uchwyty na mapie: wloty, wierzchołek wysepki dzielnej, obrót turbiny, punkty kształtu.
+- Poprawka znaleziona podczas weryfikacji UI: `JunctionTemplates.RoundBoundary` gubił `TurbineSeparators`, `TurbineSeparatorKind` i `ControlMode` przy przepisywaniu ustawień, więc szablony turbinowe stawiały się bez separatorów. Dodano test regresji `BoundaryTemplatesKeepTurbineSeparatorsAndControlMode`.
+- Testy: 94/94 `RoundaboutTests`. Weryfikacja w Play Mode: zrzuty `.agent-work/screenshots/r5_ui_turbo.png` i `r5_ui_control_mode.png` (szablon → postawienie → przełączenie na światła z poziomu panelu: 4 głowice, 1 grupa).
 - Rozbudowa panelu `buildRoundaboutProperties` oraz katalogu w `BuildWorkspaceNavigation` / `BuildWorkspaceProperties` o wizualny wybór szablonu i kształtu wyspy (`Koło`, `Owal`, `Zaokrąglony kwadrat`, `Turbina 2`, `Turbina 4 — gwiazdka`), przełącznik wysepek trójkątnych oraz przełącznik `Znaki / Światła`.
 - Podglądy i miniatury nowych szablonów rond oraz końcowa weryfikacja edycji graficznej.
 
