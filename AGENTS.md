@@ -1,6 +1,6 @@
 # TrafficSim workspace
 
-Use `Docs/PLAN_IMPLEMENTACJI.md` for current status and the relevant roadmap stage, `Docs/PROJECT_SETUP.md` for workspace setup and `Docs/UNITY_INTEGRATION.md` for tool versions and the embedded SRP Core patch. Read relevant sections when first needed; reuse established context unless the files or task have changed.
+Use `Docs/PLAN_IMPLEMENTACJI.md` for current status and the relevant roadmap stage, `Docs/PROJECT_SETUP.md` for workspace setup and `Docs/UNITY_INTEGRATION.md` for tool versions and compatibility notes. Read relevant sections when first needed; reuse established context unless the files or task have changed.
 
 ## Project boundaries
 
@@ -9,7 +9,7 @@ Use `Docs/PLAN_IMPLEMENTACJI.md` for current status and the relevant roadmap sta
 - Keep map data and future simulation independent of GameObjects/rendering. Do not implement new roadmap stages during unrelated cleanup.
 - Application assets live under `Assets/TrafficSim/`. Preserve `.meta` files and GUIDs; move assets through AssetDatabase.
 - Use Unity CLI / Pipeline for scene, asset and project settings. Discover unfamiliar commands from their live schema.
-- Do not edit `Library/PackageCache`. The complete embedded Core RP package has two documented fixes; retain it until a verified upstream replacement.
+- Do not edit `Library/PackageCache`. Unity `6000.7.0b8` includes the upstream `Unity.Pipeline.Attributes` reference in built-in `com.unity.render-pipelines.core@17.7.0`, so the former embedded Core RP copy is no longer needed.
 
 ## Agent working files
 

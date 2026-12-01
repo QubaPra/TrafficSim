@@ -1,0 +1,34 @@
+name: Feature Request
+description: Propose a feature for TrafficSim (road modeling, simulation, OSM import, AI control, etc.)
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or urban/infrastructure use case
+      description: What road-modeling, simulation, measurement, or signal-control need does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how it could integrate with TrafficSim's pure-C# core or Unity editor UI.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Road Geometry & Cross-Sections
+        - Junctions & Roundabouts
+        - Signage, Crossings & Signals
+        - Driver / Vehicle Simulation
+        - Map Import (OSM / GIS)
+        - Measurements & Analytics
+        - AI / Adaptive Signal Control
+        - UI / Documentation
+    validations:
+      required: true
