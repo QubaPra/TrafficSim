@@ -1,0 +1,83 @@
+name: Repository Hygiene
+
+on:
+  push:
+    branches: [master, agy-tests]
+  pull_request:
+    branches: [master]
+
+jobs:
+  hygiene:
+    name: Check pure-C# boundaries, JSON validity, and OSS metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify OSS documentation and license files
+        run: |
+          for file in LICENSE README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md THIRD_PARTY_NOTICES.md; do
+            test -f "$file" || { echo "Missing required OSS file: $file"; exit 1; }
+          done
+
+      - name: Validate JSON files and pure-C# assembly boundaries
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          root = pathlib.Path(".")
+          for path in root.rglob("*.json"):
+              if ".git" in path.parts:
+                  continue
+              with path.open("r", encoding="utf-8") as fh:
+                  json.load(fh)
+
+          pure_assemblies = [
+              "Assets/TrafficSim/Core/TrafficSim.Core.asmdef",
+              "Assets/TrafficSim/Geometry/TrafficSim.Geometry.asmdef",
+              "Assets/TrafficSim/Network/TrafficSim.Network.asmdef",
+              "Assets/TrafficSim/Persistence/TrafficSim.Persistence.asmdef",
+              "Assets/TrafficSim/Commands/TrafficSim.Commands.asmdef",
+          ]
+          for rel in pure_assemblies:
+              data = json.loads((root / rel).read_text(encoding="utf-8"))
+              if not data.get("noEngineReferences", False):
+                  print(f"ERROR: {rel} must set noEngineReferences: true", file=sys.stderr)
+                  sys.exit(1)
+
+          for cs_dir in ["Core", "Geometry", "Network", "Persistence", "Commands"]:
+              for cs in (root / "Assets" / "TrafficSim" / cs_dir).rglob("*.cs"):
+                  text = cs.read_text(encoding="utf-8", errors="ignore")
+                  if "using UnityEngine" in text or "using UnityEditor" in text:
+                      print(f"ERROR: Engine dependency in pure-C# file {cs}", file=sys.stderr)
+                      sys.exit(1)
+
+          print("All JSON configs and pure-C# assembly boundaries verified.")
+          PY
+
+      - name: Check for machine-specific local paths
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          root = pathlib.Path(".")
+          pattern = re.compile(r"[A-Za-z]:(?:\\\\|\\|/)(?:Users|Documents)(?:\\\\|\\|/)", re.IGNORECASE)
+          text_exts = {".cs", ".md", ".json", ".toml", ".txt", ".yml", ".yaml", ".uss", ".uxml", ".js", ".html", ".css"}
+          bad = []
+          for p in root.rglob("*"):
+              if not p.is_file() or ".git" in p.parts:
+                  continue
+              if p.suffix.lower() not in text_exts:
+                  continue
+              txt = p.read_text(encoding="utf-8", errors="ignore")
+              m = pattern.search(txt)
+              if m:
+                  bad.append((str(p), m.group(0)))
+          if bad:
+              print("ERROR: Machine-specific paths detected:", bad, file=sys.stderr)
+              sys.exit(1)
+          print("No machine-specific paths detected.")
+          PY
