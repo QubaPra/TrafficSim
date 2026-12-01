@@ -5,12 +5,12 @@ This directory holds the engineering design specifications, verification checkli
 ## Setup & Workspace Guides (English)
 
 * [Project Setup & Environment (`PROJECT_SETUP.md`)](PROJECT_SETUP.md) — Scene units, URP rendering profile, Unity Editor settings, Git LFS, and asset conventions.
-* [Unity / MCP Integration Guide (`UNITY_INTEGRATION.md`)](UNITY_INTEGRATION.md) — Unity `6000.7.0b8` toolchain versions, UUM-154795 / UUM-154172 notes, and Codex / Antigravity MCP configuration.
+* [Unity / MCP Integration Guide (`UNITY_INTEGRATION.md`)](UNITY_INTEGRATION.md) — Unity `6000.7.0b9` toolchain versions, UUM-154795 / UUM-154172 notes, and MCP configuration.
 * [Agent Workspace Guidelines (`../AGENTS.md`)](../AGENTS.md) — Architectural boundaries and verification conventions.
 
 ## Architecture & Milestone Specifications (Polish)
 
-The detailed milestone specifications below were authored during iterative development (E1–E12, R1–R5) and are currently written in Polish. English translations and contributions are welcome.
+The detailed milestone specifications below were authored during iterative development (E1–E12) and are currently written in Polish. English translations and contributions are welcome.
 
 ### Core & Road Editor (E1–E6)
 * [Implementation Plan & Roadmap (`PLAN_IMPLEMENTACJI.md`)](PLAN_IMPLEMENTACJI.md)
@@ -21,7 +21,7 @@ The detailed milestone specifications below were authored during iterative devel
 * [E5: Cross-Sections & Lane Profiles (`LANES_AND_PROFILES.md`)](LANES_AND_PROFILES.md)
 * [E6: Network Topology & Snapshot Compiler (`NETWORK_TOPOLOGY.md`)](NETWORK_TOPOLOGY.md)
 
-### Junctions & Roundabouts (E7–E8, R1–R5)
+### Junctions & Roundabouts (E7–E8)
 * [Universal Junction Design (`JUNCTION_DESIGN.md`)](JUNCTION_DESIGN.md)
 * [T-Junction Prototype (`T_JUNCTIONS.md`)](T_JUNCTIONS.md)
 * [General Approaches, Shoulders & Polygon Backend (`JUNCTION_GEOMETRY.md`)](JUNCTION_GEOMETRY.md)
@@ -34,7 +34,6 @@ The detailed milestone specifications below were authored during iterative devel
 * [Junction-to-Roundabout Conversion (`ROUNDABOUT_CONVERSION.md`)](ROUNDABOUT_CONVERSION.md)
 * [Noncircular Roundabout Shapes (`ROUNDABOUT_SHAPES.md`)](ROUNDABOUT_SHAPES.md)
 * [Roundabout Compositions & Limits (`ROUNDABOUT_COMPOSITIONS.md`)](ROUNDABOUT_COMPOSITIONS.md)
-* [Roundabout Redesign R1–R5 (`ROUNDABOUT_REDESIGN.md`)](ROUNDABOUT_REDESIGN.md)
 
 ### Elevation, Traffic Rules & UI (E9–E12)
 * [Road Clearance & Physical Profiles (`ROAD_CLEARANCE.md`)](ROAD_CLEARANCE.md)

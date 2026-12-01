@@ -1,6 +1,6 @@
 # Project Setup and Workspace Environment
 
-Status: Updated for Unity `6000.7.0b8`. For milestone progress see [PLAN_IMPLEMENTACJI.md](PLAN_IMPLEMENTACJI.md); for core E1 contracts see [CORE_DATA.md](CORE_DATA.md).
+Status: Updated for Unity `6000.7.0b9`. For milestone progress see [PLAN_IMPLEMENTACJI.md](PLAN_IMPLEMENTACJI.md); for core E1 contracts see [CORE_DATA.md](CORE_DATA.md).
 
 ## Scene and Coordinate Units
 
@@ -32,7 +32,7 @@ Status: Updated for Unity `6000.7.0b8`. For milestone progress see [PLAN_IMPLEME
 * Project-owned assets live under `Assets/TrafficSim/`.
 * Third-party pure-C# geometry sources (`Clipper2`, `LibTessDotNet`) live under `Assets/TrafficSim/ThirdParty/` with provenance recorded in `SOURCES.json`.
 * `com.unity.pipeline` is configured as an Editor-only tool (excluded from development/release player builds).
-* Built-in `com.unity.render-pipelines.core@17.7.0` from Unity `6000.7.0b8` is used directly via `Packages/packages-lock.json` (no embedded Core RP copy).
+* Built-in `com.unity.render-pipelines.core@17.7.0` from Unity `6000.7.0b9` is used directly via `Packages/packages-lock.json` (no embedded Core RP copy).
 
 ## Git, Git LFS, and Local Files
 

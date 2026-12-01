@@ -372,7 +372,7 @@ namespace TrafficSim.Network
         }
         public static JunctionEditPlan MoveApproach(MapDocument map,Junction source,int index,WorldPoint point,bool direction)
         {
-            if(source.Roundabout!=null&&!source.Settings.Roundabout.FlushPorts)return ReconfigureRoundabout(map,source,source.Settings.WithRoundabout(source.Settings.Roundabout.With(flush:true)),source.Arms);
+            if(source.Roundabout!=null&&!source.Settings.Roundabout.FlushPorts&&!direction)return ReconfigureRoundabout(map,source,source.Settings.WithRoundabout(source.Settings.Roundabout.With(flush:true)),source.Arms);
             var basis=source.Settings.WithBoundaryDriven();var approach=basis.Approaches[index];var start=basis.Portal(source.Centre,index);double yaw=source.Settings.YawDegrees*Math.PI/180;
             double angle=approach.AngleDegrees*Math.PI/180;
             if(direction){var delta=Vector3d.Between(start,point);if(delta.HorizontalLength<1)throw new ArgumentException("Odsuń uchwyt kierunku od kotwicy wlotu.");angle=Math.Atan2(delta.Z,delta.X)-yaw;}else start=point;

@@ -1,23 +1,16 @@
-# Unity / Codex & Antigravity Integration and Compatibility Notes
+# Unity / MCP Integration and Compatibility Notes
 
-Verified configuration (`2026-11-05` update for `agy-tests` and Unity `6000.7.0b8`):
+Verified configuration (updated for Unity `6000.7.0b9`):
 
-* **Unity Editor:** `6000.7.0b8` (`0bc2e945afca`, upgraded from `6000.7.0b5`)
+* **Unity Editor:** `6000.7.0b9` (`2e2e237e2443`, upgraded from `6000.7.0b8` / `6000.7.0b5`)
 * **Unity CLI:** `1.0.0-beta.16` (or newer)
-* **Unity Agent Plugin (`unity@unity-agent-plugin` / Antigravity `unity`):** `0.1.8-beta`
-* **Unity Pipeline (`com.unity.pipeline`):** `0.10.0-exp.1` (previously `0.9.1-exp.1`)
-* **URP & SRP Core:** `17.7.0` (built-in from Unity `6000.7.0b8`)
+* **Unity Agent Plugin / MCP:** `0.1.8-beta`
+* **Unity Pipeline (`com.unity.pipeline`):** `1.0.1`
+* **URP & SRP Core:** `17.7.0` (built-in from Unity `6000.7.0b9`)
 
 ## MCP Configuration Scope
 
-`.codex/config.toml` and `.agents/` store templates for project-scoped Unity MCP stdio integration (`unity mcp --project-path ...`):
-
-* `.agents/plugins.json` declares workspace plugins (`unity`, `context7`).
-* `.agents/mcp_config.json` and `.agents/plugins/trafficsim-unity/` store the project-pinned Unity MCP configuration. When `"unity"` is already active globally, `trafficsim-unity` stays disabled by default (`"disabled": true`) to avoid server name collisions.
-* `.agents/rules/antigravity.md` and `.agents/skills/` (`unity-pipeline`, `trafficsim-workflow`) document workspace rules and verification workflows.
-* Keep `AGENTS.md` and each rule file under 24,000 bytes so Antigravity does not truncate trailing sections.
-
-Machine-specific paths are intentionally kept as placeholders (`<PATH_TO_UNITY_CLI>` and `<PATH_TO_TRAFFICSIM>`). Replace them locally (or use git-ignored `.codex/*.local.toml` / `.agents/*.local.json`) when running on your workstation.
+`.codex/config.toml` stores a template for project-scoped Unity MCP stdio integration (`unity mcp --project-path ...`). Machine-specific paths are intentionally kept as placeholders (`<PATH_TO_UNITY_CLI>` and `<PATH_TO_TRAFFICSIM>`). Replace them locally (or use a git-ignored `.codex/*.local.toml` / global MCP config) when running on your workstation.
 
 ## UUM-154795 Resolution (`6000.7.0b5` -> `6000.7.0b8`)
 

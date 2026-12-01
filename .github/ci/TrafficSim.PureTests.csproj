@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="TrafficSim.Core.csproj" />
+    <ProjectReference Include="TrafficSim.Geometry.csproj" />
+    <ProjectReference Include="TrafficSim.Network.csproj" />
+    <ProjectReference Include="TrafficSim.Persistence.csproj" />
+    <ProjectReference Include="TrafficSim.Commands.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="UnityPathShim.cs" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/AutomaticJunctionTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/AutomaticRoundaboutTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/BoundaryJunctionTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/CrossSectionTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/JunctionDockingTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/JunctionEditingTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/JunctionIslandTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/JunctionStabilizationTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/LaneConnectionEditingTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/MultiLaneRoundaboutTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/NetworkCompilationTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/PolishRoadEditingTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/RoadAuthoringTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/RoadClearanceTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/RoadElevationEditingTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/RoadGeometryTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/RoadTopologyTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/RoundaboutCompositionTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/RoundaboutConversionTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/RoundaboutShapeTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/RoundaboutTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/SelectionEditingTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/SmoothElevationTests.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Tests/EditMode/SpeedRuleTests.cs" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

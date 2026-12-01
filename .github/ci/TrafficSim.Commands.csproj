@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="TrafficSim.Core.csproj" />
+    <ProjectReference Include="TrafficSim.Network.csproj" />
+    <Compile Include="$(RepoRoot)Assets/TrafficSim/Commands/**/*.cs" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

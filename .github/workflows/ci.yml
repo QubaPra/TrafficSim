@@ -1,4 +1,4 @@
-name: Repository Hygiene
+name: Build, Tests & Hygiene
 
 on:
   push:
@@ -28,7 +28,7 @@ jobs:
 
           root = pathlib.Path(".")
           for path in root.rglob("*.json"):
-              if ".git" in path.parts:
+              if ".git" in path.parts or "bin" in path.parts or "obj" in path.parts:
                   continue
               with path.open("r", encoding="utf-8") as fh:
                   json.load(fh)
@@ -68,7 +68,7 @@ jobs:
           text_exts = {".cs", ".md", ".json", ".toml", ".txt", ".yml", ".yaml", ".uss", ".uxml", ".js", ".html", ".css"}
           bad = []
           for p in root.rglob("*"):
-              if not p.is_file() or ".git" in p.parts:
+              if not p.is_file() or ".git" in p.parts or "bin" in p.parts or "obj" in p.parts:
                   continue
               if p.suffix.lower() not in text_exts:
                   continue
@@ -81,3 +81,23 @@ jobs:
               sys.exit(1)
           print("No machine-specific paths detected.")
           PY
+
+  pure-csharp-tests:
+    name: Build and run pure-C# domain tests (.NET 8)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore .github/ci/TrafficSim.PureTests.csproj
+
+      - name: Build pure-C# domain libraries and tests
+        run: dotnet build .github/ci/TrafficSim.PureTests.csproj --configuration Release --no-restore
+
+      - name: Run NUnit domain test suite
+        run: dotnet test .github/ci/TrafficSim.PureTests.csproj --configuration Release --no-build --verbosity normal
