@@ -112,6 +112,9 @@ InitTestScene*.unity*
 /.agent-work/
 /.codex/*.local.toml
 /.codex/cache/
+/.agents/*.local.json
+/.agents/cache/
+/.gemini/
 .DS_Store
 Thumbs.db
 Desktop.ini

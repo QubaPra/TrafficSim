@@ -19,7 +19,7 @@ namespace TrafficSim.BuildUi.Editor
         private const string Art = "Assets/TrafficSim/App/UI/Art/";
         private const string Stamp = "Library/TrafficSim/build-thumbnails.hash";
         private static bool queued, baking;
-        private static readonly string[] Names = { "one", "two-way", "two", "three", "four", "merge-in", "merge-out", "t-11", "x-11", "x-22", "r-11", "r-22" };
+        private static readonly string[] Names = { "one", "two-way", "two", "three", "four", "merge-in", "merge-out", "t-11", "x-11", "x-22", "r-11", "r-22", "r-mini", "r-oval", "r-square", "r-turbo2", "r-turbo4", "r-33" };
         static BuildThumbnailCache() { Queue(); EditorApplication.playModeStateChanged += _ => Queue(); }
         private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
         {
@@ -40,7 +40,7 @@ namespace TrafficSim.BuildUi.Editor
         private static void BakeWhenReady()
         {
             queued = false;
-            if (EditorApplication.isCompiling || EditorApplication.isUpdating) { Queue(); return; }
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating || ShaderUtil.anythingCompiling) { Queue(); return; }
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             try { Bake(); } catch (Exception e) { Debug.LogException(e); }
         }
@@ -57,7 +57,18 @@ namespace TrafficSim.BuildUi.Editor
                 var marking = AssetDatabase.LoadAssetAtPath<Material>("Assets/TrafficSim/Materials/RoadMarkings.mat");
                 var handles = AssetDatabase.LoadAssetAtPath<Material>("Assets/TrafficSim/Materials/RoadHandles.mat");
                 if (!asphalt || !marking || !handles) throw new InvalidOperationException("Road thumbnail materials are missing.");
-                foreach (var name in Names) Render(name, asphalt, marking, handles);
+                var changed = new System.Collections.Generic.List<string>();
+                foreach (var name in Names)
+                {
+                    var target = Art + "thumb-" + name + ".png";
+                    var bytes = Render(name, asphalt, marking, handles);
+                    if (!File.Exists(target) || !File.ReadAllBytes(target).SequenceEqual(bytes))
+                    {
+                        File.WriteAllBytes(target, bytes);
+                        changed.Add(target);
+                    }
+                }
+                foreach (var target in changed) AssetDatabase.ImportAsset(target);
                 Directory.CreateDirectory(Path.GetDirectoryName(Stamp));
                 File.WriteAllText(Stamp, fingerprint);
                 return true;
@@ -67,10 +78,19 @@ namespace TrafficSim.BuildUi.Editor
         private static MapDocument Example(string name)
         {
             var empty = new MapDocument(EntityId.New(), "UI thumbnail", new MapCoordinates(), Array.Empty<MapEntity>());
-            if (name.Contains("-11") || name.Contains("-22"))
+            if (name.StartsWith("r-", StringComparison.Ordinal) || name.Contains("-11") || name.Contains("-22"))
             {
                 bool round = name.StartsWith("r-", StringComparison.Ordinal);
-                int index = round ? name == "r-22" ? 4 : 3 : name.StartsWith("t-", StringComparison.Ordinal) ? 0 : 1;
+                int index = round
+                    ? name == "r-22" ? 4
+                    : name == "r-mini" ? 5
+                    : name == "r-oval" ? 6
+                    : name == "r-square" ? 7
+                    : name == "r-turbo2" ? 8
+                    : name == "r-turbo4" ? 9
+                    : name == "r-33" ? 10
+                    : 3
+                    : name.StartsWith("t-", StringComparison.Ordinal) ? 0 : 1;
                 var settings = JunctionTemplates.CreateBoundary(index);
                 if (name == "x-22") settings = settings.WithApproaches(settings.Approaches.Select(a => a.With(incoming: 2, outgoing: 2)));
                 if(!round) settings=JunctionTemplates.RegularBoundary(settings);
@@ -86,7 +106,7 @@ namespace TrafficSim.BuildUi.Editor
             var road = profile.Apply(RoadAuthoring.Segment(EntityId.New(), name, axis, profile.Lanes, 0, 0));
             return new MapDocument(empty.Id, empty.Name, empty.Coordinates, new MapEntity[] { road });
         }
-        private static void Render(string name, Material asphalt, Material marking, Material handles)
+        private static byte[] Render(string name, Material asphalt, Material marking, Material handles)
         {
             var preview = new PreviewRenderUtility();
             RoadRenderWorld world = null;
@@ -128,9 +148,7 @@ namespace TrafficSim.BuildUi.Editor
                     pixels.SetPixels(colors);
                 }
                 pixels.Apply();
-                var target = Art + "thumb-" + name + ".png";
-                File.WriteAllBytes(target, pixels.EncodeToPNG());
-                AssetDatabase.ImportAsset(target, ImportAssetOptions.ForceSynchronousImport);
+                return pixels.EncodeToPNG();
             }
             finally
             {
