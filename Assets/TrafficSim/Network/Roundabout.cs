@@ -167,7 +167,7 @@ namespace TrafficSim.Network
             var bypasses=(previous?.Roundabout.Bypasses??Array.Empty<RoundaboutBypass>()).Where(b=>ids.Contains(b.FromApproach)&&ids.Contains(b.ToApproach)).ToArray();
             var angles=settings.Approaches.Select((a,i)=>{var p=settings.Start(at,i);return(angle:(Math.Atan2(p.Z-at.Z,p.X-at.X)*180/Math.PI+360)%360,index:i);}).OrderBy(a=>a.angle).ToArray();var events=new List<(double angle,EntityId arm,bool entry)>();
             double ringMiddle=parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount/2;
-            var centres=angles.Select(v=>{var normal=settings.Outward(v.index);double value=curve.ParameterAtNormal(Math.Atan2(normal.Z,normal.X));return(value%(2*Math.PI)+2*Math.PI)%(2*Math.PI);}).ToArray();
+            var centres=angles.Select(v=>{var sp=settings.Start(at,v.index);double dx=sp.X-at.X,dz=sp.Z-at.Z;double Distance(double t){var q=curve.At(t,ringMiddle).point;return (q.X-dx)*(q.X-dx)+(q.Y-dz)*(q.Y-dz);}double step=Math.PI/64,best=0,bestD=double.MaxValue;for(int k=0;k<128;k++){double t=k*step,d=Distance(t);if(d<bestD){bestD=d;best=t;}}double lo=best-step,hi=best+step;for(int k=0;k<24;k++){double l=lo+(hi-lo)/3,h=hi-(hi-lo)/3;if(Distance(l)<Distance(h))hi=h;else lo=l;}double value=(lo+hi)/2;return(value%(2*Math.PI)+2*Math.PI)%(2*Math.PI);}).ToArray();
             double EventAngle(int n,bool entry)
             {
                 double before=(centres[n]-centres[(n+centres.Length-1)%centres.Length]+2*Math.PI)%(2*Math.PI),after=(centres[(n+1)%centres.Length]-centres[n]+2*Math.PI)%(2*Math.PI);

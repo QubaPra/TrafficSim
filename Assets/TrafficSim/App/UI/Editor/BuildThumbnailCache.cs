@@ -19,7 +19,7 @@ namespace TrafficSim.BuildUi.Editor
         private const string Art = "Assets/TrafficSim/App/UI/Art/";
         private const string Stamp = "Library/TrafficSim/build-thumbnails.hash";
         private static bool queued, baking;
-        private static readonly string[] Names = { "one", "two-way", "two", "three", "four", "merge-in", "merge-out", "t-11", "x-11", "x-22", "r-11", "r-22", "r-mini", "r-oval", "r-square", "r-turbo2", "r-turbo4", "r-33" };
+        private static readonly string[] Names = { "one", "two-way", "two", "three", "four", "merge-in", "merge-out", "t-11", "x-11", "x-22", "r-11", "r-22" };
         static BuildThumbnailCache() { Queue(); EditorApplication.playModeStateChanged += _ => Queue(); }
         private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
         {
@@ -78,19 +78,10 @@ namespace TrafficSim.BuildUi.Editor
         private static MapDocument Example(string name)
         {
             var empty = new MapDocument(EntityId.New(), "UI thumbnail", new MapCoordinates(), Array.Empty<MapEntity>());
-            if (name.StartsWith("r-", StringComparison.Ordinal) || name.Contains("-11") || name.Contains("-22"))
+            if (name.Contains("-11") || name.Contains("-22"))
             {
                 bool round = name.StartsWith("r-", StringComparison.Ordinal);
-                int index = round
-                    ? name == "r-22" ? 4
-                    : name == "r-mini" ? 5
-                    : name == "r-oval" ? 6
-                    : name == "r-square" ? 7
-                    : name == "r-turbo2" ? 8
-                    : name == "r-turbo4" ? 9
-                    : name == "r-33" ? 10
-                    : 3
-                    : name.StartsWith("t-", StringComparison.Ordinal) ? 0 : 1;
+                int index = round ? name == "r-22" ? 4 : 3 : name.StartsWith("t-", StringComparison.Ordinal) ? 0 : 1;
                 var settings = JunctionTemplates.CreateBoundary(index);
                 if (name == "x-22") settings = settings.WithApproaches(settings.Approaches.Select(a => a.With(incoming: 2, outgoing: 2)));
                 if(!round) settings=JunctionTemplates.RegularBoundary(settings);

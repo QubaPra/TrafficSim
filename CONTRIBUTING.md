@@ -9,7 +9,7 @@ Thank you for your interest in contributing to **TrafficSim** — an open-source
    git lfs install --local
    git lfs pull
    ```
-2. **Unity Editor `6000.7.0b8`** (or compatible Unity 6.7 release; see `ProjectSettings/ProjectVersion.txt`).
+2. **Unity Editor `6000.7.0b9`** (or compatible Unity 6.7 release; see `ProjectSettings/ProjectVersion.txt`).
 3. **Unity SmartMerge** (optional, recommended for scene/prefab/asset merges):
    ```bash
    unity vcs merge-setup .

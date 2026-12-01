@@ -44,6 +44,7 @@
 ExportedObj/
 .consulo/
 *.csproj
+!.github/ci/*.csproj
 *.unityproj
 *.sln
 *.slnx
@@ -120,3 +121,5 @@ Thumbs.db
 Desktop.ini
 /TestResults/
 /Coverage/
+/.github/ci/bin/
+/.github/ci/obj/

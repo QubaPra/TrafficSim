@@ -1,12 +1,12 @@
 # Unity / MCP Integration and Compatibility Notes
 
-Verified configuration (`2026-11-05` update for Unity `6000.7.0b8`):
+Verified configuration (updated for Unity `6000.7.0b9`):
 
-* **Unity Editor:** `6000.7.0b8` (`0bc2e945afca`, upgraded from `6000.7.0b5`)
+* **Unity Editor:** `6000.7.0b9` (`2e2e237e2443`, upgraded from `6000.7.0b8` / `6000.7.0b5`)
 * **Unity CLI:** `1.0.0-beta.16` (or newer)
 * **Unity Agent Plugin / MCP:** `0.1.8-beta`
-* **Unity Pipeline (`com.unity.pipeline`):** `0.10.0-exp.1`
-* **URP & SRP Core:** `17.7.0` (built-in from Unity `6000.7.0b8`)
+* **Unity Pipeline (`com.unity.pipeline`):** `1.0.1`
+* **URP & SRP Core:** `17.7.0` (built-in from Unity `6000.7.0b9`)
 
 ## MCP Configuration Scope
 

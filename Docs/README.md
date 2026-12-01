@@ -5,7 +5,7 @@ This directory holds the engineering design specifications, verification checkli
 ## Setup & Workspace Guides (English)
 
 * [Project Setup & Environment (`PROJECT_SETUP.md`)](PROJECT_SETUP.md) — Scene units, URP rendering profile, Unity Editor settings, Git LFS, and asset conventions.
-* [Unity / MCP Integration Guide (`UNITY_INTEGRATION.md`)](UNITY_INTEGRATION.md) — Unity `6000.7.0b8` toolchain versions, UUM-154795 / UUM-154172 notes, and MCP configuration.
+* [Unity / MCP Integration Guide (`UNITY_INTEGRATION.md`)](UNITY_INTEGRATION.md) — Unity `6000.7.0b9` toolchain versions, UUM-154795 / UUM-154172 notes, and MCP configuration.
 * [Agent Workspace Guidelines (`../AGENTS.md`)](../AGENTS.md) — Architectural boundaries and verification conventions.
 
 ## Architecture & Milestone Specifications (Polish)

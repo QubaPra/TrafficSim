@@ -1,14 +1,33 @@
 # TrafficSim
 
-**An open-source, realistic desktop road-network editor and traffic simulation platform tailored to Polish road geometry, signage, and urban infrastructure.**
+**An open-source, realistic desktop road-network editor and traffic simulation platform tailored to Polish road geometry, signage, and municipal infrastructure planning.**
 
-TrafficSim is built to help **municipalities, large cities, and infrastructure authorities** (such as city transport departments and the Ministry of Infrastructure) model real road layouts, evaluate traffic-flow bottlenecks, and prepare reproducible environments for **adaptive signal automation and AI-driven traffic optimization**.
+TrafficSim is being developed to help **municipalities, large cities, and infrastructure authorities** model real road layouts, evaluate traffic-flow bottlenecks, and prepare reproducible environments for **adaptive signal automation and AI-driven traffic optimization**.
 
 ---
 
-## Project Status & Vision
+## Project Status, Mission & Context
 
-> **Current stage:** Interactive desktop road-network editor and deterministic lane-graph compiler (**E1–E11** implemented; UI migration **E12** in progress). Vehicle simulation, real-world map import, measurement pipelines, and AI signal controllers are **planned future milestones** built on top of the current engine.
+> **Current release (`v0.1.0`):** Interactive desktop road-network editor and deterministic lane-graph compiler (**E1–E11** implemented; UI migration **E12** in progress). Prebuilt **Windows x64** binaries are available on [GitHub Releases](https://github.com/QubaPra/TrafficSim/releases).
+
+* **Municipal Infrastructure Commission (Kraków):** TrafficSim is commissioned to build a strategic infrastructure planning and traffic analysis system for the **City of Kraków**, with operational deployment targeted for **December 2027** to support new route planning, roadwork staging, and urban corridor optimization.
+* **National Infrastructure Potential:** If the platform validates successfully at municipal scale, there is prospective interest in evaluating it for broader infrastructure planning at the national ministry level.
+* **Team & Development Schedule:** Currently developed solo through the foundational architecture and road-authoring milestones (`v0.1.0`), with a dedicated engineering and testing team scheduled to join in **July** to execute large-scale traffic simulations, scenario validation, and analytical reporting.
+* **Honest Scope Today:** Vehicle micro-simulation, real-world GIS/OSM road import, telemetry measurement pipelines, and external AI signal controllers are **planned future milestones** on top of the verified road-network compiler shipping today.
+
+---
+
+## Screenshots (`v0.1.0`)
+
+| Urban Corridor Overview (3D Oblique) |
+| :---: |
+| ![Urban corridor overview showing 2-lane roundabout, signalized intersection, pedestrian crossings, and elevated bridge overpass](Docs/screenshots/01-corridor-overview.png) |
+
+| Boundary-Driven Roundabout & Inspector | Signalized 4-Way Junction, Signage & Overpass |
+| :---: | :---: |
+| ![Boundary-driven 2-lane roundabout with compiled lane graph and junction inspector](Docs/screenshots/02-roundabout-junctions.png) | ![Signalized 4-way intersection with Polish D-1 and A-7 signs, pedestrian crossings, signals, and elevated overpass](Docs/screenshots/03-signalized-junction-signs.png) |
+
+---
 
 ### Implemented Today (`master`)
 
@@ -61,8 +80,11 @@ TrafficSim enforces a strict boundary between pure C# domain logic and Unity ada
 
 ### Prerequisites
 
-* **Git LFS** (required for binary `.png` thumbnails, UI icons, and fonts)
-* **Unity `6000.7.0b8`** (see `ProjectSettings/ProjectVersion.txt`; URP `17.7.0`, Input System `6.7.0`)
+* **Windows Prebuilt Binary (No Unity Required):** Download `TrafficSim-v0.1.0-win64.zip` from [GitHub Releases](https://github.com/QubaPra/TrafficSim/releases), extract, and launch `TrafficSim.exe`.
+* **Building / Contributing from Source:**
+  * **Git LFS** (required for binary `.png` thumbnails, screenshots, UI icons, and fonts)
+  * **Unity `6000.7.0b9`** (see `ProjectSettings/ProjectVersion.txt`; URP `17.7.0`, Input System `6.7.0`)
+  * **.NET 8+ SDK** *(optional)* — to compile and run the pure-C# domain test suite natively without launching Unity
 
 ### Setup
 
@@ -77,10 +99,15 @@ TrafficSim enforces a strict boundary between pure C# domain logic and Unity ada
    ```bash
    unity vcs merge-setup .
    ```
-3. Open the repository root in **Unity `6000.7.0b8`**.
+3. Open the repository root in **Unity `6000.7.0b9`**.
 4. Open `Assets/TrafficSim/Scenes/RoadEditor.unity` and enter Play Mode to use the road editor.
    * **Shortcuts:** `B` (straight road), `N` (spline road), `C` (continue from selected endpoint), `G` (toggle grid), `H` (toggle 5 m snap), `Tab` (cycle snap targets), `Shift + Click/Drag` (multi-select / joint drag).
-5. **Run Tests:** Open `Window > General > Test Runner > EditMode` in Unity to run the regression suite under `Assets/TrafficSim/Tests/EditMode/`.
+5. **Run Tests:**
+   * **Pure-C# CI Suite (`.NET 8`, 379 tests across 24 test suites):**
+     ```bash
+     dotnet test .github/ci/TrafficSim.PureTests.csproj --configuration Release
+     ```
+   * **Full Unity EditMode Suite (573 tests across 36 test suites, including rendering & editor integration):** Open `Window > General > Test Runner > EditMode` in Unity to run everything under `Assets/TrafficSim/Tests/EditMode/`.
 
 > **Note on `.codex/config.toml`:** Machine-local Unity MCP paths are parameterized with placeholders (`<PATH_TO_UNITY_CLI>`, `<PATH_TO_TRAFFICSIM>`). Update them locally or use an ignored `.codex/*.local.toml` file if running Unity MCP tools.
 
