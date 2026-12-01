@@ -119,7 +119,13 @@ namespace TrafficSim.Network
                         if(Math.Abs(node.Centre.Y-g.Axis.PointAt(g.Axis.ParameterAtStation(c.Station)).Y)>0.5)continue;
                         var lookup=node.OwnedRoads.Select(id=>roads[id]).ToDictionary(r=>r.Id);var outline=node.Arms.Select(id=>new RoadEndpointEditing.EndFrame(roads[id],RoadEnd.End).Point).Append(node.Centre).ToArray();double radius=outline.Max(p=>Vector3d.Between(node.Centre,p).HorizontalLength)+(node.Settings.Roundabout?.OuterRadius??0)+10;
                         if(g.Bounds.Max.X<node.Centre.X-radius||g.Bounds.Min.X>node.Centre.X+radius||g.Bounds.Max.Z<node.Centre.Z-radius||g.Bounds.Min.Z>node.Centre.Z+radius)continue;
-                        var plate=JunctionGeometry.Build(node,lookup);var origin=node.Centre;var polygon=plate.Outline.Select(p=>new Point2d(p.X-origin.X,p.Z-origin.Z)).ToArray();                        var band=g.Outline.Select(p=>new Point2d(p.X-origin.X,p.Z-origin.Z)).ToArray();var hit=PolygonBackend.Combine(new[]{band},new[]{polygon},PolygonOperation.Intersection);bool overlap=Math.Abs(hit.Sum(PlanarPolygons.Area))>0.01;
+                        var plate=JunctionGeometry.Build(node,lookup);var origin=node.Centre;IReadOnlyList<IReadOnlyList<Point2d>> polygons=new[]{plate.Outline.Select(p=>new Point2d(p.X-origin.X,p.Z-origin.Z)).ToArray()};
+                        if(node.Roundabout?.SplitterIslands.Count>0)
+                        {
+                            var splitters=plate.Islands.Where(isl=>node.Roundabout.SplitterIslands.Contains(isl.Island.Id)).SelectMany(isl=>isl.Contours).ToArray();
+                            if(splitters.Length>0)polygons=PolygonBackend.Combine(polygons,splitters,PolygonOperation.Difference);
+                        }
+                        var band=g.Outline.Select(p=>new Point2d(p.X-origin.X,p.Z-origin.Z)).ToArray();var hit=PolygonBackend.Combine(new[]{band},polygons,PolygonOperation.Intersection);bool overlap=Math.Abs(hit.Sum(PlanarPolygons.Area))>0.01;
                         if(overlap)throw new ArgumentException("Przejście wchodzi na plac skrzyżowania lub rondo. Przesuń je dalej na drogę dojazdową.");
                     }
                     result.Add(g);

@@ -167,7 +167,7 @@ namespace TrafficSim.Network
         {
             if(source.Roundabout==null)throw new ArgumentException("Zaznacz rondo.");
             if(!source.Roundabout.LaneChanges.Any(c=>c.Id==id))throw new ArgumentException("Nieznana relacja pasów obwiedni.");
-            var r=source.Roundabout;var layout=new RoundaboutLayout(r.CentralIsland,r.Apron,r.Sections,r.LaneChanges.Select(c=>c.Id==id?c.With(enabled:enabled):c),r.Bypasses);
+            var r=source.Roundabout;var layout=new RoundaboutLayout(r.CentralIsland,r.Apron,r.Sections,r.LaneChanges.Select(c=>c.Id==id?c.With(enabled:enabled):c),r.Bypasses,r.SplitterIslands,r.TurbineSeparators);
             var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,source.Islands,layout,source.Controls);
             return Rebuild(map,source,source.Settings,authoring:author);
         }
@@ -187,7 +187,7 @@ namespace TrafficSim.Network
                 settings=settings.WithApproach(index,settings.Approaches[index].With(incoming:Math.Min(settings.Roundabout.LaneCount,settings.Approaches[index].Incoming)));
                 int target=source.Arms.ToList().IndexOf(previous.ToApproach);settings=settings.WithApproach(target,settings.Approaches[target].With(outgoing:Math.Min(settings.Roundabout.LaneCount,settings.Approaches[target].Outgoing)));
             }
-            var layout=new RoundaboutLayout(r.CentralIsland,r.Apron,r.Sections,r.LaneChanges,values);var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,source.Islands,layout,source.Controls);
+            var layout=new RoundaboutLayout(r.CentralIsland,r.Apron,r.Sections,r.LaneChanges,values,r.SplitterIslands,r.TurbineSeparators);var author=new Junction(source.Id,source.Centre,source.Settings,source.Arms,source.Movements,source.Corners,source.Islands,layout,source.Controls);
             return Rebuild(map,source,settings,authoring:author);
         }
         public static JunctionEditPlan AddApproach(MapDocument map,Junction source,JunctionApproach approach,bool spread=false)

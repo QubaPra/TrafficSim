@@ -403,5 +403,79 @@ namespace TrafficSim.Tests
             Assert.That(deserialized.Entities.Values.OfType<SignalHead>().Count(), Is.EqualTo(dj.Arms.Count));
             Assert.That(NetworkCompiler.Compile(deserialized).Snapshot.Fingerprint, Is.EqualTo(NetworkCompiler.Compile(next).Snapshot.Fingerprint));
         }
+        [Test]
+        public void SplitterRoundaboutAllowsDockedExtensionAndRefugeCrossing()
+        {
+            var round = new RoundaboutSettings(islandRadius: 12, laneWidth: 4.2, apronWidth: 1.5, laneCount: 1, automaticShape: true, flushPorts: true, splitterIslands: true, splitterWidth: 2.5, splitterLength: 14, splitterKind: JunctionIslandKind.Raised, approachDeflection: 10);
+            var approaches = new[] { 0.0, 90.0, 180.0, 270.0 }.Select(a => new JunctionApproach(a, round.OuterRadius + 3, JunctionApproach.SocketLength, 1, 1, 3.5, deflectionDegrees: 10, splitterWidth: 2.5, splitterLength: 14)).ToArray();
+            var settings = JunctionTemplates.FlushRoundabout(new JunctionSettings(18, JunctionApproach.SocketLength, 3.5, 1, 0, 0, approaches, round, true), default);
+            var map = Create(out var j, settings);
+
+            var arm = (Road)map.Entities[j.Arms[0]];
+            var frame = new RoadEndpointEditing.EndFrame(arm, RoadEnd.End);
+            var extProfile = RoadProfiles.Continuation(arm, false, 50);
+            var ext = extProfile.Apply(RoadAuthoring.Segment(EntityId.New(), "Dojazd", AlignmentSegment.Line(frame.Point, (frame.Tangent * 50).AddTo(frame.Point)), extProfile.Lanes, 0, 0));
+
+            Assert.DoesNotThrow(() => JunctionRules.ValidateRoadEdits(map, new[] { ext }));
+            Assert.DoesNotThrow(() => RoadClearance.ValidateChanges(map, new[] { ext }, Array.Empty<Junction>()));
+
+            var pairPorts = new RoadPorts(new[] { arm, ext }, junctions: new[] { j });
+            var links = pairPorts.Connections(Array.Empty<LaneConnection>(), new System.Collections.Generic.HashSet<EntityId> { arm.Id, ext.Id });
+            map = map.WithEntities(map.Entities.Values.Append(ext).Concat(links), 2);
+
+            var placed = PedestrianCrossings.Place(map, ext.Id, 6.5, 4.0, refuge: true);
+            map = placed.Map.WithEntities(placed.Map.Entities.Values.Append(placed.Crossing), 3);
+            var compiled = NetworkCompiler.Compile(map);
+            Assert.That(compiled.ErrorCount, Is.Zero);
+            Assert.That(compiled.Issues.Any(i => i.Code == "InvalidCrossing"), Is.False);
+            Assert.Throws<ArgumentException>(() => PedestrianCrossings.Place(map, ext.Id, 1.5, 3.0, refuge: true));
+        }
+        [Test]
+        public void RoundaboutBypassAndLaneChangePreserveSplitterAndTurbineIslands()
+        {
+            var round = new RoundaboutSettings(islandRadius: 18, laneWidth: 4.0, apronWidth: 1.5, laneCount: 2, splitterIslands: true, splitterWidth: 2.5, splitterLength: 14, splitterKind: JunctionIslandKind.Raised, approachDeflection: 6);
+            var approaches = new[] { 0.0, 90.0, 180.0, 270.0 }.Select(a => new JunctionApproach(a, round.OuterRadius + 7, 14, 2, 2, 3.5, deflectionDegrees: 6, splitterWidth: 2.5, splitterLength: 14)).ToArray();
+            var map = Create(out var j, new JunctionSettings(18, 14, 3.5, 2, 0, 0, approaches, round, false));
+            Assert.That(j.Roundabout.SplitterIslands.Count, Is.EqualTo(4));
+
+            var bypassPlan = JunctionEditing.SetRoundaboutBypass(map, j, j.Arms[0]);
+            var afterBypass = bypassPlan.Apply(map, 2);
+            Assert.That(bypassPlan.Junction.Roundabout.SplitterIslands.Count, Is.EqualTo(4));
+            Assert.That(bypassPlan.Junction.Roundabout.Bypasses.Count, Is.EqualTo(1));
+            Assert.That(NetworkCompiler.Compile(afterBypass).ErrorCount, Is.Zero);
+
+            var turboMap = Create(out var tj, JunctionTemplates.CreateBoundary(8));
+            Assert.That(tj.Roundabout.TurbineSeparators.Count, Is.GreaterThan(0));
+            var lc = tj.Roundabout.LaneChanges[0];
+            var lcPlan = JunctionEditing.SetRoundaboutLaneChange(turboMap, tj, lc.Id, true);
+            var afterLc = lcPlan.Apply(turboMap, 2);
+            Assert.That(lcPlan.Junction.Roundabout.TurbineSeparators.Count, Is.EqualTo(tj.Roundabout.TurbineSeparators.Count));
+            Assert.That(NetworkCompiler.Compile(afterLc).ErrorCount, Is.Zero);
+        }
+        [Test]
+        public void WideThreeLaneDeflectedFlushRoundaboutBuildsCleanly()
+        {
+            var round = new RoundaboutSettings(
+                islandRadius: 24,
+                laneWidth: 3.65,
+                apronWidth: 1.2,
+                laneCount: 3,
+                shape: RoundaboutShape.RoundedSquare(0.45, 15),
+                automaticShape: true,
+                flushPorts: true,
+                transitCorridor: new RoundaboutTransitCorridor(true, 15, 8.5),
+                splitterIslands: true,
+                splitterWidth: 4.0,
+                splitterLength: 18.0,
+                splitterKind: JunctionIslandKind.Raised,
+                approachDeflection: 8.0,
+                controlMode: RoundaboutControlMode.Signals);
+            var approaches = new[] { 15.0, 105.0, 195.0, 285.0 }.Select(a => new JunctionApproach(a, round.OuterRadius + 4, JunctionApproach.SocketLength, 3, 3, 3.5, deflectionDegrees: 8.0, splitterWidth: 4.0, splitterLength: 18.0)).ToArray();
+            var flushed = JunctionTemplates.FlushRoundabout(new JunctionSettings(18, JunctionApproach.SocketLength, 3.5, 1, 0, 0, approaches, round, true), default);
+            var map = Create(out var j, flushed);
+            Assert.That(j.Settings.Roundabout.LaneCount, Is.EqualTo(3));
+            Assert.That(j.Roundabout.SplitterIslands.Count, Is.EqualTo(4));
+            Assert.That(NetworkCompiler.Compile(map).ErrorCount, Is.Zero);
+        }
     }
 }

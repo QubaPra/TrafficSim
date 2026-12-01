@@ -304,7 +304,29 @@ namespace TrafficSim.Network
                 }
                 roads.Add(JunctionGenerator.PreserveOwnedMetadata(source,new Road(roadId,"Jezdnia obwiedniowa",alignment,profile.Lanes,ElevationProfile.Constant(settings.Height),leftMarking:BoundaryMarking.Solid,laneRelations:relations,physical:physical),false));sections.Add(new RoundaboutSection(roadId,e.arm,e.entry));
             }
-            var layout=new RoundaboutLayout(centralId,apronId,sections,changes,bypasses,splitterIslandIds,turbineSeparatorIds);var seed=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,Array.Empty<JunctionMovement>(),islands:islands,roundabout:layout,controls:JunctionTraffic.RoundaboutDefaults(previous,ids,roads));var obstacles=RoundaboutGeometry.Islands(seed);var connectorObstacles=obstacles.Where(obs=>!splitterIslandIds.Contains(obs.Island.Id)&&!turbineSeparatorIds.Contains(obs.Island.Id)).ToArray();var boundary=parameters.FlushPorts?curve.Contour(parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount+parameters.Shoulder):null;
+            IReadOnlyList<Point2d> boundary=null;
+            if(parameters.FlushPorts)
+            {
+                var baseBoundary=curve.Contour(parameters.ApronWidth+parameters.LaneWidth*parameters.LaneCount+parameters.Shoulder);
+                if(settings.Approaches.Any(a=>Math.Abs(a.DeflectionDegrees)>1e-6))
+                {
+                    var bParts=new List<IReadOnlyList<Point2d>>{baseBoundary};
+                    for(int armIdx=0;armIdx<ids.Length;armIdx++)
+                    {
+                        var app=settings.Approaches[armIdx];if(Math.Abs(app.DeflectionDegrees)<=1e-6)continue;
+                        var frame=new RoadEndpointEditing.EndFrame(roads.Single(r=>r.Id==ids[armIdx]),RoadEnd.End);
+                        double lo=frame.Section.Boundaries[0],hi=frame.Section.Boundaries.Last(),span=Math.Abs(hi-lo);
+                        double throatDepth=Math.Min(parameters.IslandRadius+parameters.ApronWidth+parameters.LaneWidth*0.5,JunctionApproach.SocketLength+span*Math.Abs(Math.Sin(app.DeflectionDegrees*Math.PI/180))+parameters.Shoulder+0.5);
+                        Point2d P(double side,double along){var pt=(frame.Right*side+frame.Tangent*along).AddTo(frame.Point);return new Point2d(pt.X-at.X,pt.Z-at.Z);}
+                        var poly=new[]{P(lo,-throatDepth),P(hi,-throatDepth),P(hi,.001),P(lo,.001)};if(PlanarPolygons.Area(poly)<0)Array.Reverse(poly);
+                        bParts.Add(poly);
+                    }
+                    var unioned=PolygonBackend.Combine(bParts,null,PolygonOperation.Union);
+                    boundary=unioned.OrderByDescending(c=>PlanarPolygons.Area(c)).FirstOrDefault()??baseBoundary;
+                }
+                else boundary=baseBoundary;
+            }
+            var layout=new RoundaboutLayout(centralId,apronId,sections,changes,bypasses,splitterIslandIds,turbineSeparatorIds);var seed=new Junction(previous?.Id??id??EntityId.New(),at,settings,ids,Array.Empty<JunctionMovement>(),islands:islands,roundabout:layout,controls:JunctionTraffic.RoundaboutDefaults(previous,ids,roads));var obstacles=RoundaboutGeometry.Islands(seed);var connectorObstacles=obstacles.Where(obs=>!splitterIslandIds.Contains(obs.Island.Id)&&!turbineSeparatorIds.Contains(obs.Island.Id)).ToArray();
             for(int i=0;i<events.Count;i++)
             {
                 var e=events[i];var arm=roads.Single(r=>r.Id==e.arm);var ring=roads.Single(r=>r.Id==sections[e.entry?i:(i+events.Count-1)%events.Count].RoadId);var lanes=arm.Lanes.Where(l=>l.IsMotorLane&&l.Direction==(e.entry?LaneDirection.AgainstAlignment:LaneDirection.AlongAlignment)).ToArray();if(lanes.Length==0)continue;

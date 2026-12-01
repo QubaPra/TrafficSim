@@ -15,22 +15,47 @@ namespace TrafficSim.Network
         }
         internal static IReadOnlyList<IReadOnlyList<Point2d>> DockingAreas(Junction junction,IReadOnlyDictionary<EntityId,Road> roads,Road road)
         {
-            var result=new List<IReadOnlyList<Point2d>>();if(junction.Roundabout==null||!junction.Settings.Roundabout.FlushPorts||junction.OwnedRoads.Contains(road.Id))return result;
+            var result=new List<IReadOnlyList<Point2d>>();if(junction.Roundabout==null||junction.OwnedRoads.Contains(road.Id))return result;
             var curve=new RoundaboutCurve(junction.Settings);var r=junction.Settings.Roundabout;
+            IReadOnlyList<Point2d> outerRing=null;
             foreach(var end in new[]{RoadEnd.Start,RoadEnd.End})
             {
                 var own=new RoadEndpointEditing.EndFrame(road,end);
-                foreach(var id in junction.Arms)
+                for(int armIndex=0;armIndex<junction.Arms.Count;armIndex++)
                 {
+                    var id=junction.Arms[armIndex];
                     var peer=new RoadEndpointEditing.EndFrame(roads[id],RoadEnd.End);
                     if(Vector3d.Dot(own.Tangent,peer.Tangent)*(end==RoadEnd.Start?1:-1)<.999)continue;
                     bool match=road.Lanes.Where(l=>l.IsTrafficLane&&own.Section.Widths[own.Index(l.Id)]>.1).Any(l=>peer.Road.Lanes.Where(p=>p.IsTrafficLane&&peer.Section.Widths[peer.Index(p.Id)]>.1).Any(p=>((l.Direction==LaneDirection.AlongAlignment)==(end==RoadEnd.End))!=(p.Direction==LaneDirection.AlongAlignment)&&(l.Access&p.Access)!=VehicleAccess.None&&Vector3d.Between(own.Port(l.Id),peer.Port(p.Id)).Length<.001));
                     if(!match)continue;
-                    var support=curve.At(curve.ParameterAtNormal(Math.Atan2(peer.Tangent.Z,peer.Tangent.X)),r.ApronWidth+r.LaneWidth*r.LaneCount+r.Shoulder).point;
-                    var world=new WorldPoint(junction.Centre.X+support.X,junction.Centre.Y,junction.Centre.Z+support.Y);double depth=Vector3d.Dot(Vector3d.Between(own.Point,world),peer.Tangent)+.005;
                     var right=own.Right;double lo=own.Section.Boundaries[0],hi=own.Section.Boundaries.Last();
-                    Point2d P(double side,double along){var p=(right*side+peer.Tangent*along).AddTo(own.Point);return new Point2d(p.X,p.Z);}
-                    var polygon=new[]{P(lo,-.001),P(hi,-.001),P(hi,Math.Max(.001,depth)),P(lo,Math.Max(.001,depth))};if(PlanarPolygons.Area(polygon)<0)Array.Reverse(polygon);result.Add(polygon);
+                    double minSide=Math.Min(lo,hi)-.05,maxSide=Math.Max(lo,hi)+.05,depth=0;
+                    if(r.FlushPorts)
+                    {
+                        var support=curve.At(curve.ParameterAtNormal(Math.Atan2(peer.Tangent.Z,peer.Tangent.X)),r.ApronWidth+r.LaneWidth*r.LaneCount+r.Shoulder).point;
+                        var world=new WorldPoint(junction.Centre.X+support.X,junction.Centre.Y,junction.Centre.Z+support.Y);
+                        depth=Math.Max(depth,Vector3d.Dot(Vector3d.Between(own.Point,world),peer.Tangent)+.02);
+                        outerRing??=curve.Contour(r.ApronWidth+r.LaneWidth*r.LaneCount+r.Shoulder);
+                        foreach(var pt in outerRing)
+                        {
+                            var d=Vector3d.Between(own.Point,new WorldPoint(junction.Centre.X+pt.X,junction.Centre.Y,junction.Centre.Z+pt.Y));
+                            double lat=Vector3d.Dot(d,right);
+                            if(lat>=minSide-1.0&&lat<=maxSide+1.0)
+                                depth=Math.Max(depth,Vector3d.Dot(d,peer.Tangent)+.02);
+                        }
+                    }
+                    var app=junction.Settings.Approaches[armIndex];
+                    if(app.HasSplitterIsland||(r.SplitterIslands&&app.Incoming>0&&app.Outgoing>0))
+                    {
+                        double sLen=app.SplitterLength>.1?app.SplitterLength:r.SplitterLength;
+                        var startPt=junction.Settings.Start(junction.Centre,armIndex);
+                        depth=Math.Max(depth,Vector3d.Dot(Vector3d.Between(own.Point,(peer.Tangent*sLen).AddTo(startPt)),peer.Tangent)+.05);
+                    }
+                    if(depth>0)
+                    {
+                        Point2d P(double side,double along){var p=(right*side+peer.Tangent*along).AddTo(own.Point);return new Point2d(p.X,p.Z);}
+                        var polygon=new[]{P(minSide,-.02),P(maxSide,-.02),P(maxSide,Math.Max(.01,depth)),P(minSide,Math.Max(.01,depth))};if(PlanarPolygons.Area(polygon)<0)Array.Reverse(polygon);result.Add(polygon);
+                    }
                 }
             }
             return result;
@@ -106,11 +131,21 @@ namespace TrafficSim.Network
                     coreParts.Add(Strip(a.Section.Boundaries[first],a.Section.Boundaries[last+1]));outerParts.Add(Strip(a.Section.Boundaries[0],a.Section.Boundaries.Last()));
                 }
             }
-            if(r.FlushPorts)foreach(var id in junction.Arms)
+            var ringShoulder=curve.Contour(ringOffset+r.Shoulder);
+            if(r.FlushPorts)for(int armIdx=0;armIdx<junction.Arms.Count;armIdx++)
             {
+                var id=junction.Arms[armIdx];var app=junction.Settings.Approaches[armIdx];
                 var road=roads[id];var frame=new RoadEndpointEditing.EndFrame(road,RoadEnd.End);int first=road.Lanes.ToList().FindIndex(l=>l.IsMotorLane),last=road.Lanes.ToList().FindLastIndex(l=>l.IsMotorLane);
+                if(Math.Abs(app.DeflectionDegrees)>1e-6)
+                {
+                    double span=Math.Abs(frame.Section.Boundaries.Last()-frame.Section.Boundaries[0]);
+                    double throatDepth=Math.Min(r.IslandRadius+r.ApronWidth+r.LaneWidth*0.5,JunctionApproach.SocketLength+span*Math.Abs(Math.Sin(app.DeflectionDegrees*Math.PI/180))+r.Shoulder+0.5);
+                    IReadOnlyList<Point2d> InwardRect(double l,double rt){Point2d P(double side,double along){var at=(frame.Right*side+frame.Tangent*along).AddTo(frame.Point);return new Point2d(at.X-origin.X,at.Z-origin.Z);}var poly=new[]{P(l,-throatDepth),P(rt,-throatDepth),P(rt,.001),P(l,.001)};if(PlanarPolygons.Area(poly)<0)Array.Reverse(poly);return poly;}
+                    outerParts.Add(InwardRect(frame.Section.Boundaries[0],frame.Section.Boundaries.Last()));
+                    coreParts.Add(InwardRect(frame.Section.Boundaries[first],frame.Section.Boundaries[last+1]));
+                }
                 var cap=Rectangle(frame,frame.Section.Boundaries[first],frame.Section.Boundaries[last+1],2*(r.OuterRadius+r.Shoulder+1),origin);
-                coreParts.AddRange(PolygonBackend.Combine(new[]{cap},outerParts,PolygonOperation.Intersection));
+                coreParts.AddRange(PolygonBackend.Combine(new[]{cap},new[]{ringShoulder},PolygonOperation.Intersection));
             }
             var axes=junction.Movements.Where(m=>m.Enabled).Select(m=>paths[m.Id]).ToArray();
             for(int a=0;a<axes.Length;a++)for(int b=a+1;b<axes.Length;b++)
